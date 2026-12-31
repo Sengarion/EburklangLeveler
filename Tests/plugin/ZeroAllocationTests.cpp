@@ -1,0 +1,93 @@
+// SPDX-FileCopyrightText: 2026 Holtackers
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Processing never allocates. Global operator new is replaced for this executable; it counts only
+// while armed, around the process calls.
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+
+#include "PluginProcessor.h"
+#include "TestPlayHead.h"
+
+#include <atomic>
+#include <cmath>
+#include <cstdlib>
+#include <new>
+
+namespace
+{
+std::atomic<bool> armed{false};
+std::atomic<long> allocations{0};
+
+void* counted(std::size_t size, std::size_t alignment)
+{
+    if (armed.load(std::memory_order_relaxed))
+        allocations.fetch_add(1, std::memory_order_relaxed);
+
+    void* p = nullptr;
+
+    if (alignment <= alignof(std::max_align_t))
+        p = std::malloc(size == 0 ? 1 : size);
+    else if (posix_memalign(&p, alignment, size) != 0)
+        p = nullptr;
+
+    if (p == nullptr)
+        throw std::bad_alloc();
+
+    return p;
+}
+} // namespace
+
+void* operator new(std::size_t size) { return counted(size, 1); }
+void* operator new[](std::size_t size) { return counted(size, 1); }
+void* operator new(std::size_t size, std::align_val_t a) { return counted(size, static_cast<std::size_t>(a)); }
+void* operator new[](std::size_t size, std::align_val_t a) { return counted(size, static_cast<std::size_t>(a)); }
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete[](void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
+void operator delete(void* p, std::align_val_t) noexcept { std::free(p); }
+void operator delete[](void* p, std::align_val_t) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t, std::align_val_t) noexcept { std::free(p); }
+void operator delete[](void* p, std::size_t, std::align_val_t) noexcept { std::free(p); }
+
+TEST_CASE("Processing allocates nothing while every control moves", "[realtime]")
+{
+    const int blockSize = GENERATE(1, 64, 512, 513, 4096);
+    lustreleveler::test::TestPlayHead transport; // stopped, so the oversampling changes in between
+    LustreLevelerProcessor p;
+    p.setPlayHead(&transport);
+    p.prepareToPlay(48000.0, blockSize);
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    juce::MidiBuffer midi;
+    int changes = 0;
+
+    for (int block = 0; block < 32; ++block)
+    {
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < blockSize; ++i)
+                buffer.setSample(ch, i, 0.25f * std::sin(0.01f * static_cast<float>(i + block)));
+
+        for (auto* parameter : p.getParameters())
+            parameter->setValueNotifyingHost(static_cast<float>((block * 7 + parameter->getParameterIndex()) % 11) / 10.0f);
+
+        const int before = p.getActiveEngine();
+        allocations = 0;
+        armed = true;
+
+        if (block == 16)
+            p.reset();
+
+        if (block % 3 == 1)
+            p.processBlockBypassed(buffer, midi);
+        else
+            p.processBlock(buffer, midi);
+
+        armed = false;
+        REQUIRE(allocations.load() == 0);
+        changes += p.getActiveEngine() != before ? 1 : 0;
+    }
+
+    CHECK(changes > 4);
+}

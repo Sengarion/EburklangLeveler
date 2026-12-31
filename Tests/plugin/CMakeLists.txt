@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Holtackers
+# SPDX-License-Identifier: AGPL-3.0-only
+
+include(Catch)
+file(GLOB LUSTRELEVELER_PLUGIN_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+add_executable(LustreLevelerPluginTests ${LUSTRELEVELER_PLUGIN_TEST_SOURCES})
+
+# The plugin's own code, with its definitions and include paths.
+target_link_libraries(LustreLevelerPluginTests PRIVATE LustreLeveler Catch2::Catch2WithMain)
+target_compile_definitions(LustreLevelerPluginTests PRIVATE $<TARGET_PROPERTY:LustreLeveler,COMPILE_DEFINITIONS>)
+target_include_directories(LustreLevelerPluginTests PRIVATE $<TARGET_PROPERTY:LustreLeveler,INCLUDE_DIRECTORIES>)
+catch_discover_tests(LustreLevelerPluginTests)
+
+# The wrapper must report a state it couldn't load. The validator also exits with 0 on warnings, so ask for
+# the word itself.
+find_program(CLAP_VALIDATOR_EXECUTABLE clap-validator HINTS "$ENV{HOME}/.local/bin")
+if (APPLE AND CLAP_VALIDATOR_EXECUTABLE)
+    add_test(NAME "CLAP rejects random state"
+        COMMAND "${CLAP_VALIDATOR_EXECUTABLE}" validate --json -t "^state-invalid-random$"
+                "$<TARGET_BUNDLE_DIR:LustreLeveler_CLAP>")
+    set_tests_properties("CLAP rejects random state" PROPERTIES
+        PASS_REGULAR_EXPRESSION [=["code"[ ]*:[ ]*"success"]=])
+endif()

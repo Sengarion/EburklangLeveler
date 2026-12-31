@@ -100,7 +100,14 @@ public:
     /** limitOhms is R7: the schematic's value unless the recorded unit's own is being fitted. */
     void setMode(Mode mode, T limitOhms = splat<T>(AttenuatorConstants::limitOhms)) noexcept
     {
-        between = mode == Mode::Limit ? limitOhms : T{};
+        setLimitResistance(mode == Mode::Limit ? limitOhms : T{});
+    }
+
+    /** The resistance between the two dials: 0 in Compress, R7 in Limit. Anything between lets a
+        switch move without a click. */
+    void setLimitResistance(T ohms) noexcept
+    {
+        between = ohms;
         inverseDark = 1.0 / Attenuator::solve<T>(T{}, between).audio;
     }
 
@@ -129,6 +136,17 @@ public:
     }
 
     T getConductance() const noexcept { return conductance; }
+
+    /** Goes on with another path's light, photocell and panel, whatever that one's sample rate. The
+        filters start from rest. */
+    void copyEnvelope(const ControlPath& other) noexcept
+    {
+        reset();
+        cell.copyState(other.cell);
+        conductance = other.conductance;
+        bending = other.bending;
+        charge = other.charge;
+    }
 
     Cell cell;
 

@@ -29,6 +29,10 @@ endorse this project.
 
 | Library | Used for | Licence |
 |---|---|---|
+| [JUCE 9](https://juce.com) | Plugin framework and interface | AGPLv3 |
+| [VST3 SDK](https://github.com/steinbergmedia/vst3sdk) (in JUCE) | VST3 format | MIT |
+| [CLAP](https://github.com/free-audio/clap) and [clap-helpers](https://github.com/free-audio/clap-helpers) | CLAP format | MIT |
+| [clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions) | CLAP format for JUCE | MIT |
 | [Catch2](https://github.com/catchorg/Catch2) | Tests only | BSL-1.0 |
 
 LA-2A is a trademark of its owner. This project is independent and not endorsed by them.

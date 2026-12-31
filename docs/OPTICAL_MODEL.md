@@ -40,7 +40,7 @@ harmonic: at Peak Reduction 8 to 10 it was 11 to 14 dB too weak and is now 3 to 
 as soon as both were free. Fitted separately, the two units gave 1.8 and 1.5, from either side of 1. Two sides of a phosphor layer that aren't alike are
 the likely reason, not a proven one.
 
-**The two units nearly agree on the sidechain.** `K` is shared. Fitted separately, the shelf came out at 186 and 198 Hz with 0.72 and 0.75, the driver's limit at 1.04 and 1.03. With
+**The two units nearly agree on the sidechain.** `K` is shared. Fitted separately, the shelf came out at 188 and 199 Hz with 0.71 and 0.74, the driver's limit at 1.04 and 1.02. With
 the old panel they had seemed to differ clearly in bass.
 
 After the loop come the output amplifier and the unit's own frequency response (*measured*, docs/MEASUREMENTS.md).
@@ -60,11 +60,12 @@ Models A to D use an earlier form of steps 2 to 4 and no step 6 (`asInModelsAToD
 ### Model E
 
 ```
-free electrons   dn/dt   = R(L) - R(n) - sum_j ( c n (N_j - s_j) - s_j / t_j ),   R(n) = n (1 + n / 75) / 18 ms
-slow traps       ds_j/dt = c n (N_j - s_j) - s_j / t_j,   c = 2.6 per s,   t_j = 0.091, 0.36, 1.5 s,   N_j = 8.4 each
-fast trap        the same with c = 1330 per s, t = 2.4 ms, N = 3.8
-gain in light    dm/dt   = (0.27 n - m) / 0.26 s,   never above its target
-quick part       dq/dt   = (0.0028 L^2 - q) / 0.42 ms
+free electrons   dn/dt   = R(L) - R(n) - sum_j ( c n (N_j - s_j) - s_j / t_j ),   R(n) = n (1 + n / 143) / 16 ms
+slow traps       ds_j/dt = c n (N_j - s_j) - s_j / t_j,   c = 1.1 per s,   t_j = 0.28, 1.1, 4.4 s,   N_j = 11 each
+middle trap      the same with c = 3.6 per s, t = 42 ms, N = 11
+fast trap        the same with c = 1470 per s, t = 2.8 ms, N = 4.3
+gain in light    dm/dt   = (0.22 n - m) / 0.40 s,   never above its target
+quick part       dq/dt   = (0.0014 L^2 - q) / 0.28 ms
 conductance      u = n + m + q
 ```
 
@@ -73,6 +74,9 @@ conductance      u = n + m + q
   theirs back ever more slowly, and that is the two-stage release.
 - **The fast trap** catches the first few milliseconds of light and lets go again just as quickly. Without it the held-out error is
   0.02 dB higher.
+- **The middle trap** (added last) empties in 42 ms, between the fast one and the ladder, and catches more eagerly than the ladder does. With it the ladder moves to slower times. Held-out errors
+  fall from 0.296 to 0.291 dB on the first unit and from 0.206 to 0.201 on the second. A ladder of four equal traps with a sloping capture
+  doesn't do the same job: its fit stopped earlier, at 0.247 against 0.240 dB on the material it was fitted to.
 - **What the two units share.** Given its own copy of a constant, the second unit wanted a different value for only two things: how fast and how
   much the slow traps catch, and R7. Decay, density, `m`, the fast trap and the panel came out alike or
   are shared at no cost.
@@ -108,6 +112,7 @@ The sweeps' third harmonic was compared with the recording in size **and phase**
 
 - `n`, `s`, `m` and `q` are names for parts of a fitted curve. The recordings can't show that these processes happen in the cell.
 - Several constants trade against each other. Between two fits of nearly equal error, density and `m` changed by half or more.
-- The slowest trap releases in about 1.5 s. The manuals speak of up to 5 or even 15 s. The recordings end too early to tell.
+- The slowest trap releases in about 4.4 s, before the middle trap was added in 1.5 s: nearly the same scores, so the recordings hardly tell. The manuals
+  speak of up to 5 or even 15 s.
 - Once the traps are full, more exposure changes nothing. The reissue manual says long, bright exposure lengthens the release; model E
   only shows that for bursts shorter than about 0.3 s.

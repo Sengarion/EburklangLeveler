@@ -264,7 +264,7 @@ struct PhotoconductiveCell
 template <typename T = double>
 struct TrappingCell
 {
-    static constexpr int slowTraps = 3, traps = slowTraps + 1;
+    static constexpr int slowTraps = 3, traps = slowTraps + 2;
 
     struct Params
     {
@@ -276,7 +276,10 @@ struct TrappingCell
         T ladderSlope = splat<T>(1.0);    ///< N_j+1 / N_j
         T ladderSeconds = splat<T>(0.03); ///< tau_0; each step is four times slower
         T capture = splat<T>(10.0);       ///< per second and unit of free carriers
-        T fastDensity = splat<T>(0.0);    ///< the same three for one more trap, quick to fill
+        T middleDensity = splat<T>(0.0);  ///< the same three for one more trap: slow to fill, quick to empty
+        T middleCapture = splat<T>(3.6);
+        T middleSeconds = splat<T>(0.04);
+        T fastDensity = splat<T>(0.0);    ///< and for one that is quick to fill
         T fastCapture = splat<T>(900.0);
         T fastSeconds = splat<T>(0.0025);
         T quick = splat<T>(0.0);          ///< q at a steady light of 1
@@ -303,6 +306,9 @@ struct TrappingCell
         capacity[slowTraps] = p.fastDensity;
         escape[slowTraps] = onePole(p.fastSeconds, sampleRate);
         take[slowTraps] = p.fastCapture / sampleRate;
+        capacity[slowTraps + 1] = p.middleDensity;
+        escape[slowTraps + 1] = onePole(p.middleSeconds, sampleRate);
+        take[slowTraps + 1] = p.middleCapture / sampleRate;
         quickStep = onePole(p.quickSeconds, sampleRate);
         reset();
     }
@@ -313,6 +319,17 @@ struct TrappingCell
 
         for (auto& s : ladder)
             s = T{};
+    }
+
+    /** What the cell remembers, without the constants. */
+    void copyState(const TrappingCell& other) noexcept
+    {
+        free = other.free;
+        extra = other.extra;
+        quick = other.quick;
+
+        for (int j = 0; j < traps; ++j)
+            ladder[j] = other.ladder[j];
     }
 
     T process(T light) noexcept

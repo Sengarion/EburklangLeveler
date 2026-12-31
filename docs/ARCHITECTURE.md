@@ -1,6 +1,6 @@
 # Architecture
 
-C++20, no framework. There is no plugin yet.
+C++20. The model uses no framework; the plugin around it uses JUCE 9.0.5 and clap-juce-extensions.
 
 ```
 Source/dsp/            header-only model, no JUCE
@@ -12,7 +12,11 @@ Source/dsp/            header-only model, no JUCE
   Lanes.h              eight numbers as one for the fitting tool, two for stereo
   FittedConstants.h    GENERATED from tools/fit/params
   ReferenceLeveler.h   everything together, one sample in, one out; StereoReferenceLeveler: two channels, two light loops
-Tests/dsp/             Catch2 tests
+  BlockDelay.h, VUMeterBallistics.h   from LustreOpto: the dry path's delay, the meter's movement
+Source/                the plugin: Parameters.h, PluginProcessor, PluginEditor (drawn, no pictures)
+cmake/                 Plugin.cmake (only with -DLUSTRELEVELER_BUILD_PLUGIN=ON), LustreClapState.cmake
+Tests/dsp/             Catch2 tests of the model, without JUCE
+Tests/plugin/          Catch2 tests of the plugin as a host sees it
 tools/dataset/         inspect, unpack, convert, mask, survey, harmonics; signaltrain_*.py for the second dataset
 tools/fit/             leveler-fit, parameter files, export_constants.py
 tools/measurement/     leveler-render (WAV in, WAV out), leveler-synthetic, leveler-speed, sweeps.py
@@ -31,6 +35,24 @@ data/                  recordings, converted arrays, results: never in version c
 - Silence in gives exact silence out.
 - The loop needs 2x or more: at plain 48 kHz and extreme drive its one sample of delay makes the gain flicker from sample to sample.
 
+## The plugin
+
+- **Signal path:** exactly `StereoReferenceLeveler`; a test compares the two sample by sample at five block sizes. Mono runs the same code with both halves alike.
+- **Stereo is two units side by side.** Each channel has its own reduction, so a loud left channel can move the image. The original's stereo
+  link is a separate piece of work; nothing about it has been measured.
+- **Controls:** Peak Reduction 0 to 100 (the dial's numbers; the model counts 0 to 10), Gain -20 to +40 dB, Compress or Limit, meter,
+  oversampling 2x, 4x (default) or 8x. No "off": the loop needs 2x. The processing rate stays within 384 kHz, so high session rates get less.
+- **Moving controls** ramp over 20 ms. Limit is a resistance of 0 or R7, so the switch ramps too.
+- **Oversampling** changes only while no audio is running, as in LustreOpto; the gain reduction carries over and the host is told the new latency from the message
+  thread.
+- **Bypass** fades to the input, delayed by the reported latency, while the model keeps running.
+- **Meter:** a VU meter's movement (99 % after 0.3 s), 0 VU = -18 dBFS. The fuller channel shows.
+- **State:** JUCE's parameter tree as XML. Data that isn't a whole state is refused and changes nothing; the CLAP wrapper is adapted at build time so that it says so to the host.
+- **No allocation and no waiting** in processing (tested). Nothing is installed by the build.
+- **IDs, codes and choice orders are provisional** until the first real session. After that they never change.
+
+Checks: `ctest`, plus pluginval at strictness 10 and clap-validator on the files in the build folder.
+
 ## Oversampling (model predictions, 48 kHz, Peak Reduction 10, -6 dBFS)
 
 | Factor | Aliases of a sine at 5 / 11 / 15 kHz, dB | Gain reduction off at 10 / 15 / 18 kHz, dB | Latency, samples |
@@ -48,7 +70,7 @@ settling as aliasing.) Recommendation: 4x as the default, 2x where the processor
 | | 2026-12-30 | Now |
 |---|---|---|
 | One channel, 4x | 4.1 % | 0.78 % |
-| Stereo, 4x | 8.2 % (two channels) | **0.95 %** (one pass) |
+| Stereo, 4x | 8.2 % (two channels) | **0.97 %** (one pass) |
 | Stereo, 2x | - | 0.56 % |
 
 Where it came from, with the output unchanged for the same model (less than 0.0001 dB in the gain, from the tables):
@@ -60,8 +82,8 @@ Where it came from, with the output unchanged for the same model (less than 0.00
   added later, costs 2 to 5 ns;
 - both channels share one pass, two numbers to a register, for a quarter more than one channel. Each keeps its own light loop.
 
-The tests also pass as an Intel build and with address and undefined-behaviour checks. Speeds on Intel haven't been measured. The plugin has to switch
-denormal numbers off, as JUCE's `ScopedNoDenormals` does: after long silence the filters run into them.
+The tests also pass as an Intel build and with address and undefined-behaviour checks. Speeds on Intel haven't been measured. The plugin switches
+denormal numbers off while it works: after long silence the filters run into them.
 
 What is left is the loop itself: every sample has to wait for the one before.
 
@@ -74,6 +96,7 @@ Read-only study of LustreOpto and Lustre TX; neither was changed.
 | Two-stage opto release (LustreOpto `ControlPath.h`, 36898f5) | Ported as model B, without its fast peak branch |
 | `inspect_pickle.py`, `.clang-format`, licence text, dataset credit | Copied |
 | Log and exp polynomials (Lustre TX `FastMath.h`) | Adapted in `Lanes.h` |
-| Half-band oversampler, level match, meter ballistics, stereo matrix, block delay, analysis rings, processor structure | Good candidates for the plugin stage |
+| Meter ballistics, block delay, CLAP state adapter, the way oversampling changes | Taken over in the plugin |
+| Level match, stereo matrix, analysis rings | Candidates for later |
 | Tube stage | Method fits; its constants and bypassed cathode don't, so the amplifier here was written new |
 | Push-pull stage, gain computer, timing modes | Not used: they belong to a different unit |

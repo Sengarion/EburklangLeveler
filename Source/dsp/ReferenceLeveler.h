@@ -68,12 +68,27 @@ public:
         response.prepare(FittedConstants::output(), sampleRate * oversampler.getFactor());
     }
 
+    /** For moving controls, at any sample: the sidechain's gain (sidechainGain() of a dial position), the
+        audio gain, and the resistance that makes Limit (0: Compress, FittedConstants::limitOhms: Limit). */
+    void setSidechainGain(double newGain) noexcept { control.setSidechainGain(splat<T>(newGain)); }
+    void setGain(double newGain) noexcept { gain = newGain; }
+    void setLimitResistance(double ohms) noexcept { control.setLimitResistance(splat<T>(ohms)); }
+
+    /** Goes on with another one's gain reduction, whatever its oversampling. The filters start from rest. */
+    void copyEnvelope(const ReferenceLevelerOf& other) noexcept
+    {
+        reset();
+        control.copyEnvelope(other.control);
+        lastGain = other.lastGain;
+    }
+
     /** Clears the light loop and the filters. */
     void reset() noexcept
     {
         control.reset();
         oversampler.reset();
         response.reset();
+        lastGain = splat<T>(1.0);
     }
 
     /** One sample, latency() samples late. A sample that isn't a number counts as silence, and nothing
@@ -93,6 +108,9 @@ public:
     }
 
     int latency() const noexcept { return oversampler.latency(); }
+
+    /** The attenuator's gain at the last sample, 1 without reduction. */
+    T getGain() const noexcept { return lastGain; }
 
     double getGainReductionDb(int channel = 0) const noexcept
     {

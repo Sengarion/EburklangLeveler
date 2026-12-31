@@ -147,6 +147,9 @@ Parameters makeParameters(char model, const std::array<int, 2>& knobs)
                                {"ladderslope", 1.0, 0.01, 10.0},
                                {"ladderseconds", 0.025, 1e-3, 5.0},
                                {"capture", 8.0, 1e-3, 1e5},
+                               {"middledensity", 1e-9, 1e-9, 1e3, true},
+                               {"middlecapture", 3.6, 1e-2, 1e6, true},
+                               {"middleseconds", 0.04, 1e-3, 10.0, true},
                                {"fastdensity", 1e-9, 1e-9, 1e3, true},
                                {"fastcapture", 10.0, 1e-2, 1e6, true},
                                {"fastseconds", 0.05, 1e-3, 10.0, true},
@@ -473,6 +476,9 @@ std::vector<Frames> run(char model, const Row& row, const Bundle& p, const Optio
         c.ladderSlope = p("ladderslope");
         c.ladderSeconds = p("ladderseconds");
         c.capture = p("capture");
+        c.middleDensity = p("middledensity");
+        c.middleCapture = p("middlecapture");
+        c.middleSeconds = p("middleseconds");
         c.fastDensity = p("fastdensity");
         c.fastCapture = p("fastcapture");
         c.fastSeconds = p("fastseconds");

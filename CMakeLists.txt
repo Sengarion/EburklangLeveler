@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Holtackers
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# Lustre Leveler: the reference model, its tests and the fitting tools. There is no plugin target yet.
+# Lustre Leveler: the reference model, its tests, the fitting tools, and the plugin (cmake/Plugin.cmake).
 cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum macOS version")
-project(LustreLeveler VERSION 0.0.1 LANGUAGES CXX)
+project(LustreLeveler VERSION 0.1.0 LANGUAGES C CXX)
 
 if (NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
@@ -46,4 +46,11 @@ if (LUSTRELEVELER_BUILD_TESTS)
     FetchContent_MakeAvailable(Catch2)
     enable_testing()
     add_subdirectory(Tests)
+endif()
+
+# The plugin (VST3, CLAP) is off by default: it needs JUCE.
+option(LUSTRELEVELER_BUILD_PLUGIN "Build the plugin" OFF)
+
+if (LUSTRELEVELER_BUILD_PLUGIN)
+    include(cmake/Plugin.cmake)
 endif()

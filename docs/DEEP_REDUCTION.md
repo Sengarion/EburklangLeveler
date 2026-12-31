@@ -52,8 +52,9 @@ wrong.
 | With change 7, compared above 15 Hz | 0.329 | 0.221 | 0.422 |
 | With change 8, compared above 15 Hz | 0.298 | 0.206 | 0.324 |
 | With change 9, compared above 15 Hz | 0.297 | 0.207 | 0.332 |
-| **Model E as it is now** (change 10), compared above 15 Hz | **0.296** | **0.206** | **0.330** |
-| The same, everything compared | 0.352 | - | - |
+| With change 10, compared above 15 Hz | 0.296 | 0.206 | 0.330 |
+| **Model E as it is now** (change 11), compared above 15 Hz | **0.291** | **0.201** | **0.315** |
+| The same, everything compared | 0.350 | - | - |
 
 ## Final score (once, scored version of model E)
 
@@ -70,7 +71,7 @@ wrong.
 
 ## Changed after the final score
 
-Ten changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
+Eleven changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
 version before them. Their effect was judged on the choice sets only (last row of the table before).
 
 1. The sidechain's low-pass keeps its shape near the top of the band, so high frequencies are reduced alike at every sample rate.
@@ -90,6 +91,12 @@ version before them. Their effect was judged on the choice sets only (last row o
    11 to 14 dB off to 3 to 4 dB at Peak Reduction 8 to 10.
 10. The photocell's voltage effect follows the cube root of its conductance instead of the square root. Levels as before; third harmonic at positions 2 and 3 from 6.4
    and 4.1 dB off to 3.3 and 1.7.
+11. One more trap in the photocell, between the fast one and the slow ladder: 0.296 to 0.291, 0.206 to 0.201, beyond 15 dB 0.330 to 0.315. Recovery after 1 and 2 s
+    is slightly worse on the training recordings (0.13 to 0.16 and 0.12 to 0.14 dB).
+
+**Tried in the same round, without gain (nothing taken over):** the panel's carriers left over from earlier half waves, an afterglow of the phosphor and a shift of the
+driver's bias under overload (each went to zero, or left 0.296 to 0.297 and 0.206 to 0.207); recombination that saturates (0.296, 0.205); the unit's
+5 Hz resonance before or behind the attenuator (training 0.259 to 0.260 and 0.261; docs/MEASUREMENTS.md).
 
 ## Repeat it
 
@@ -97,7 +104,7 @@ version before them. Their effect was judged on the choice sets only (last row o
 <python with NumPy> -I tools/dataset/harmonics.py data/converted/train
 ```
 ```bash
-build/leveler-fit data/converted e fit --params tools/fit/params/e.txt --above 15 --harmonics 0.02 --second 0.5 --free limitohms,nonohmic,quick,quickseconds,asymmetry,fastdensity,fastcapture,fastseconds,u2.ladder,u2.capture,u2.limitohms --freeze u2.nonohmic,u2.quick,ladderslope --also data/converted/signaltrain,3c,44100,mask_music.npy,0,120 --also data/converted/signaltrain,3c,44100,mask_music.npy,540,60 --also-hold-out 0,1,2,3,4,5,6,7,9,11,13,15,17,19
+build/leveler-fit data/converted e fit --params tools/fit/params/e.txt --above 15 --harmonics 0.02 --second 0.5 --free limitohms,nonohmic,quick,quickseconds,asymmetry,middledensity,middlecapture,middleseconds,fastdensity,fastcapture,fastseconds,u2.ladder,u2.capture,u2.limitohms --freeze u2.nonohmic,u2.quick,ladderslope --also data/converted/signaltrain,3c,44100,mask_music.npy,0,120 --also data/converted/signaltrain,3c,44100,mask_music.npy,540,60 --also-hold-out 0,1,2,3,4,5,6,7,9,11,13,15,17,19
 ```
 
 `tools/validation/final_check.py` made the final score. Running it now would score the changed model: a second look, to be marked as one.

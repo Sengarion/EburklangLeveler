@@ -64,7 +64,7 @@ simple source model hides it. The input's own third harmonic rises with compress
 ## Open: R7
 
 With the schematic's 2.7k the model under-compresses in Compress and over-compresses in Limit by about 0.25 dB each. Left free, R7
-settles near **0.9 to 1.1k in models A to D** and in model E at 0.74k for the first recorded unit and 0.45k for the second. The settled levels alone say the same, without any timing model: at Peak Reduction
+settles near **0.9 to 1.1k in models A to D** and in model E at 0.73k for the first recorded unit and 0.44k for the second. The settled levels alone say the same, without any timing model: at Peak Reduction
 10, Limit reduces by about 2 dB more than Compress, and 2.7k would need far more. Possible reasons: a different resistor in
 that unit, a switch that doesn't fully bypass R7 in Compress, or something else in the loop that this number absorbs. Needs a
 photograph or a resistance reading of a real unit.
@@ -80,7 +80,7 @@ photograph or a resistance reading of a real unit.
 
 Neither dataset's authors say which revision they recorded. An earlier version of the model found clearly different
 bass in the two recorded units, which would have suited two units with different coupling capacitors. With the better panel model
-(docs/OPTICAL_MODEL.md) that difference is gone: high-pass at 21 and 26 Hz, shelf at 186 and 198 Hz.
+(docs/OPTICAL_MODEL.md) that difference is gone: high-pass at 22 and 26 Hz, shelf at 188 and 199 Hz.
 
 ## Amplifier check
 

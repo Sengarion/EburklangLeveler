@@ -1,0 +1,27 @@
+// SPDX-FileCopyrightText: 2026 Holtackers
+// SPDX-License-Identifier: AGPL-3.0-only
+
+#pragma once
+
+// A host transport for the tests: playing or stopped, nothing else.
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+namespace lustreleveler::test
+{
+struct TestPlayHead final : juce::AudioPlayHead
+{
+    bool playing = false;
+    bool known = true; ///< false: a host without a transport
+
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        if (!known)
+            return {};
+
+        PositionInfo info;
+        info.setIsPlaying(playing);
+        return info;
+    }
+};
+} // namespace lustreleveler::test

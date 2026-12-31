@@ -15,6 +15,7 @@ knobs = ", ".join(n(f"knob{k}") for k in range(2, 11))
 cell = "".join(f"        c.{name} = splat<T>({n(key)});\n" for name, key in (
     ("decaySeconds", "decay"), ("density", "density"), ("sensitisation", "sensitisation"), ("sensitisationSeconds", "sensitisationseconds"),
     ("ladderDensity", "ladder"), ("ladderSlope", "ladderslope"), ("ladderSeconds", "ladderseconds"), ("capture", "capture"),
+    ("middleDensity", "middledensity"), ("middleCapture", "middlecapture"), ("middleSeconds", "middleseconds"),
     ("fastDensity", "fastdensity"), ("fastCapture", "fastcapture"), ("fastSeconds", "fastseconds"), ("quick", "quick"), ("quickSeconds", "quickseconds")))
 
 print(f"""// SPDX-FileCopyrightText: 2026 Holtackers
