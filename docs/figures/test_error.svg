@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420" font-family="system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12">
 <rect width="760" height="420" fill="#ffffff"/>
 <text x="16.0" y="26.0" fill="#191919" font-size="16" text-anchor="start" font-weight="600">Error on the test recordings</text>
-<text x="16.0" y="45.0" fill="#666666" font-size="12" text-anchor="start" font-weight="400">RMS of the 10 ms level error, both modes. Parameters were frozen first. A to C scored once, D in a second round.</text>
+<text x="16.0" y="45.0" fill="#666666" font-size="12" text-anchor="start" font-weight="400">RMS of the 10 ms level error, both modes. Parameters were frozen first. A to C scored once, D and E in later rounds.</text>
 <line x1="62" x2="595" y1="370.0" y2="370.0" stroke="#e6e6e6"/>
 <text x="54.0" y="374.0" fill="#666666" font-size="12" text-anchor="end" font-weight="400">0</text>
 <line x1="62" x2="595" y1="327.7" y2="327.7" stroke="#e6e6e6"/>
@@ -79,6 +79,18 @@
 <circle cx="488.4" cy="263.4" r="4" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
 <circle cx="541.7" cy="229.2" r="4" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
 <circle cx="595.0" cy="181.8" r="4" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<polyline points="62.0,352.7 115.3,352.4 168.6,352.2 221.9,333.8 275.2,320.6 328.5,313.9 381.8,306.9 435.1,293.5 488.4,277.6 541.7,247.2 595.0,208.2" fill="none" stroke="#6a4ce2" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="62.0" cy="352.7" r="4" fill="#6a4ce2" stroke="#ffffff" stroke-width="2"/>
+<circle cx="115.3" cy="352.4" r="4" fill="#6a4ce2" stroke="#ffffff" stroke-width="2"/>
+<circle cx="168.6" cy="352.2" r="4" fill="#6a4ce2" stroke="#ffffff" stroke-width="2"/>
+<circle cx="221.9" cy="333.8" r="4" fill="#6a4ce2" stroke="#ffffff" stroke-width="2"/>
+<circle cx="275.2" cy="320.6" r="4" fill="#6a4ce2" stroke="#ffffff" stroke-width="2"/>
+<circle cx="328.5" cy="313.9" r="4" fill="#6a4ce2" stroke="#ffffff" stroke-width="2"/>
+<circle cx="381.8" cy="306.9" r="4" fill="#6a4ce2" stroke="#ffffff" stroke-width="2"/>
+<circle cx="435.1" cy="293.5" r="4" fill="#6a4ce2" stroke="#ffffff" stroke-width="2"/>
+<circle cx="488.4" cy="277.6" r="4" fill="#6a4ce2" stroke="#ffffff" stroke-width="2"/>
+<circle cx="541.7" cy="247.2" r="4" fill="#6a4ce2" stroke="#ffffff" stroke-width="2"/>
+<circle cx="595.0" cy="208.2" r="4" fill="#6a4ce2" stroke="#ffffff" stroke-width="2"/>
 <line x1="611" x2="629" y1="82" y2="82" stroke="#257de0" stroke-width="2"/>
 <text x="636.0" y="86.0" fill="#191919" font-size="12" text-anchor="start" font-weight="400">A single state</text>
 <line x1="611" x2="629" y1="102" y2="102" stroke="#f47230" stroke-width="2"/>
@@ -87,4 +99,6 @@
 <text x="636.0" y="126.0" fill="#191919" font-size="12" text-anchor="start" font-weight="400">C photoconductor</text>
 <line x1="611" x2="629" y1="142" y2="142" stroke="#f2a600" stroke-width="2"/>
 <text x="636.0" y="146.0" fill="#191919" font-size="12" text-anchor="start" font-weight="400">D with full traps</text>
+<line x1="611" x2="629" y1="162" y2="162" stroke="#6a4ce2" stroke-width="2"/>
+<text x="636.0" y="166.0" fill="#191919" font-size="12" text-anchor="start" font-weight="400">E trapping</text>
 </svg>

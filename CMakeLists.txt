@@ -32,6 +32,8 @@ if (LUSTRELEVELER_BUILD_TOOLS)
     target_link_libraries(leveler-render PRIVATE LustreLevelerDSP Threads::Threads)
     add_executable(leveler-synthetic tools/measurement/Synthetic.cpp)
     target_link_libraries(leveler-synthetic PRIVATE LustreLevelerDSP Threads::Threads)
+    add_executable(leveler-speed tools/measurement/Speed.cpp)
+    target_link_libraries(leveler-speed PRIVATE LustreLevelerDSP)
 endif()
 
 if (LUSTRELEVELER_BUILD_TESTS)

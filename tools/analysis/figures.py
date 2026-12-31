@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Draw the figures in docs/figures as plain SVG (no plotting library).
 
-Usage:  <python with NumPy> -I tools/analysis/figures.py data/converted/train data/validation docs/figures A=a.npy B=b.npy C=c.npy D=d.npy
+Usage:  <python with NumPy> -I tools/analysis/figures.py data/converted/train data/validation docs/figures A=a.npy B=b.npy C=c.npy D=d.npy E=e.npy
 """
 
+import importlib.util
 import json
 import pathlib
 import sys
@@ -13,8 +14,8 @@ import sys
 import numpy as np
 
 INK, SOFT, GRID, SURFACE = "#191919", "#666666", "#e6e6e6", "#ffffff"
-COLOURS = {"A": "#257de0", "B": "#f47230", "C": "#00b894", "D": "#f2a600"}
-NAMES = {"A": "A single state", "B": "B two-stage", "C": "C photoconductor", "D": "D with full traps"}
+COLOURS = {"A": "#257de0", "B": "#f47230", "C": "#00b894", "D": "#f2a600", "E": "#6a4ce2"}
+NAMES = {"A": "A single state", "B": "B two-stage", "C": "C photoconductor", "D": "D with full traps", "E": "E trapping"}
 FS = 48000
 
 
@@ -84,10 +85,10 @@ def main():
     x, y, z = np.load(root / "x.npy", mmap_mode="r"), np.load(root / "y.npy", mmap_mode="r"), np.load(root / "z.npy")
     row = {(int(z[i, 0]), int(z[i, 1])): i for i in range(len(z))}
 
-    # 1. Settled gain reduction by position, recording against model C.
+    # 1. Settled gain reduction by position, recording against model E.
     hop, need = 2400, 10
     for mode, name in ((0, "Compress"), (1, "Limit")):
-        c = Chart(f"Settled gain reduction, {name}", "Input held within 1 dB for 0.5 s, between -23 and -19 dBFS RMS. Dots: recording. Line: model D.",
+        c = Chart(f"Settled gain reduction, {name}", "Input held within 1 dB for 0.5 s, between -23 and -19 dBFS RMS. Dots: recording. Line: model E.",
                   "Peak Reduction position", "dB", (0, 10), (-26, 1), [(k, str(k)) for k in range(11)], range(-25, 1, 5), right=130)
         rec, mod = [], []
         base = row[(0, mode)]
@@ -100,15 +101,15 @@ def main():
             i = row[(k, mode)]
             fx = frames(x[i], hop)[steady]
             rec.append(float(np.median(frames(y[i], hop)[steady] - fx - ref)))
-            mod.append(float(np.median(frames(models["D"][i], hop)[steady] - fx - ref)))
-        c.line(range(11), mod, COLOURS["D"])
+            mod.append(float(np.median(frames(models["E"][i], hop)[steady] - fx - ref)))
+        c.line(range(11), mod, COLOURS["E"])
         for k in range(11):
             c.dot(k, rec[k], INK)
-        c.legend([("Recording", INK, "dot"), ("Model D", COLOURS["D"], "line")])
+        c.legend([("Recording", INK, "dot"), ("Model E", COLOURS["E"], "line")])
         c.save(out / f"settled_{name.lower()}.svg")
         print(name, "settled frames", int(steady.sum()), "| recording", np.round(rec, 1).tolist(), "| model", np.round(mod, 1).tolist())
 
-    # 2. Recovery after one drop, three positions, recording against the three models.
+    # 2. Recovery after one drop, three positions, recording against models D and E.
     t0, before, after = 105.26, 0.25, 2.1
     for knob in (4, 7, 10):
         i = row[(knob, 0)]
@@ -120,16 +121,16 @@ def main():
         low = 5 * np.floor(min(g) / 5)
         c = Chart(f"Recovery at Peak Reduction {knob}, Compress", "10 ms frames after the programme drops by 12 dB. It keeps playing quietly, so this isn't a free decay.",
                   "seconds after the drop", "gain, dB", (-before, after), (low, 1), [(v, f"{v:g}") for v in (0, 0.5, 1, 1.5, 2)], np.arange(low, 1, 5 if low < -9 else 1), right=165)
-        shown = [n for n in models if n != "A"]  # A drops straight to zero; left out for clarity
+        shown = [n for n in models if n in "DE"]  # the last two; more lines hide the recording
         for name in shown:
             c.line(t, frames(models[name][i, s], 480) - fx - ref, COLOURS[name])
         c.line(t, g, INK, 2)
         c.legend([("Recording", INK, "line")] + [(NAMES[n], COLOURS[n], "line") for n in shown])
         c.save(out / f"recovery_pr{knob}.svg")
 
-    # 3. Error by position on the test recordings, all three models.
+    # 3. Error by position on the test recordings, all models.
     test = json.loads((val / "test.json").read_text())
-    c = Chart("Error on the test recordings", "RMS of the 10 ms level error, both modes. Parameters were frozen first. A to C scored once, D in a second round.",
+    c = Chart("Error on the test recordings", "RMS of the 10 ms level error, both modes. Parameters were frozen first. A to C scored once, D and E in later rounds.",
               "Peak Reduction position", "dB RMS", (0, 10), (0, 1.4), [(k, str(k)) for k in range(11)], (0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4), right=165)
     for name in models:
         e = [test[name]["envelope"][f"knob {k}"]["rms"] for k in range(11)]
@@ -139,7 +140,26 @@ def main():
     c.legend([(NAMES[n], COLOURS[n], "line") for n in models])
     c.save(out / "test_error.svg")
 
-    # 4. Model predictions: static curves.
+    # 4. Third harmonic along the sweeps, two positions: harmonics.npy is written by tools/dataset/harmonics.py.
+    spec = importlib.util.spec_from_file_location("harmonics", pathlib.Path(__file__).resolve().parents[1] / "dataset" / "harmonics.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    windows, phase = np.load(root / "harmonics.npy").reshape(len(z), -1, 8), np.load(root / "sweep_phase.npy", mmap_mode="r")
+    for knob in (3, 10):
+        i = row[(knob, 0)]
+        w = sorted((v for v in windows[i] if v[0] / FS > 33), key=lambda v: v[3])  # the louder sweep
+        hz = [np.log10(v[3]) for v in w]
+        level = lambda c: 20 * np.log10(abs(c))
+        c = Chart(f"Third harmonic at Peak Reduction {knob}, Compress", "The louder rising sine sweep of the training recordings. 0 dB would be as loud as the tone itself.",
+                  "Hz", "dB", (np.log10(70), np.log10(1200)), (-90, -20), [(np.log10(v), str(v)) for v in (100, 200, 500, 1000)], range(-90, -19, 10), right=165)
+        for name in ("D", "E"):
+            part = lambda v: (np.asarray(models[name][i, int(v[0]) : int(v[0] + v[2])], np.float64), np.asarray(phase[i, int(v[1]) : int(v[1] + v[2])], np.float64))
+            c.line(hz, [level(tool.harmonics(*part(v))[1]) for v in w], COLOURS[name])
+        c.line(hz, [level(complex(v[6], v[7])) for v in w], INK, 2)
+        c.legend([("Recording", INK, "line")] + [(NAMES[n], COLOURS[n], "line") for n in ("D", "E")])
+        c.save(out / f"third_harmonic_pr{knob}.svg")
+
+    # 5. Model predictions: static curves.
     syn = json.loads((val / "synthetic.json").read_text())
     for mode in ("compress", "limit"):
         c = Chart(f"Predicted 1 kHz curves, {mode.capitalize()}", "MODEL PREDICTION, not a measurement. Output without make-up gain; one line per Peak Reduction position.",

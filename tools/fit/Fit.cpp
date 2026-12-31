@@ -12,7 +12,7 @@
 // Fitting is Levenberg-Marquardt on those errors, with Huber weights so a few odd frames can't
 // steer it. Parameters are fitted as logarithms, which keeps them positive.
 //
-// Usage: leveler-fit <data/converted> <model a|b|c|d> <fit|eval> [options]
+// Usage: leveler-fit <data/converted> <model a|b|c|d|e> <fit|eval> [options]
 //   --split train|test      [train]
 //   --from S --seconds S    part of each row to run          [0, all]
 //   --rows all|compress|limit, --hold-out K[,K...]  leave these Peak Reduction indices out of the fit
@@ -24,6 +24,13 @@
 //   --rate HZ               sample rate of the recordings, a multiple of 100 [48000]
 //   --mask NAME             mask file in the split's folder, one row or one per recording [mask.npy]
 //   --gains FILE            write the model's gain per 10 ms frame in dB as .npy, rows as run
+//   --also ROOT,SPLIT,HZ,MASK,FROM,SECONDS   add recordings of a second unit to the fit; may be given
+//                           again for another passage of the same recordings (same ROOT and SPLIT).
+//                           Its dial gains and reference levels are parameters of their own, "u2.".
+//   --also-hold-out K[,K...]  leave these Peak Reduction indices of the second unit out
+//   --own name[,name...]    the second unit gets its own value of these shared constants, "u2.name";
+//                           a parameter file that has such values does the same
+//   --unit 2                the main recordings are the second unit's: use the "u2." parameters
 //   --interpolate-knobs     give the held-out positions the gain their neighbours suggest
 //
 // Eight parameter sets run side by side (dsp::Lanes), so a Jacobian costs about an eighth.
@@ -35,6 +42,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <fstream>
 #include <functional>
@@ -49,8 +57,6 @@ namespace dsp = lustreleveler::dsp;
 
 namespace
 {
-double sampleRate = 48000.0;    // --rate; set once, before anything runs
-std::size_t frameSamples = 480; // 10 ms
 constexpr double huberDb = 2.0;
 
 struct Parameter
@@ -60,6 +66,7 @@ struct Parameter
     double low, high;
     bool frozen = false;
     int knob = -1; ///< Peak Reduction index this value belongs to; -1 = every row
+    int unit = 0;  ///< the recorded unit this value belongs to; 0 = every unit
 };
 
 using Parameters = std::vector<Parameter>;
@@ -73,15 +80,22 @@ double get(const Parameters& ps, const std::string& name)
     throw std::runtime_error("no parameter " + name);
 }
 
-Parameters makeParameters(char model, int knobs)
+std::string prefix(int unit)
+{
+    return unit == 2 ? "u2." : "";
+}
+
+/** knobs[u]: how many dial positions unit u + 1 has; 0 = that unit isn't there. */
+Parameters makeParameters(char model, const std::array<int, 2>& knobs)
 {
     // The light law's steepness is a unit, not a parameter: scaling the drive (every knob gain and
     // the driver limit) by k is the same as dividing it by sqrt(k). It stays at 8.
-    Parameters ps{{"reference", 0.6766, 0.05, 20.0, true}, // output / input at Peak Reduction 0
-                  {"referencelimit", 0.6711, 0.05, 20.0, true},
-                  {"limitohms", 2700.0, 10.0, 50000.0, true}, // R7; --free limitohms fits it
-                  {"scale", 100.0, 0.5, 1.0e5},
-                  {"driver", 1000.0, 1.0, 1.0e6},
+    Parameters ps{{"limitohms", 2700.0, 10.0, 50000.0, true}, // R7; --free limitohms fits it
+                  {"scale", 100.0, 0.5, 1.0e8},
+                  {"driver", 1000.0, 0.01, 1.0e6},
+                  {"asymmetry", 1.0, 0.05, 20.0, true},
+                  {"falling", 1.0, 0.001, 10.0, true},
+                  {"nonohmic", 1.0e-6, 1.0e-6, 100.0, true},
                   {"highpass", 10.0, 0.01, 1000.0},
                   {"shelfhz", 1000.0, 50.0, 20000.0},
                   {"shelfgain", 0.8, 0.02, 20.0},
@@ -111,6 +125,24 @@ Parameters makeParameters(char model, int knobs)
                              {"fill2", 5.0, 1e-2, 200.0},
                              {"empty2", 8.0, 1e-1, 400.0}});
 
+    if (model == 'e') // the ladder takes from the free carriers and gives back
+        ps = [&]
+        {
+            auto e = ps;
+            e.erase(e.end() - 10, e.end());
+            e.insert(e.end(), {{"decay", 0.02, 1e-4, 20.0},
+                               {"density", 20.0, 1e-3, 1e6},
+                               {"sensitisation", 0.4, 1e-6, 10.0},
+                               {"sensitisationseconds", 0.8, 1e-3, 60.0},
+                               {"ladder", 3.0, 1e-5, 1000.0},
+                               {"ladderslope", 1.0, 0.01, 10.0},
+                               {"ladderseconds", 0.025, 1e-3, 5.0},
+                               {"capture", 8.0, 1e-3, 1e5},
+                               {"quick", 1e-9, 1e-9, 10.0, true},
+                               {"quickseconds", 2e-4, 1e-5, 0.01, true}});
+            return e;
+        }();
+
     if (model == 'd') // C with the slow second trap replaced by the ladder of saturating traps
     {
         std::erase_if(ps, [](const Parameter& p)
@@ -121,9 +153,21 @@ Parameters makeParameters(char model, int knobs)
                              {"capture", 5.0, 1e-3, 1e5}});
     }
 
-    for (int k = 0; k < knobs; ++k)
-        ps.push_back({"knob" + std::to_string(k), k < 2 ? 0.01 : 0.9 * std::pow(10.0, 0.35 * k), 1e-3,
-                      1e7, false, k});
+    for (int unit = 1; unit <= 2; ++unit)
+    {
+        const int count = knobs[static_cast<std::size_t>(unit - 1)];
+
+        if (count == 0)
+            continue;
+
+        // Output / input without gain reduction
+        ps.push_back({prefix(unit) + "reference", 0.6766, 0.05, 20.0, true, -1, unit});
+        ps.push_back({prefix(unit) + "referencelimit", 0.6711, 0.05, 20.0, true, -1, unit});
+
+        for (int k = 0; k < count; ++k)
+            ps.push_back({prefix(unit) + "knob" + std::to_string(k),
+                          k < 2 ? 0.01 : 0.9 * std::pow(10.0, 0.35 * k), 1e-3, 1e7, false, k, unit});
+    }
 
     return ps;
 }
@@ -136,20 +180,45 @@ struct Row
     const float* x;
     const float* y;
     const float* mask = nullptr; ///< 1 = scored, per 10 ms frame from the start of the recording
+    double rate = 48000.0;
+    std::size_t first = 0, count = 0; ///< samples to run
+    int unit = 1;
+
+    // Harmonics of the sweeps (tools/dataset/harmonics.py): eight numbers per window
+    const float* phase = nullptr;
+    const float* windows = nullptr;
+    std::size_t windowCount = 0;
+
+    std::size_t lastWindowEnd() const
+    {
+        const float* w = windows + 8 * (windowCount - 1);
+        return static_cast<std::size_t>(w[0] + w[2]);
+    }
+
+    std::size_t frameSamples() const { return static_cast<std::size_t>(rate / 100.0); }
+
+    /** Does this parameter play a part in this row? */
+    bool uses(const Parameter& p) const
+    {
+        return (p.unit == 0 || p.unit == unit) && (p.knob < 0 || p.knob == knob);
+    }
 };
 
 struct Frames
 {
     std::vector<double> error;     ///< predicted minus recorded, dB
+    std::vector<double> harmonics; ///< difference relative to the recorded harmonic, times 8.7: near dB
     std::vector<double> inputDb, recordedDb, modelDb;
     std::vector<float> audio;
 };
 
 struct Options
 {
-    std::size_t first = 0, count = 0;
     bool render = false;
 };
+
+double harmonicWeight = 0.0; ///< of the mean squared harmonic error, against the levels' mean square
+double secondHarmonic = 0.0; ///< weight of the second harmonic's error against the third's
 
 using Lanes = dsp::Lanes;
 constexpr std::size_t lanes = dsp::laneCount;
@@ -159,13 +228,19 @@ struct Bundle
 {
     const Parameters* sets;
     std::size_t count;
+    int unit = 1;
 
+    /** The unit's own value if it has one, or else the shared one. */
     Lanes operator()(const std::string& name) const
     {
+        const auto own = prefix(unit) + name;
+        const auto& all = sets[0];
+        const bool has = std::any_of(all.begin(), all.end(),
+                                     [&](const Parameter& p) { return p.name == own; });
         Lanes v{};
 
         for (std::size_t k = 0; k < lanes; ++k)
-            v[k] = get(sets[std::min(k, count - 1)], name);
+            v[k] = get(sets[std::min(k, count - 1)], has ? own : name);
 
         return v;
     }
@@ -184,6 +259,10 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
     dsp::SidechainParams<Lanes> s;
     s.scale = p("scale");
     s.driverLimit = p("driver");
+    s.asymmetry = p("asymmetry");
+    s.fallingLight = p("falling");
+    s.nonOhmic = p("nonohmic");
+    s.asInModelsAToD = !std::is_same_v<Cell, dsp::TrappingCell<Lanes>>;
     s.highpassHz = p("highpass");
     s.shelfHz = p("shelfhz");
     s.shelfGain = p("shelfgain");
@@ -191,15 +270,20 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
     s.panelHz = p("panelhz");
 
     dsp::ControlPath<Cell, Lanes> path;
-    path.prepare(s, cell, sampleRate);
+    path.prepare(s, cell, row.rate);
     path.setMode(row.mode, p("limitohms"));
     path.setSidechainGain(p("knob" + std::to_string(row.knob)));
     const Lanes reference = p(row.mode == dsp::Mode::Limit ? "referencelimit" : "reference");
     std::vector<Frames> result(p.count);
-    const std::size_t frames = o.count / frameSamples;
+    const std::size_t frameSamples = row.frameSamples(), frames = row.count / frameSamples;
+    // The first second isn't scored; three when starting in the middle of the programme.
+    const std::size_t settling = row.first > 0 ? 300 : 100;
 
     for (auto& f : result)
         f.error.reserve(frames);
+
+    std::vector<Lanes> kept; // the output from the first window on
+    const std::size_t keepFrom = row.windowCount > 0 ? static_cast<std::size_t>(row.windows[0]) : 0;
 
     for (std::size_t i = 0; i < frames; ++i)
     {
@@ -208,9 +292,12 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
 
         for (std::size_t n = 0; n < frameSamples; ++n)
         {
-            const std::size_t at = o.first + i * frameSamples + n;
+            const std::size_t at = row.first + i * frameSamples + n;
             const double x = row.x[at], y = row.y[at];
             const Lanes out = x * path.process(x);
+
+            if (row.windowCount > 0 && at >= keepFrom && at < row.lastWindowEnd())
+                kept.push_back(out);
 
             if (o.render)
                 result[0].audio.push_back(static_cast<float>(out[0] * reference[0]));
@@ -221,9 +308,9 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
         }
 
         const double inputDb = db(in / static_cast<double>(frameSamples));
-        const std::size_t frame = o.first / frameSamples + i;
+        const std::size_t frame = row.first / frameSamples + i;
         // A frame that isn't scored keeps its place with a NaN, so traces stay aligned in time.
-        const bool scored = i >= 100 && inputDb > -50.0 &&
+        const bool scored = i >= settling && inputDb > -50.0 &&
                             (row.mask == nullptr || row.mask[frame] > 0.5f);
 
         for (std::size_t k = 0; k < p.count; ++k)
@@ -238,6 +325,47 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
                 f.recordedDb.push_back(db(recorded / r2) - db(in));
                 f.modelDb.push_back(db(predicted[k]) - db(in));
             }
+        }
+    }
+
+    for (std::size_t w = 0; w < row.windowCount; ++w)
+    {
+        const float* const at = row.windows + 8 * w;
+        const auto start = static_cast<std::size_t>(at[0]) - keepFrom, n = static_cast<std::size_t>(at[2]);
+        const float* const turns = row.phase + static_cast<std::size_t>(at[1]);
+
+        if (start + n > kept.size())
+            break;
+
+        Lanes re[3]{}, im[3]{};
+
+        for (std::size_t i = 0; i < n; ++i)
+        {
+            const double angle = 2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(n - 1);
+            const double blackman = 0.42 - 0.5 * std::cos(angle) + 0.08 * std::cos(2.0 * angle);
+            const double c = std::cos(static_cast<double>(turns[i])), d = std::sin(static_cast<double>(turns[i]));
+            const double c2 = c * c - d * d, s2 = 2.0 * c * d;
+            const Lanes v = blackman * kept[start + i];
+            re[0] += v * c, im[0] -= v * d;
+            re[1] += v * c2, im[1] -= v * s2;
+            re[2] += v * (c * c2 - d * s2), im[2] -= v * (d * c2 + c * s2);
+        }
+
+        for (std::size_t k = 0; k < p.count; ++k)
+        {
+            const std::complex<double> h1{re[0][k], im[0][k]}, turn = h1 / std::abs(h1);
+            const std::complex<double> c2 = std::complex<double>{re[1][k], im[1][k]} / std::abs(h1) / (turn * turn);
+            const std::complex<double> c3 = std::complex<double>{re[2][k], im[2][k]} / std::abs(h1) / (turn * turn * turn);
+            const std::complex<double> r2{at[4], at[5]}, r3{at[6], at[7]};
+            // The floors stand for the recording chain's own harmonics, about -80 dB, and the output
+            // amplifier's second.
+            const auto e3 = 8.7 * (c3 - r3) / (std::abs(r3) + 3.0e-4);
+            const auto e2 = 8.7 * secondHarmonic * (c2 - r2) / (std::abs(r2) + 1.0e-3);
+            auto& h = result[k].harmonics;
+            h.insert(h.end(), {e3.real(), e3.imag()});
+
+            if (secondHarmonic > 0.0)
+                h.insert(h.end(), {e2.real(), e2.imag()});
         }
     }
 
@@ -262,6 +390,22 @@ std::vector<Frames> run(char model, const Row& row, const Bundle& p, const Optio
         c.exposureChargeSeconds = p("exposurecharge");
         c.exposureDecaySeconds = p("exposuredecay");
         return runCell<dsp::TwoStageCell<Lanes>>(row, p, c, o, keep);
+    }
+
+    if (model == 'e')
+    {
+        dsp::TrappingCell<Lanes>::Params c;
+        c.decaySeconds = p("decay");
+        c.density = p("density");
+        c.sensitisation = p("sensitisation");
+        c.sensitisationSeconds = p("sensitisationseconds");
+        c.ladderDensity = p("ladder");
+        c.ladderSlope = p("ladderslope");
+        c.ladderSeconds = p("ladderseconds");
+        c.capture = p("capture");
+        c.quick = p("quick");
+        c.quickSeconds = p("quickseconds");
+        return runCell<dsp::TrappingCell<Lanes>>(row, p, c, o, keep);
     }
 
     dsp::PhotoconductiveCell<Lanes>::Params c;
@@ -317,7 +461,12 @@ double rowLoss(const Frames& f)
         if (std::isfinite(e))
             sum += huber(e), ++n;
 
-    return n > 0 ? sum / static_cast<double>(n) : 0.0;
+    double waves = 0.0;
+
+    for (const double e : f.harmonics)
+        waves += harmonicWeight * huber(e) / static_cast<double>(f.harmonics.size());
+
+    return waves + (n > 0 ? sum / static_cast<double>(n) : 0.0);
 }
 
 /** Up to eight candidates over every row: the mean row loss of each, and all their frames. */
@@ -332,7 +481,7 @@ Trial tryAll(char model, const std::vector<Row>& rows, const std::vector<Paramet
 {
     Trial t{std::vector<double>(candidates.size(), 0.0), std::vector<std::vector<Frames>>(rows.size())};
     parallel(rows.size(), threads, [&](std::size_t r)
-             { t.frames[r] = run(model, rows[r], {candidates.data(), candidates.size()}, o, keep); });
+             { t.frames[r] = run(model, rows[r], {candidates.data(), candidates.size(), rows[r].unit}, o, keep); });
 
     for (const auto& row : t.frames)
         for (std::size_t k = 0; k < candidates.size(); ++k)
@@ -391,8 +540,8 @@ void levenbergMarquardt(char model, const std::vector<Row>& rows, Parameters& ps
 
     for (std::size_t i = 0; i < ps.size(); ++i)
     {
-        const bool used = ps[i].knob < 0 || std::any_of(rows.begin(), rows.end(), [&](const Row& r)
-                                                        { return r.knob == ps[i].knob; });
+        const bool used = std::any_of(rows.begin(), rows.end(),
+                                      [&](const Row& r) { return r.uses(ps[i]); });
 
         if (!ps[i].frozen && used)
             active.push_back(i);
@@ -425,7 +574,7 @@ void levenbergMarquardt(char model, const std::vector<Row>& rows, Parameters& ps
 
         for (std::size_t r = 0; r < rows.size(); ++r)
             for (std::size_t a = 0, open = 0; a < n; ++a)
-                if (ps[active[a]].knob < 0 || ps[active[a]].knob == rows[r].knob)
+                if (rows[r].uses(ps[active[a]]))
                 {
                     if (open++ % lanes == 0)
                         jobs.push_back({r, {}});
@@ -442,7 +591,7 @@ void levenbergMarquardt(char model, const std::vector<Row>& rows, Parameters& ps
                      for (std::size_t k = 0; k < q.size(); ++k)
                          q[k][active[jobs[j].which[k]]].value *= std::exp(step);
 
-                     auto f = run(model, rows[jobs[j].row], {q.data(), q.size()}, o);
+                     auto f = run(model, rows[jobs[j].row], {q.data(), q.size(), rows[jobs[j].row].unit}, o);
 
                      for (std::size_t k = 0; k < q.size(); ++k)
                          shifted[jobs[j].which[k]][jobs[j].row] = std::move(f[k]);
@@ -450,6 +599,17 @@ void levenbergMarquardt(char model, const std::vector<Row>& rows, Parameters& ps
 
         std::vector<std::vector<double>> normal(n, std::vector<double>(n, 0.0));
         std::vector<double> gradient(n, 0.0);
+
+        const auto add = [&](const std::vector<std::size_t>& here, const std::vector<double>& d, double w, double e)
+        {
+            for (std::size_t a = 0; a < here.size(); ++a)
+            {
+                gradient[here[a]] -= w * d[a] * e;
+
+                for (std::size_t b = 0; b <= a; ++b)
+                    normal[here[a]][here[b]] += w * d[a] * d[b];
+            }
+        };
 
         for (std::size_t r = 0; r < rows.size(); ++r)
         {
@@ -474,13 +634,20 @@ void levenbergMarquardt(char model, const std::vector<Row>& rows, Parameters& ps
                 for (std::size_t a = 0; a < here.size(); ++a)
                     d[a] = (shifted[here[a]][r].error[i] - e[i]) / step;
 
-                for (std::size_t a = 0; a < here.size(); ++a)
-                {
-                    gradient[here[a]] -= w * d[a] * e[i];
+                add(here, d, w, e[i]);
+            }
 
-                    for (std::size_t b = 0; b <= a; ++b)
-                        normal[here[a]][here[b]] += w * d[a] * d[b];
-                }
+            const auto& h = base[r].harmonics;
+
+            for (std::size_t i = 0; i < h.size() && harmonicWeight > 0.0; ++i)
+            {
+                const double w = harmonicWeight * std::min(1.0, huberDb / std::max(std::abs(h[i]), 1e-12)) /
+                                 static_cast<double>(h.size());
+
+                for (std::size_t a = 0; a < here.size(); ++a)
+                    d[a] = (shifted[here[a]][r].harmonics[i] - h[i]) / step;
+
+                add(here, d, w, h[i]);
             }
         }
 
@@ -584,7 +751,7 @@ try
 {
     if (argc < 4)
     {
-        std::puts("usage: leveler-fit <data/converted> <a|b|c|d> <fit|eval> [options]");
+        std::puts("usage: leveler-fit <data/converted> <a|b|c|d|e> <fit|eval> [options]");
         return 2;
     }
 
@@ -595,9 +762,12 @@ try
     double from = 0.0, seconds = 0.0, limitValue = 1.0;
     int iterations = 25, threads = 14;
     bool onlyHeldOut = false, interpolate = false;
-    std::set<int> heldOut;
+    std::set<int> heldOut, alsoHeldOut;
+    std::vector<std::vector<std::string>> also;
+    double mainRate = 48000.0;
+    int mainUnit = 1;
     std::vector<std::pair<std::string, double>> settings, fromFile;
-    std::set<std::string> frozen, freed;
+    std::set<std::string> frozen, freed, ownNames;
 
     const auto list = [](const std::string& text)
     {
@@ -645,12 +815,22 @@ try
         else if (option == "--mask") maskName = value;
         else if (option == "--rate")
         {
-            sampleRate = std::stod(value);
-            frameSamples = static_cast<std::size_t>(sampleRate / 100.0);
-
-            if (frameSamples == 0 || static_cast<double>(frameSamples) * 100.0 != sampleRate)
-                throw std::runtime_error("--rate must be a multiple of 100");
+            mainRate = std::stod(value);
         }
+        else if (option == "--own")
+            for (const auto& k : list(value)) ownNames.insert(k);
+        else if (option == "--harmonics") harmonicWeight = std::stod(value);
+        else if (option == "--second") secondHarmonic = std::stod(value);
+        else if (option == "--unit") mainUnit = std::stoi(value);
+        else if (option == "--also")
+        {
+            also.push_back(list(value));
+
+            if (also.back().size() != 6)
+                throw std::runtime_error("--also needs ROOT,SPLIT,HZ,MASK,FROM,SECONDS");
+        }
+        else if (option == "--also-hold-out")
+            for (const auto& k : list(value)) alsoHeldOut.insert(std::stoi(k));
         else if (option == "--hold-out")
             for (const auto& k : list(value)) heldOut.insert(std::stoi(k));
         else if (option == "--freeze")
@@ -672,55 +852,133 @@ try
         else throw std::runtime_error("unknown option " + option);
     }
 
-    const Npy x(root + "/" + split + "/x.npy"), y(root + "/" + split + "/y.npy"),
-        z(root + "/" + split + "/z.npy");
+    // One set of recordings, kept open while the rows point into it
+    struct Source
+    {
+        explicit Source(const std::string& folder)
+            : x(folder + "/x.npy"), y(folder + "/y.npy"), z(folder + "/z.npy")
+        {
+        }
 
-    // z column 0 is Peak Reduction (0 to 10) and column 1 the mode switch (survey.py checks this).
-    std::set<float> positions;
+        Npy x, y, z;
+        std::unique_ptr<Npy> mask;
+    };
 
-    for (std::size_t r = 0; r < z.rows; ++r)
-        positions.insert(z.row(r)[0]);
-
+    std::vector<std::unique_ptr<Source>> sources;
     std::vector<Row> rows;
+    std::array<int, 2> knobs{};
 
-    for (std::size_t r = 0; r < z.rows; ++r)
+    const auto open = [&](const std::string& folder, double rate, const std::string& maskFile,
+                          double start, double length, int unit, const std::set<int>& leaveOut, bool only)
     {
-        const auto knob = static_cast<int>(
-            std::distance(positions.begin(), positions.find(z.row(r)[0])));
-        const auto mode = std::abs(z.row(r)[1] - limitValue) < 0.25 ? dsp::Mode::Limit
-                                                                    : dsp::Mode::Compress;
+        if (rate < 100.0 || std::fmod(rate, 100.0) != 0.0)
+            throw std::runtime_error("the sample rate must be a multiple of 100");
 
-        if ((which == "compress" && mode != dsp::Mode::Compress) ||
-            (which == "limit" && mode != dsp::Mode::Limit) ||
-            ((fitting || onlyHeldOut) && heldOut.count(knob) != (onlyHeldOut ? 1u : 0u)))
-            continue;
+        sources.push_back(std::make_unique<Source>(folder));
+        auto& s = *sources.back();
 
-        rows.push_back({r, knob, mode, x.row(r), y.row(r), nullptr});
-    }
+        if (const auto path = folder + "/" + maskFile; std::ifstream(path).good())
+        {
+            s.mask = std::make_unique<Npy>(path);
 
-    Options o;
-    o.first = static_cast<std::size_t>(from * sampleRate);
-    o.count = x.columns - o.first;
+            if (s.mask->columns < s.x.columns / static_cast<std::size_t>(rate / 100.0) ||
+                (s.mask->rows != 1 && s.mask->rows != s.z.rows))
+                throw std::runtime_error(maskFile + " doesn't fit the recordings");
+        }
+        else if (maskFile != "mask.npy")
+            throw std::runtime_error("no " + path);
 
-    if (seconds > 0.0)
-        o.count = std::min(o.count, static_cast<std::size_t>(seconds * sampleRate));
+        // z column 0 is Peak Reduction and column 1 the mode switch (survey.py checks this).
+        std::set<float> positions;
 
-    std::unique_ptr<Npy> mask;
+        for (std::size_t r = 0; r < s.z.rows; ++r)
+            positions.insert(s.z.row(r)[0]);
 
-    if (const auto path = root + "/" + split + "/" + maskName; std::ifstream(path).good())
+        knobs[static_cast<std::size_t>(unit - 1)] = static_cast<int>(positions.size());
+        const auto first = static_cast<std::size_t>(start * rate);
+
+        if (first >= s.x.columns)
+            throw std::runtime_error("the start lies beyond the end of the recordings");
+
+        auto count = s.x.columns - first;
+
+        if (length > 0.0)
+            count = std::min(count, static_cast<std::size_t>(length * rate));
+
+        for (std::size_t r = 0; r < s.z.rows; ++r)
+        {
+            const auto knob = static_cast<int>(
+                std::distance(positions.begin(), positions.find(s.z.row(r)[0])));
+            const auto mode = std::abs(s.z.row(r)[1] - limitValue) < 0.25 ? dsp::Mode::Limit
+                                                                          : dsp::Mode::Compress;
+
+            if ((which == "compress" && mode != dsp::Mode::Compress) ||
+                (which == "limit" && mode != dsp::Mode::Limit) ||
+                ((fitting || only) && leaveOut.count(knob) != (only ? 1u : 0u)))
+                continue;
+
+            rows.push_back({r, knob, mode, s.x.row(r), s.y.row(r),
+                            s.mask == nullptr ? nullptr : s.mask->row(s.mask->rows == 1 ? 0 : r),
+                            rate, first, count, unit});
+        }
+    };
+
+    if (mainUnit != 1 && (mainUnit != 2 || !also.empty()))
+        throw std::runtime_error("--unit is 1 or 2, and can't be 2 together with --also");
+
+    open(root + "/" + split, mainRate, maskName, from, seconds, mainUnit, heldOut, onlyHeldOut);
+
+    std::unique_ptr<Npy> phases, windows;
+
+    if (harmonicWeight > 0.0)
     {
-        mask = std::make_unique<Npy>(path);
-
-        if (mask->columns < x.columns / frameSamples || (mask->rows != 1 && mask->rows != z.rows))
-            throw std::runtime_error(maskName + " doesn't fit the recordings");
+        phases = std::make_unique<Npy>(root + "/" + split + "/sweep_phase.npy");
+        windows = std::make_unique<Npy>(root + "/" + split + "/harmonics.npy");
 
         for (auto& row : rows)
-            row.mask = mask->row(mask->rows == 1 ? 0 : row.index);
+        {
+            row.phase = phases->row(row.index);
+            row.windows = windows->row(row.index);
+            row.windowCount = windows->columns / 8;
+        }
     }
-    else if (maskName != "mask.npy")
-        throw std::runtime_error("no " + path);
 
-    auto ps = makeParameters(model, static_cast<int>(positions.size()));
+    for (const auto& a : also)
+        open(a[0] + "/" + a[1], std::stod(a[2]), a[3], std::stod(a[4]), std::stod(a[5]), 2,
+             alsoHeldOut, false);
+
+    const int mainKnobs = knobs[static_cast<std::size_t>(mainUnit - 1)];
+    const std::size_t mainRows = sources.front()->z.rows;
+    Options o;
+    auto ps = makeParameters(model, knobs);
+
+    for (const auto& p : fromFile)
+        if (p.first.starts_with("u2.") && p.first != "u2.reference" &&
+            p.first != "u2.referencelimit" && !p.first.starts_with("u2.knob"))
+            ownNames.insert(p.first.substr(3));
+
+    // A constant of the second unit's own starts at the shared value, unless the file has one.
+    for (const auto& name : ownNames)
+    {
+        if (knobs[1] == 0)
+            break;
+
+        const auto p = std::find_if(ps.begin(), ps.end(), [&](const Parameter& q) { return q.name == name; });
+
+        if (p == ps.end())
+            throw std::runtime_error("no parameter " + name);
+
+        auto own = *p;
+        p->unit = 1;
+        own.unit = 2;
+        own.name = "u2." + name;
+
+        for (const auto& [n, v] : fromFile)
+            if (n == name)
+                own.value = v;
+
+        ps.push_back(own);
+    }
 
     for (const auto& [name, value] : fromFile)
         if (const auto p = std::find_if(ps.begin(), ps.end(),
@@ -751,7 +1009,7 @@ try
         {
             std::vector<int> near;
 
-            for (int j = 2; j < static_cast<int>(positions.size()); ++j)
+            for (int j = 2; j < mainKnobs; ++j)
                 if (heldOut.count(j) == 0)
                     near.push_back(j);
 
@@ -768,11 +1026,11 @@ try
                     if (a != b)
                         w *= static_cast<double>(k - b) / (a - b);
 
-                sum += w * std::log(get(ps, "knob" + std::to_string(a)));
+                sum += w * std::log(get(ps, prefix(mainUnit) + "knob" + std::to_string(a)));
             }
 
             for (auto& p : ps)
-                if (p.knob == k)
+                if (p.knob == k && p.unit == mainUnit)
                     p.value = std::exp(sum);
         }
 
@@ -802,7 +1060,7 @@ try
 
     if (o.render)
     {
-        if (rows.size() != z.rows)
+        if (rows.size() != mainRows)
             throw std::runtime_error("--render needs every row");
 
         std::vector<std::vector<float>> audio;
@@ -839,20 +1097,33 @@ try
                 deepest = std::min(deepest, frames[i].recordedDb[f]);
             }
 
-        std::printf("row %2zu %-8s knob %d  %s  deepest %.1f dB\n", rows[i].index,
+        std::printf("%srow %2zu %-8s knob %d  %s  deepest %.1f dB\n", prefix(rows[i].unit).c_str(), rows[i].index,
                     rows[i].mode == dsp::Mode::Limit ? "limit" : "compress", rows[i].knob,
                     s.text().c_str(), deepest);
 
         if (!trace.empty())
         {
-            std::ofstream file(trace + "/" + split + "_" + std::to_string(rows[i].index) + ".csv");
+            std::ofstream file(trace + "/" + split + "_" + prefix(rows[i].unit) + std::to_string(rows[i].index) + ".csv");
             file << "seconds,input_db,recorded_gain_db,model_gain_db\n";
 
             for (std::size_t f = 0; f < frames[i].error.size(); ++f)
-                file << from + 0.01 * static_cast<double>(f) << ',' << frames[i].inputDb[f] << ','
+                file << static_cast<double>(rows[i].first) / rows[i].rate + 0.01 * static_cast<double>(f) << ',' << frames[i].inputDb[f] << ','
                      << frames[i].recordedDb[f] << ',' << frames[i].modelDb[f] << '\n';
         }
     }
+
+    if (harmonicWeight > 0.0)
+        for (std::size_t i = 0; i < rows.size(); ++i)
+            if (const auto& h = frames[i].harmonics; !h.empty())
+            {
+                double sum = 0.0;
+
+                for (const double e : h)
+                    sum += e * e;
+
+                std::printf("harmonics %-8s knob %2d  %6.2f\n", rows[i].mode == dsp::Mode::Limit ? "limit" : "compress",
+                            rows[i].knob, std::sqrt(2.0 * sum / static_cast<double>(h.size())));
+            }
 
     std::printf("compress      %s\nlimit         %s\nall           %s\n", byMode[0].text().c_str(),
                 byMode[1].text().c_str(), total.text().c_str());

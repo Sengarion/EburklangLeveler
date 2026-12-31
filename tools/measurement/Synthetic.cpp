@@ -261,24 +261,31 @@ try
         });
 
     for (const int factor : {1, 2, 4, 8})
-        for (const int hz : {5003, 11003})
+        for (const int hz : {5003, 11003, 15013})
             aliasing.add([=]
             {
                 ReferenceSettings s;
                 s.peakReduction = 10.0;
                 s.oversampling = factor;
-                const auto r = steady(s, [=](double t) { return amplitude(-6.0) * std::sin(2.0 * pi * hz * t); });
-                double wanted = r.at(hz), dc = 0.0;
+                auto r = steady(s, [=](double t) { return amplitude(-6.0) * std::sin(2.0 * pi * hz * t); });
 
-                for (const double v : r.signal)
-                    dc += v / static_cast<double>(r.signal.size());
+                // The gain still drifts a little after seconds, which spreads every tone. A Hann window
+                // keeps that within a few Hz, so what aliases can be read at its own frequency.
+                for (std::size_t i = 0; i < r.signal.size(); ++i)
+                    r.signal[i] *= 1.0 - std::cos(2.0 * pi * static_cast<double>(i) / static_cast<double>(r.signal.size()));
 
-                const double fundamental = wanted;
+                const double fundamental = r.at(hz);
+                double aliases = 0.0;
 
-                for (int h = 2; h * hz < 24000; ++h)
-                    wanted += r.at(h * hz);
+                for (int h = 2; h <= 30; ++h) // harmonics above half the sample rate, folded back
+                {
+                    const int folded = std::abs(h * hz - 48000 * ((h * hz + 24000) / 48000));
 
-                return text("{\"oversampling\": %d, \"hz\": %d, \"unwanted\": %.1f}", factor, hz, dbRatio(std::max(0.0, r.total - wanted - dc * dc), fundamental));
+                    if (h * hz > 24000 && folded % hz != 0)
+                        aliases += r.at(folded);
+                }
+
+                return text("{\"oversampling\": %d, \"hz\": %d, \"aliases\": %.1f}", factor, hz, dbRatio(aliases, fundamental));
             });
 
     for (const double rate : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0})

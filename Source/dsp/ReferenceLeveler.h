@@ -3,12 +3,15 @@
 
 #pragma once
 
-// The whole reference model, one mono channel: input -> attenuator with its light loop -> Gain ->
-// output amplifier. Written to be measured, not to be fast. No JUCE in Source/dsp/.
+// The whole reference model: input -> attenuator with its light loop -> Gain -> output amplifier.
+// T is double for one channel, or Pair for two that share the settings but not the light: two units
+// side by side, for hardly more work than one. No JUCE in Source/dsp/.
 
 #include "FittedConstants.h"
 #include "OutputAmplifier.h"
 #include "Oversampler.h"
+
+#include <limits>
 
 namespace lustreleveler::dsp
 {
@@ -20,9 +23,11 @@ struct ReferenceSettings
     int oversampling = 4;
     bool amplifier = true;      ///< false: a linear amplifier, to look at the light loop alone
 
-    /** What digital full scale means in dBu, for the amplifier only. PROVISIONAL: neither the
-        recordings' calibration nor the plugin's is known. */
-    double fullScaleDbu = 22.0;
+    /** What digital full scale means in dBu, for the amplifier only. A fit: with this value the
+        amplifier's second harmonic is the recorded unit's, at every level and with the right sign.
+        The recordings' real calibration isn't stated, and an amplifier that distorts less at a
+        higher level would look the same. */
+    double fullScaleDbu = 11.4;
 };
 
 /** Sidechain gain for a dial position: between the fitted ones by straight lines in dB. Below 2 it
@@ -40,16 +45,17 @@ inline double sidechainGain(double peakReduction) noexcept
     return peakReduction < 1.0 ? inside * peakReduction : inside;
 }
 
-class ReferenceLeveler
+template <typename T>
+class ReferenceLevelerOf
 {
 public:
-    ReferenceLeveler(const ReferenceSettings& newSettings, double sampleRate)
+    ReferenceLevelerOf(const ReferenceSettings& newSettings, double sampleRate)
         : settings(newSettings), oversampler(newSettings.oversampling)
     {
-        control.prepare(FittedConstants::sidechain(), FittedConstants::cell(),
+        control.prepare(FittedConstants::sidechain<T>(), FittedConstants::cell<T>(),
                         sampleRate * oversampler.getFactor());
-        control.setMode(settings.mode, FittedConstants::limitOhms);
-        control.setSidechainGain(sidechainGain(settings.peakReduction));
+        control.setMode(settings.mode, splat<T>(FittedConstants::limitOhms));
+        control.setSidechainGain(splat<T>(sidechainGain(settings.peakReduction)));
 
         // The output transformer steps down 5 to 1 (15k to 600, unverified), so this is the volts at
         // the amplifier's output for digital full scale.
@@ -66,13 +72,12 @@ public:
     }
 
     /** One sample, latency() samples late. A sample that isn't a number counts as silence. */
-    double process(double x) noexcept
+    T process(T x) noexcept
     {
-        if (!std::isfinite(x))
-            x = 0.0;
+        x = pick(magnitude(x) <= splat<T>(std::numeric_limits<double>::max()), x, T{});
 
         return oversampler.process(x,
-                                   [this](double v)
+                                   [this](T v)
                                    {
                                        lastGain = control.process(v);
                                        return amplify(gain * lastGain * v);
@@ -80,7 +85,14 @@ public:
     }
 
     int latency() const noexcept { return oversampler.latency(); }
-    double getGainReductionDb() const noexcept { return 20.0 * std::log10(lastGain); }
+
+    double getGainReductionDb(int channel = 0) const noexcept
+    {
+        if constexpr (Vector<T>)
+            return 20.0 * std::log10(lastGain[channel]);
+        else
+            return 20.0 * std::log10(lastGain + 0.0 * channel);
+    }
 
 private:
     /** Its table takes a while to solve and is the same for every instance. */
@@ -90,19 +102,33 @@ private:
         return one;
     }
 
-    double amplify(double v) const noexcept
+    T amplify(T v) const noexcept
     {
         if (!settings.amplifier)
             return v;
 
-        const double volts = v * outputVoltsAtFullScale;
-        return amplifier.process(volts / amplifier.getSmallSignalGain()) / outputVoltsAtFullScale;
+        const double in = outputVoltsAtFullScale / amplifier.getSmallSignalGain();
+        const double out = 1.0 / outputVoltsAtFullScale;
+
+        if constexpr (Vector<T>)
+        {
+            for (std::size_t k = 0; k < sizeof(T) / sizeof(double); ++k)
+                v[k] = amplifier.process(v[k] * in) * out;
+
+            return v;
+        }
+        else
+            return amplifier.process(v * in) * out;
     }
 
     ReferenceSettings settings;
-    ControlPath<PhotoconductiveCell<double>> control;
-    Oversampler oversampler;
+    ControlPath<FittedConstants::Cell<T>, T> control;
+    Oversampler<T> oversampler;
     const OutputAmplifier& amplifier = sharedAmplifier();
-    double outputVoltsAtFullScale = 1.0, gain = 1.0, lastGain = 1.0;
+    double outputVoltsAtFullScale = 1.0, gain = 1.0;
+    T lastGain = splat<T>(1.0);
 };
+
+using ReferenceLeveler = ReferenceLevelerOf<double>;
+using StereoReferenceLeveler = ReferenceLevelerOf<Pair>;
 } // namespace lustreleveler::dsp

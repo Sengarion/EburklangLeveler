@@ -64,11 +64,14 @@ public:
     static Nodes<T> solve(T cellSiemens, T between) noexcept
     {
         using C = AttenuatorConstants;
-        const T b = 1.0 / (cellSiemens + 1.0 / C::gainControlOhms); // node B to ground
-        const T branch = between + b;
-        const T a = branch * C::peakReductionOhms / (branch + C::peakReductionOhms);
-        const T detector = a / (C::seriesOhms + a);
-        return {detector * b / branch, detector};
+        // With G = cell + 1 / R1 and p = 1 + between G, the leg below node A is p / G; with R2
+        // across it, and R6 in front, everything has the same denominator.
+        const T toGround = cellSiemens + 1.0 / C::gainControlOhms;
+        const T p = 1.0 + between * toGround;
+        const T a = p * C::peakReductionOhms;
+        const T scale = C::peakReductionOhms /
+                        (a + C::seriesOhms * (p + C::peakReductionOhms * toGround));
+        return {scale, p * scale};
     }
 
     /** The audio gain relative to a dark cell: 1 = no gain reduction. */

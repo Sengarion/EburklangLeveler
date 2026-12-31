@@ -1,5 +1,7 @@
 # Check on a second set of recordings (SignalTrain LA2A 1.1)
 
+This was the independent check of models A to D. Model E has since been fitted on a part of the same recordings (docs/DEEP_REDUCTION.md).
+
 ## Rules, fixed on 2026-12-31 before any model was run on it
 
 1. Models A to D keep every fitted constant: photocell, light law, sidechain filters, driver limit, R7. No choice between models is
@@ -12,7 +14,8 @@
    synthetic part. The synthetic blocks are reported apart: most of their energy lies between 2 and 20 Hz.
 5. Left out for every model: frames more than 1 dB off in any recording at Peak Reduction 5 to 20 (3 frames either side); frames in
    which that recording's own input or output reaches digital full scale, and 1 s after a clipped input; 3 s after a synthetic block;
-   input below -50 dBFS; recording 138 (another Gain setting) and 221 (a short repeat).
+   input below -50 dBFS; recording 138 (another Gain setting) and 221 (taken for a short
+   repeat; wrongly, see docs/DEEP_REDUCTION.md).
 
 ## Results (measured, 2026-12-31)
 
@@ -50,12 +53,13 @@ same music in each.
   of idle recordings.
 - **The two-stage recovery doesn't.** It beat the single time constant on the first dataset's test recordings and loses to it here.
 - **Deep reduction is too weak.** Beyond 15 dB every model gives 1.3 dB too little on average, and at Peak Reduction 100 with loud input
-  more than 2 dB too little (Limit). All four miss alike, so the likely cause is what they share: the light law or the driver limit. The first
-  dataset hardly reaches that region.
+  more than 2 dB too little (Limit). All four miss alike, so the likely cause is what they share. *Since found:* mostly the bass response, in which
+  the two units differ (docs/DEEP_REDUCTION.md).
 - **Series 2c is poor material.** Some recordings are faulty, mainly Limit at 90 and 100: in one passage the output is 17 dB louder than
   the input in the middle of heavy compression. The rules had no exclusion for that, so these frames count.
 - **The dial matches between the two series** within 0.8 dB from position 50 upwards, relative to position 50.
-- **Not shown:** that these are two different units. The dataset says "Teletronix LA-2A" and gives no serial number or revision. Nor how
+- **Not shown here:** that these are two different units. The dataset says "Teletronix LA-2A" and gives no serial number or revision. *Since
+  then:* they differ clearly in bass and in distortion, so they are two units or one in two conditions. Nor how
   well the model does without matching the dial, or on sudden isolated onsets.
 
 ## Repeat it

@@ -17,12 +17,13 @@ that licence. The authors of the dataset do not endorse this project.
 The recordings are described in: R. Simionato and S. Fasciani, *Modeling Time-Variant Responses of Optical Compressors with Selective
 State Space Models*, [arXiv 2408.12549](https://arxiv.org/abs/2408.12549).
 
-The model was checked, but not fitted, on:
+The model was also fitted on a small part of, and checked on:
 
 > **SignalTrain LA2A Dataset 1.1** by Benjamin Colburn and Scott H. Hawley, [Zenodo](https://zenodo.org/records/3824876),
 > DOI 10.5281/zenodo.3824876, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-No audio from it is included. Its authors do not endorse this project.
+No audio from it is included. The "u2." constants and the shared ones in `tools/fit/params/e.txt` were fitted with it. Its authors do not
+endorse this project.
 
 ## Libraries
 

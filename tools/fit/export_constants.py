@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Holtackers
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Write a leveler-fit parameter file of model D as Source/dsp/FittedConstants.h.
+"""Write a leveler-fit parameter file of model E as Source/dsp/FittedConstants.h.
 
 Usage:  python3 -I tools/fit/export_constants.py params.txt "one line on how it was fitted" > Source/dsp/FittedConstants.h
 """
@@ -12,8 +12,9 @@ p = {k: float(v) for k, v in (line.split() for line in open(sys.argv[1]))}
 n = lambda k: f"{p[k]:.6g}" if "." in f"{p[k]:.6g}" or "e" in f"{p[k]:.6g}" else f"{p[k]:.6g}.0"
 knobs = ", ".join(n(f"knob{k}") for k in range(2, 11))
 
-cell = "".join(f"        c.{name} = {n(key)};\n" for name, key in (
-    ("ladderDensity", "ladder"), ("ladderSlope", "ladderslope"), ("ladderSeconds", "ladderseconds"), ("capture", "capture")))
+cell = "".join(f"        c.{name} = splat<T>({n(key)});\n" for name, key in (
+    ("decaySeconds", "decay"), ("density", "density"), ("sensitisation", "sensitisation"), ("sensitisationSeconds", "sensitisationseconds"),
+    ("ladderDensity", "ladder"), ("ladderSlope", "ladderslope"), ("ladderSeconds", "ladderseconds"), ("capture", "capture"), ("quick", "quick"), ("quickSeconds", "quickseconds")))
 
 print(f"""// SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -24,7 +25,7 @@ print(f"""// SPDX-FileCopyrightText: 2026 Holtackers
 //
 // NUMERICAL FIT to the hardware recordings of docs/DATASET_SOURCE.md (credits and licence of these
 // numbers: CREDITS.md). {sys.argv[2]}
-// Model D of docs/OPTICAL_MODEL.md. Drive is in units of the recordings' digital full scale.
+// Model E of docs/OPTICAL_MODEL.md. Drive is in units of the recordings' digital full scale.
 
 #include "ControlPath.h"
 
@@ -40,27 +41,30 @@ struct FittedConstants
     /** Sidechain gain at Peak Reduction 2 to 10. Positions 0 and 1 showed no compression. */
     static constexpr std::array<double, 9> peakReductionGain{{{knobs}}};
 
-    static SidechainParams<double> sidechain()
+    template <typename T = double>
+    static SidechainParams<T> sidechain()
     {{
-        SidechainParams<double> s;
-        s.scale = {n('scale')};
-        s.driverLimit = {n('driver')};
-        s.highpassHz = {n('highpass')};
-        s.shelfHz = {n('shelfhz')};
-        s.shelfGain = {n('shelfgain')};
-        s.lowpassHz = {n('lowpass')};
-        s.panelHz = {n('panelhz')};
+        SidechainParams<T> s;
+        s.scale = splat<T>({n('scale')});
+        s.driverLimit = splat<T>({n('driver')});
+        s.asymmetry = splat<T>({n('asymmetry')});
+        s.fallingLight = splat<T>({n('falling')});
+        s.nonOhmic = splat<T>({n('nonohmic')});
+        s.highpassHz = splat<T>({n('highpass')});
+        s.shelfHz = splat<T>({n('shelfhz')});
+        s.shelfGain = splat<T>({n('shelfgain')});
+        s.lowpassHz = splat<T>({n('lowpass')});
+        s.panelHz = splat<T>({n('panelhz')});
         return s;
     }}
 
-    static PhotoconductiveCell<double>::Params cell()
+    template <typename T = double>
+    using Cell = TrappingCell<T>;
+
+    template <typename T = double>
+    static typename Cell<T>::Params cell()
     {{
-        PhotoconductiveCell<double>::Params c;
-        c.decaySeconds = {n('decay')};
-        c.density = {n('density')};
-        c.order = {n('order')};
-        c.attackRatio = {n('attackratio')};
-        c.traps[0] = {{{n('share1')}, {n('fill1')}, {n('empty1')}}};
+        typename Cell<T>::Params c;
 {cell}        return c;
     }}
 }};

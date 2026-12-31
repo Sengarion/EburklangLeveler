@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
+#include <complex>
 
 using namespace lustreleveler::dsp;
 using Catch::Matchers::WithinAbs;
@@ -86,4 +87,40 @@ TEST_CASE("No sidechain gain means no gain reduction", "[control]")
         unity = unity && std::abs(path.process(1.0) - 1.0) < 1.0e-12;
 
     CHECK(unity);
+}
+
+TEST_CASE("A cell that conducts better under voltage flattens the peaks", "[control]")
+{
+    // The light barely flickers here (a slow cell), so the third harmonic is the cell's own.
+    const auto third = [](double nonOhmic)
+    {
+        ControlPath<SingleStateCell<>> path;
+        SidechainParams<double> s;
+        s.scale = scale;
+        s.steepness = steepness;
+        s.nonOhmic = nonOhmic;
+        path.prepare(s, {0.5, 0.5}, rate);
+        path.setSidechainGain(3.0);
+        std::complex<double> h1, h3;
+
+        for (int n = 0; n < 144000; ++n)
+        {
+            const double p = 2.0 * std::numbers::pi * 1000.0 * n / rate, x = 0.5 * std::cos(p);
+            const double y = x * path.process(x);
+
+            if (n >= 96000)
+            {
+                h1 += y * std::polar(1.0, -p);
+                h3 += y * std::polar(1.0, -3.0 * p);
+            }
+        }
+
+        const auto turn = h1 / std::abs(h1);
+        return h3 / std::abs(h1) / (turn * turn * turn);
+    };
+
+    const auto without = third(0.0), with = third(0.7), twice = third(1.4);
+    CHECK(std::abs(with) > 10.0 * std::abs(without));
+    CHECK(std::abs(std::arg(-with)) < 0.05); // at 180 degrees: against the peaks, without delay
+    CHECK(std::abs(twice) > 1.7 * std::abs(with)); // a little less than twice: the network gives way
 }

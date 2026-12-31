@@ -1,0 +1,81 @@
+# Fixing deep gain reduction (2026-12-31)
+
+## What was wrong (measured on SignalTrain 3c with model D)
+
+The second-dataset check found too little reduction beyond 15 dB. Sorting those frames by the programme's frequency content showed it was
+mainly **bass**. Compress, recorded reduction 16 to 19 dB, mean error (positive = too little reduction):
+
+| Frame's energy centred at | 20-60 Hz | 60-100 | 100-160 | 160-300 | 300-600 | 600-1200 | 1200-2500 |
+|---|---|---|---|---|---|---|---|
+| Mean error, dB | +2.5 | +2.1 | +1.4 | +1.0 | +0.8 | +0.7 | +0.5 |
+
+The output amplifier wasn't the cause: without reduction its gain is flat within 0.07 dB on the loudest passages.
+
+## Cause
+
+**The two recorded units differ in how their light responds to bass.** The first unit was already right. Giving the second unit its own
+corner frequencies removed most of the error: 1.34 to 0.62 dB beyond 15 dB of reduction, with the photocell unchanged.
+
+A plausible reason, not a proven one: the two published drawings differ in just the capacitors that couple the sidechain to the panel
+(docs/CIRCUIT.md). Nobody has said which drawing either unit follows.
+
+The first suspicion was a driver limit in the wrong place, before the bass boost instead of after it. Moving it made both datasets worse. It was
+wrong.
+
+## Rules, fixed before any fit
+
+1. Fits use both datasets at once: all training recordings of the first one, and from series 3c only Peak Reduction 40, 50, 60, 70, 80,
+   90 and 100, seconds 0 to 120 and 540 to 600.
+2. **Choice between candidates:** series 3c, held-out Peak Reduction 55, 65, 75, 85 and 95, music in seconds 240 to 480 and 700 to 790,
+   with only the dial gain matched (seconds 0 to 120); and the first dataset's held-out positions 3, 6 and 9. A candidate must improve the
+   first without making the second worse by more than 0.01 dB.
+3. **Final score, once, for the chosen model only:** series 3c, all positions, music after 790 s; series 2c by its old rules; the first
+   dataset's test recordings.
+4. The diagnosis above looked at all of series 3c, the final part included, with the old model. The final score is therefore a check
+   against overfitting, not an independent test. **SignalTrain no longer counts as independent.**
+5. Recording 221 isn't a short repeat, as SECOND_UNIT_CHECK first said, but four minutes of other music at Limit, Peak Reduction 100. It was
+   kept aside for the final score, with the dial gain found at the same position in the long recording.
+6. Frozen before the final score: model E. The second unit has its own tone (shelf, low-pass, panel corner), light sensitivity, driver limit,
+   dial and reference levels; everything else is shared.
+
+## Choosing (level error, RMS dB)
+
+| Candidate | First dataset, 3 / 6 / 9 | 3c, choice set | 3c, beyond 15 dB |
+|---|---|---|---|
+| Model D as it was (its fit had seen 3 / 6 / 9) | 0.457 | 0.515 | 1.343 |
+| Model D refitted, second unit with its own tone | 0.458 | 0.340 | 0.621 |
+| **Model E, scored version** | 0.414 | 0.312 | 0.496 |
+| **Model E as it is now** (see below) | **0.412** | **0.304** | **0.467** |
+
+## Final score (once, scored version of model E)
+
+| | Model D | **Model E** |
+|---|---|---|
+| First dataset, test recordings | 0.419 | **0.368** |
+| 3c, music after 790 s, all positions | 0.388 | **0.285** |
+| 3c, there beyond 15 dB of reduction | 0.897 | **0.452** |
+| 3c, there, first 30 ms of onsets | **0.725** | 0.783 |
+| 2c, music | 0.810 | **0.579** |
+| 2c, beyond 15 dB | 1.966 | **0.961** |
+| Recording 221, other music, Limit at 100 | 1.109 | **0.810** |
+| Recording 221, beyond 15 dB: mean error | +1.23 | **-0.12** |
+
+## Changed after the final score
+
+Three changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
+version before them. Their effect was judged on the choice sets only (last row of the table before).
+
+1. The sidechain's low-pass keeps its shape near the top of the band, so high frequencies are reduced alike at every sample rate.
+2. The distortion terms (docs/OPTICAL_MODEL.md): fitted to the first dataset's sweeps.
+3. The high-pass came back. Without it the model fed its own even harmonics back as DC.
+
+## Repeat it
+
+```bash
+<python with NumPy> -I tools/dataset/harmonics.py data/converted/train
+```
+```bash
+build/leveler-fit data/converted e fit --params tools/fit/params/e.txt --harmonics 0.01 --second 0.5 --free limitohms,falling,nonohmic,quick,quickseconds,asymmetry --freeze u2.nonohmic,u2.quick --also data/converted/signaltrain,3c,44100,mask_music.npy,0,120 --also data/converted/signaltrain,3c,44100,mask_music.npy,540,60 --also-hold-out 0,1,2,3,4,5,6,7,9,11,13,15,17,19
+```
+
+`tools/validation/final_check.py` made the final score. Running it now would score the changed model: a second look, to be marked as one.

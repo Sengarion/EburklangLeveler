@@ -1,6 +1,6 @@
 # Measurements
 
-All from the recordings in docs/DATASET_SOURCE.md, 2026-12-30. Gain reduction is estimated from input/output pairs.
+All from the recordings in docs/DATASET_SOURCE.md, 2026-12-30 and 31. Gain reduction is estimated from input/output pairs.
 
 ## What the hardware does (measured)
 
@@ -36,44 +36,63 @@ by 25. Above 12 kHz the programme is too quiet to say.
 |---|---|---|---|
 | Peak Reduction 0, second / third | -68 / -69 | -70 / -83 | -68 / -83 |
 | Peak Reduction 10, second / third | -48 / -31 | -63 / -43 | -64 / -48 |
-| Model D at 10, third | -39 | -46 | -50 |
+| Model D at 10, second / third | - / -39 | - / -46 | - / -50 |
+| **Model E** at 10, second / third | -63 / -41 | -66 / -42 | -68 / -46 |
 
 The interface's own second harmonic is -74 to -87 dB, so the figures at Peak Reduction 0 are partly its own.
+
+**Third harmonic over both sweeps, 150 Hz to 2 kHz, both modes,** RMS difference from the recording in dB:
+
+| Peak Reduction | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | all |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Model D | 13.4 | 13.3 | 14.9 | 13.6 | 7.8 | 4.8 | 5.7 | 5.2 | 4.3 | 10.1 |
+| **Model E** | 3.2 | 2.1 | 1.6 | 1.5 | 2.8 | 1.3 | 1.9 | 2.5 | 2.6 | **2.2** |
+
+With positions 3, 6 and 9 left out of the fit they came to 2.1, 2.8 and 2.5 dB: the same. The second harmonic is still 10 to 17 dB too weak from
+position 6 upwards.
+
+![Third harmonic at 3](figures/third_harmonic_pr3.svg)
+![Third harmonic at 10](figures/third_harmonic_pr10.svg)
 
 ## Model comparison
 
 Level error in dB over 10 ms frames. Same circuit, light law, freedoms and frames for each.
 
-| Score | A | B | C | **D** |
-|---|---|---|---|---|
-| Training, all positions, RMS | 0.574 | 0.542 | 0.484 | **0.413** |
-| Held-out positions 3, 6, 9: dial gain interpolated | 0.891 | 0.859 | 0.825 | **0.784** |
-| Held-out positions 3, 6, 9: only the dial gain refitted | 0.636 | 0.591 | 0.538 | **0.466** |
-| **Test recordings, RMS** | 0.825 | 0.581 | 0.598 | **0.419** |
-| Test, median | 0.358 | 0.201 | 0.196 | **0.148** |
-| Test, 95th percentile | 1.845 | 1.132 | 1.212 | **0.735** |
-| Test, largest | **6.75** | 7.84 | 10.90 | 10.54 |
-| Test, mean (bias) | +0.005 | -0.172 | -0.006 | -0.075 |
-| Test, first 30 ms after onsets, RMS | **0.987** | 1.281 | 1.114 | 1.052 |
-| Training, settled levels, RMS | 0.258 | 0.317 | 0.185 | **0.170** |
-| Training, gain reduction left after 1 s, RMS error | 0.47 | 0.56 | 0.30 | **0.19** |
-| Training, gain reduction left after 2 s, RMS error | 0.45 | 0.63 | 0.44 | **0.21** |
-| Test, waveform residual, median | -16.5 | -16.9 | -17.3 | **-17.6** |
+The training column for E is the model as it is now; its test column is the version scored on 2026-12-31, before the last changes
+(docs/DEEP_REDUCTION.md). E is also fitted on a part of the second dataset, A to D aren't.
+
+| Score | A | B | C | D | **E** |
+|---|---|---|---|---|---|
+| Training, all positions, RMS | 0.574 | 0.542 | 0.484 | 0.413 | **0.361** |
+| Held-out positions 3, 6, 9: dial gain interpolated | 0.891 | 0.859 | 0.825 | **0.784** | not run |
+| Held-out positions 3, 6, 9: only the dial gain refitted | 0.636 | 0.591 | 0.538 | 0.466 | **0.412** |
+| **Test recordings, RMS** | 0.825 | 0.581 | 0.598 | 0.419 | **0.368** |
+| Test, median | 0.358 | 0.201 | 0.196 | 0.148 | **0.116** |
+| Test, 95th percentile | 1.845 | 1.132 | 1.212 | **0.735** | 0.760 |
+| Test, largest | **6.75** | 7.84 | 10.90 | 10.54 | 6.86 |
+| Test, mean (bias) | +0.005 | -0.172 | -0.006 | -0.075 | -0.082 |
+| Test, first 30 ms after onsets, RMS | 0.987 | 1.281 | 1.114 | 1.052 | **0.791** |
+| Training, first 30 ms after onsets, RMS | - | - | - | 1.309 | **1.088** |
+| Training, settled levels, RMS | 0.258 | 0.317 | 0.185 | **0.170** | 0.217 |
+| Training, gain reduction left after 1 s, RMS error | 0.47 | 0.56 | 0.30 | 0.19 | **0.14** |
+| Training, gain reduction left after 2 s, RMS error | 0.45 | 0.63 | 0.44 | 0.21 | **0.17** |
+| Test, waveform residual, median | -16.5 | -16.9 | -17.3 | **-17.6** | **-17.6** |
 
 - **Order of events:** A, B and C were frozen and scored on the test recordings once. B and C came out level. The slow tail missing from
   C was seen in the *training* recordings; D was built for it, chosen on the held-out positions, frozen, and then scored on the test
-  recordings once. That is a second look at the same set. An independent dataset has since confirmed the order: model D is the best of
-  the four there too, 0.44 dB (docs/SECOND_UNIT_CHECK.md).
+  recordings once. That is a second look at the same set. An independent dataset then confirmed the order: model D was the best of the four
+  there too, 0.44 dB (docs/SECOND_UNIT_CHECK.md). E came from that dataset's shortfall in deep reduction and was scored here once: a third look.
 - **Interpolated dial positions** are off by up to 0.95 dB for every model: hand-set dial positions don't lie exactly between their
   neighbours. That is the unit's dial, not the photocell.
 
-Model D on the test recordings, RMS dB per position:
+On the test recordings, RMS dB per position:
 
 | | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | Compress | Limit |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | D | 0.08 | 0.08 | 0.09 | 0.18 | 0.26 | 0.28 | 0.32 | 0.41 | 0.50 | 0.67 | 0.89 | 0.38 | 0.46 |
+| **E** | 0.08 | 0.08 | 0.08 | 0.17 | 0.23 | 0.27 | 0.30 | 0.36 | 0.44 | 0.58 | 0.77 | 0.35 | 0.39 |
 
-By material (training): programme 0.28, sweeps 0.44, bass 0.58.
+By material (training, E): programme 0.24, sweeps 0.37, bass 0.56.
 
 ![Test error](figures/test_error.svg)
 
@@ -83,22 +102,22 @@ LustreOpto's 0.82 dB belongs to another unit, another dataset half and another s
 
 From `leveler-synthetic`, 1 kHz.
 
-- **Local ratio**, Compress: rises to about 3.7 to 1. Limit: to about 6 to 1. Both fall again at very high drive, where the driver limit
-  takes over. These recordings hardly reach that region, and the second dataset shows too little reduction there.
-- **Bursts** at Peak Reduction 7, -15 dBFS: 4.8 dB of reduction after 1 ms, 10.8 after 10 ms, 14.2 after 100 ms. Half recovery 20 ms
-  after a 1 ms burst, 40 ms after 0.3 s or more. Left after 1 / 3 / 5 / 10 s: 1.0 / 0.2 / 0.05 / 0.0 dB.
-- **Bass:** a steady 20 Hz tone gets 5.6 dB where 200 Hz gets 10.6 (Peak Reduction 6, -18 dBFS); 10 kHz gets 7.5.
-- **Intermodulation** at Peak Reduction 10, -15 dBFS: 60 Hz and 7 kHz -23 dB; 14 and 15 kHz, third order -38 dB.
+- **Local ratio**, Compress: rises to about 4 to 1. Limit: to about 6 to 1. Both fall again at very high drive, where the driver limit
+  takes over.
+- **Bursts** at Peak Reduction 7, -15 dBFS: 4.8 dB of reduction after 1 ms, 11.2 after 10 ms, 14.2 after 100 ms. Half recovery 10 ms
+  after a 1 ms burst, 40 ms after 0.1 s or more. Left after 1 / 3 / 5 / 10 s: 0.8 / 0.2 / 0.1 / 0.0 dB.
+- **Bass:** a steady 20 Hz tone gets 8.2 dB where 200 Hz gets 10.4 (Peak Reduction 6, -18 dBFS); 10 kHz gets 7.7.
+- **Intermodulation** at Peak Reduction 10, -15 dBFS: 60 Hz and 7 kHz -26 dB; 14 and 15 kHz, third order -36 dB.
 
 ![Curves](figures/predicted_curves_compress.svg)
 
 ## Repeat it
 
 ```bash
-build/leveler-fit data/converted d eval --split test --params tools/fit/params/d.txt --render d.npy
+build/leveler-fit data/converted e eval --params tools/fit/params/e.txt --render e.npy
 ```
 ```bash
-<python with NumPy> -I tools/validation/score.py data/converted/test out.json D=d.npy
+<python with NumPy> -I tools/validation/score.py data/converted/train out.json E=e.npy
 ```
 ```bash
 build/leveler-synthetic out.json

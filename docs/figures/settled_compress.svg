@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420" font-family="system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12">
 <rect width="760" height="420" fill="#ffffff"/>
 <text x="16.0" y="26.0" fill="#191919" font-size="16" text-anchor="start" font-weight="600">Settled gain reduction, Compress</text>
-<text x="16.0" y="45.0" fill="#666666" font-size="12" text-anchor="start" font-weight="400">Input held within 1 dB for 0.5 s, between -23 and -19 dBFS RMS. Dots: recording. Line: model D.</text>
+<text x="16.0" y="45.0" fill="#666666" font-size="12" text-anchor="start" font-weight="400">Input held within 1 dB for 0.5 s, between -23 and -19 dBFS RMS. Dots: recording. Line: model E.</text>
 <line x1="62" x2="630" y1="359.0" y2="359.0" stroke="#e6e6e6"/>
 <text x="54.0" y="363.0" fill="#666666" font-size="12" text-anchor="end" font-weight="400">-25</text>
 <line x1="62" x2="630" y1="304.2" y2="304.2" stroke="#e6e6e6"/>
@@ -27,7 +27,7 @@
 <text x="630.0" y="388.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">10</text>
 <text x="346.0" y="410.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">Peak Reduction position</text>
 <text x="16.0" y="64.0" fill="#666666" font-size="12" text-anchor="start" font-weight="400">dB</text>
-<polyline points="62.0,84.8 118.8,84.8 175.6,85.0 232.4,95.3 289.2,121.0 346.0,151.3 402.8,178.9 459.6,216.6 516.4,246.3 573.2,285.5 630.0,304.2" fill="none" stroke="#f2a600" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="62.0,84.8 118.8,84.8 175.6,85.5 232.4,95.6 289.2,119.9 346.0,150.1 402.8,178.3 459.6,217.0 516.4,247.0 573.2,288.7 630.0,307.2" fill="none" stroke="#6a4ce2" stroke-width="2" stroke-linejoin="round"/>
 <circle cx="62.0" cy="85.0" r="4" fill="#191919" stroke="#ffffff" stroke-width="2"/>
 <circle cx="118.8" cy="84.9" r="4" fill="#191919" stroke="#ffffff" stroke-width="2"/>
 <circle cx="175.6" cy="85.4" r="4" fill="#191919" stroke="#ffffff" stroke-width="2"/>
@@ -41,6 +41,6 @@
 <circle cx="630.0" cy="305.2" r="4" fill="#191919" stroke="#ffffff" stroke-width="2"/>
 <circle cx="655" cy="82" r="4" fill="#191919"/>
 <text x="671.0" y="86.0" fill="#191919" font-size="12" text-anchor="start" font-weight="400">Recording</text>
-<line x1="646" x2="664" y1="102" y2="102" stroke="#f2a600" stroke-width="2"/>
-<text x="671.0" y="106.0" fill="#191919" font-size="12" text-anchor="start" font-weight="400">Model D</text>
+<line x1="646" x2="664" y1="102" y2="102" stroke="#6a4ce2" stroke-width="2"/>
+<text x="671.0" y="106.0" fill="#191919" font-size="12" text-anchor="start" font-weight="400">Model E</text>
 </svg>

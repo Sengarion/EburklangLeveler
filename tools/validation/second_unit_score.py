@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Score the runs of second_unit.py by the rules of docs/SECOND_UNIT_CHECK.md: only frames after the part used for matching.
 
-Usage:  <python with NumPy> -I tools/validation/second_unit_score.py <converted/signaltrain> <runs> <out.json> <3c|2c> <models>
+Usage:  <python with NumPy> -I tools/validation/second_unit_score.py <converted/signaltrain> <runs> <out.json> <3c|2c> <models> [score from this second]
 """
 
 import json
@@ -43,7 +43,7 @@ def main():
         fx = level(x[i, : n * HOP])
         g = level(y[i, : n * HOP]) - fx - ref[f"{mode}_db"]
         ok = music[i, :n] & (fx > -50)
-        ok[: FROM[series]] = False
+        ok[: int(sys.argv[6]) * 100 if len(sys.argv) > 6 else FROM[series]] = False
         before = np.concatenate([np.full(10, 99.0), np.max(np.lib.stride_tricks.sliding_window_view(fx, 10), axis=1)[:-1]])
         jump = np.flatnonzero((fx > before + 10) & (fx > -35) & ok)
         onset = np.unique(np.concatenate([jump, jump + 1, jump + 2]))

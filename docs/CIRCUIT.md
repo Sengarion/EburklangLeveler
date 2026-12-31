@@ -31,7 +31,7 @@ input -- T1 -- x --+-- R6 68k --+-- R7 2.7k --+-- Gain R1 100k -- V1A -- V1B -- 
 | T1 input transformer, HA-100X | ratio not printed | schematic | Not modelled. Flat within 0.1 dB, 30 Hz to 7 kHz (measured) |
 | R5 across the secondary | 68k | schematic | Not needed: the recorded input is already the voltage at the unit's terminals. See "Input loading" |
 | R6 series | 68k | schematic | `Attenuator.h` |
-| R7, Limit only | 2.7k in both manuals | schematic | **The recordings want about 0.9k.** See "Open: R7" |
+| R7, Limit only | 2.7k in both manuals | schematic | **The recordings want 0.67 to 1.1k.** See "Open: R7" |
 | Photocell, half of T4A | no resistance data found | - | `OpticalCell.h` (fit) |
 | Gain R1 / Peak Reduction R2 | 100k / 100k | schematic | `Attenuator.h`; the dials' tapers are fitted or left out |
 | R37 1M with C12 0.001 uF | before V3 in 1966, after V3 in the reissue | schematic | Taken as set flat, as the reissue manual says it leaves the factory. The recorded unit's setting is unknown |
@@ -64,7 +64,7 @@ simple source model hides it. The input's own third harmonic rises with compress
 ## Open: R7
 
 With the schematic's 2.7k the model under-compresses in Compress and over-compresses in Limit by about 0.25 dB each. Left free, R7
-settles near **0.9 to 1.1k in every model tried**. The settled levels alone say the same, without any timing model: at Peak Reduction
+settles near **0.9 to 1.1k in models A to D** and at 0.67k in model E, which is fitted on both recorded units. The settled levels alone say the same, without any timing model: at Peak Reduction
 10, Limit reduces by about 2 dB more than Compress, and 2.7k would need far more. Possible reasons: a different resistor in
 that unit, a switch that doesn't fully bypass R7 in Compress, or something else in the loop that this number absorbs. Needs a
 photograph or a resistance reading of a real unit.
@@ -78,7 +78,9 @@ photograph or a resistance reading of a real unit.
 | Capacitor in series with the panel | none drawn | 0.0047 uF |
 | Release text | "0.06 s for 50 %", complete in 0.5 to 5 s; elsewhere 1 to 15 s | 40 to 80 ms to half, complete in 0.5 to 5 s |
 
-The dataset's authors don't say which revision they recorded.
+Neither dataset's authors say which revision they recorded. The two recorded units differ in just this area: fitted separately, the first
+one's panel light falls off below about 230 Hz and the second one's below about 125 Hz. That would suit two units with different coupling
+capacitors, but it isn't proof.
 
 ## Amplifier check
 
@@ -93,5 +95,6 @@ original article here).
 | Distortion at +10 dBm | below 0.35 % | 0.27 % second, 0.03 % third harmonic |
 | Distortion at +16 dBm | below 0.75 % | 0.64 % second, 0.14 % third harmonic |
 
-The recordings can't settle this: at their levels the unit's second harmonic at Peak Reduction 0 is about -70 dB, close to the
-interface's own.
+**Measured at Peak Reduction 0 and 1:** the unit adds a second harmonic exactly in proportion to level, -51 dB relative to the tone at 0 dBFS RMS
+input, at 180 degrees. After taking off what the input already holds, less than -92 dB stays unexplained. The model's amplifier does the same,
+sign included, if digital full scale is +11.4 dBu (*fit*). An amplifier with less distortion at a higher level would look the same.

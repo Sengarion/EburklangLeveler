@@ -3,7 +3,7 @@
 
 #pragma once
 
-// The photocell: light in, conductance out. Three candidate models with the same steady state, so a
+// The photocell: light in, conductance out. Five candidate models. A to D settle at the light's own value, so a
 // comparison between them is about their dynamics only (docs/OPTICAL_MODEL.md).
 //
 // Conductance u is relative to 1 / referenceOhms, close to the attenuator's own source resistance, so
@@ -162,6 +162,7 @@ struct PhotoconductiveCell
         p = newParams;
         step = 1.0 / (p.decaySeconds * sampleRate);
         inverseDensity = 1.0 / p.density;
+        twelve = all(p.order == 12.0);
 
         for (int i = 0; i < 2; ++i)
         {
@@ -223,16 +224,124 @@ struct PhotoconductiveCell
     /** R(n) tau. */
     T recombination(T n) const noexcept
     {
+        if (twelve) // the fitted order, by multiplying: the same to the last digits, and much faster
+        {
+            const T b = 1.0 + n * inverseDensity, b2 = b * b, b3 = b2 * b, b6 = b3 * b3;
+            return n * b6 * b6;
+        }
+
         return n * exponential(p.order * naturalLog(1.0 + n * inverseDensity));
     }
 
     Params p;
     T step{}, inverseDensity{};
+    bool twelve = false;
     T fill[2]{}, empty[2]{};
     T free{}, trapped[2]{};
 
     static constexpr int ladderSteps = 4;
     T capacity[ladderSteps]{}, escape[ladderSteps]{}, captureStep{};
     T ladder[ladderSteps]{};
+};
+
+//==============================================================================
+/** Model E, the reference: the traps hold electrons that would otherwise conduct, and give them back.
+
+        dn/dt   = R(light) - R(n) - sum_j (capture n (N_j - s_j) - s_j / tau_j)
+        ds_j/dt = capture n (N_j - s_j) - s_j / tau_j
+        dm/dt   = (sensitisation n - m) / sensitisationSeconds,   m never above its target
+        dq/dt   = (quick light^2 - q) / quickSeconds
+        u       = n + m + q
+
+    R(n) = n (1 + n / n0) / tau is the textbook's: electrons recombine alone or in pairs, and rise and
+    fall obey the same law. N_j and tau_j are the ladder of model D. A trapped electron doesn't
+    conduct, so the ladder leaves the settled conductance alone and shapes only the way there: after
+    darkness the empty traps swallow electrons first and the response is slow; once they are full it
+    is fast; after the light they give their electrons back, ever more slowly. m is what the cell
+    gains in sensitivity while light lasts (a fit, not derived). q answers within a fraction of a
+    millisecond: too small to show in levels, but it makes much of the distortion at heavy gain
+    reduction (a fit to the sweeps' harmonics, docs/OPTICAL_MODEL.md). */
+template <typename T = double>
+struct TrappingCell
+{
+    static constexpr int ladderSteps = 4;
+
+    struct Params
+    {
+        T decaySeconds = splat<T>(0.020); ///< tau
+        T density = splat<T>(20.0);       ///< n0
+        T sensitisation = splat<T>(0.0);
+        T sensitisationSeconds = splat<T>(1.0);
+        T ladderDensity = splat<T>(1.0);  ///< N_0
+        T ladderSlope = splat<T>(1.0);    ///< N_j+1 / N_j
+        T ladderSeconds = splat<T>(0.03); ///< tau_0; each step is four times slower
+        T capture = splat<T>(10.0);       ///< per second and unit of free carriers
+        T quick = splat<T>(0.0);          ///< q at a steady light of 1
+        T quickSeconds = splat<T>(0.0002);
+    };
+
+    void prepare(const Params& newParams, double sampleRate) noexcept
+    {
+        p = newParams;
+        step = 1.0 / (p.decaySeconds * sampleRate);
+        stepPerDensity = step / p.density;
+        gain = onePole(p.sensitisationSeconds, sampleRate);
+        T density = p.ladderDensity, seconds = p.ladderSeconds;
+
+        for (int j = 0; j < ladderSteps; ++j)
+        {
+            capacity[j] = density;
+            escape[j] = onePole(seconds, sampleRate);
+            density *= p.ladderSlope;
+            seconds *= 4.0;
+        }
+
+        captureStep = p.capture / sampleRate;
+        quickStep = onePole(p.quickSeconds, sampleRate);
+        reset();
+    }
+
+    void reset() noexcept
+    {
+        free = extra = quick = T{};
+
+        for (auto& s : ladder)
+            s = T{};
+    }
+
+    T process(T light) noexcept
+    {
+        // R(light) - R(n) = (light - n) (1 + (light + n) / n0) / tau, exactly. The step towards the
+        // light is 1 - e^-x to second order, and between 0 and 1 for any x.
+        const T x = step + stepPerDensity * (light + free);
+        const T grow = x * (1.0 + 0.5 * x);
+        free += (light - free) * (grow / (1.0 + grow));
+
+        // The exchange with the traps is implicit in the free carriers, so they can't go negative,
+        // and what leaves them is what the traps gain.
+        T given{}, room{};
+
+        for (int j = 0; j < ladderSteps; ++j)
+        {
+            given += escape[j] * ladder[j];
+            room += capacity[j] - ladder[j];
+        }
+
+        free = (free + given) / (1.0 + captureStep * room);
+        const T caught = smaller(captureStep * free, splat<T>(0.5)); // a bound no real light reaches
+
+        for (int j = 0; j < ladderSteps; ++j)
+            ladder[j] += caught * (capacity[j] - ladder[j]) - escape[j] * ladder[j];
+
+        const T target = p.sensitisation * free;
+        extra = smaller(extra + gain * (target - extra), target);
+        quick += quickStep * (p.quick * light * light - quick);
+        return free + extra + quick;
+    }
+
+    Params p;
+    T step{}, stepPerDensity{}, gain{}, captureStep{}, quickStep{};
+    T capacity[ladderSteps]{}, escape[ladderSteps]{};
+    T free{}, extra{}, quick{}, ladder[ladderSteps]{};
 };
 } // namespace lustreleveler::dsp

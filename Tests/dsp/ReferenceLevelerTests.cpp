@@ -16,8 +16,8 @@ namespace
 {
 double sine(double hz, double rate, int n) { return std::sin(2.0 * std::numbers::pi * hz * n / rate); }
 
-/** Gain reduction in dB at the end of 0.5 s of a 1 kHz sine, averaged over its last 10 ms. */
-double reduction(double peakReduction, Mode mode, double amplitude, double rate, int oversampling = 1)
+/** Gain reduction in dB at the end of 0.5 s of a sine, averaged over its last 10 ms. */
+double reduction(double peakReduction, Mode mode, double amplitude, double rate, int oversampling = 1, double hz = 1000.0)
 {
     ReferenceSettings s;
     s.peakReduction = peakReduction;
@@ -29,7 +29,7 @@ double reduction(double peakReduction, Mode mode, double amplitude, double rate,
 
     for (int n = 0; n < total; ++n)
     {
-        model.process(amplitude * sine(1000.0, rate, n));
+        model.process(amplitude * sine(hz, rate, n));
 
         if (n >= total - last)
             sum += model.getGainReductionDb() / last;
@@ -44,7 +44,7 @@ TEST_CASE("The oversampler passes audio unchanged, at its stated latency", "[ref
     for (const int factor : {1, 2, 4, 8})
         for (const double hz : {50.0, 1000.0, 18000.0})
         {
-            Oversampler o(factor);
+            Oversampler<> o(factor);
             double worst = 0.0;
 
             for (int n = 0; n < 4000; ++n)
@@ -87,6 +87,50 @@ TEST_CASE("Gain reduction doesn't depend on the sample rate or the oversampling"
 
     for (const int factor : {2, 4, 8})
         CHECK_THAT(reduction(7.0, Mode::Compress, 0.2, 48000.0, factor), WithinAbs(expected, 0.05));
+}
+
+TEST_CASE("Treble is reduced alike at every oversampling factor", "[reference]")
+{
+    // The sidechain's low-pass acts here. Measured: up to 0.165 dB at 2x and 0.033 dB at 4x. With the
+    // low-pass's usual digital form it was 0.250 and 0.053 dB, which these limits don't let through.
+    for (const double hz : {5000.0, 10000.0, 15000.0})
+    {
+        const double expected = reduction(7.0, Mode::Compress, 0.2, 384000.0, 1, hz);
+
+        CHECK_THAT(reduction(7.0, Mode::Compress, 0.2, 48000.0, 2, hz), WithinAbs(expected, 0.2));
+        CHECK_THAT(reduction(7.0, Mode::Compress, 0.2, 48000.0, 4, hz), WithinAbs(expected, 0.04));
+    }
+}
+
+TEST_CASE("Two channels in one pass equal two separate models", "[reference]")
+{
+    for (const Mode mode : {Mode::Compress, Mode::Limit})
+    {
+        ReferenceSettings s;
+        s.peakReduction = 7.0;
+        s.mode = mode;
+        s.oversampling = 2;
+        StereoReferenceLeveler both(s, 48000.0);
+        ReferenceLeveler left(s, 48000.0), right(s, 48000.0);
+        double worst = 0.0, worstReduction = 0.0;
+
+        for (int n = 0; n < 24000; ++n)
+        {
+            double a = 0.3 * sine(110.0, 48000.0, n);
+            const double b = n < 12000 ? 0.0 : 0.1 * sine(3000.0, 48000.0, n);
+
+            if (n == 5000)
+                a = std::numeric_limits<double>::quiet_NaN(); // in one channel only
+
+            const Pair y = both.process(Pair{a, b});
+            worst = std::max({worst, std::abs(y[0] - left.process(a)), std::abs(y[1] - right.process(b))});
+            worstReduction = std::max({worstReduction, std::abs(both.getGainReductionDb(0) - left.getGainReductionDb()),
+                                       std::abs(both.getGainReductionDb(1) - right.getGainReductionDb())});
+        }
+
+        CHECK(worst < 1.0e-9);
+        CHECK(worstReduction < 1.0e-7);
+    }
 }
 
 TEST_CASE("Silence, overload and samples that aren't numbers leave the model healthy", "[reference]")
