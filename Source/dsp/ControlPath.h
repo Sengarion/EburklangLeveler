@@ -13,6 +13,7 @@
 
 #include "Attenuator.h"
 #include "OpticalCell.h"
+#include "PanelTable.h"
 
 namespace lustreleveler::dsp
 {
@@ -88,6 +89,7 @@ public:
         shelfIn = sidechain.shelfGain + (1.0 - sidechain.shelfGain) * shelf;
         fromShelf = now * (1.0 - sidechain.shelfGain) * (1.0 - shelf);
         fromInput = now * shelfIn * (1.0 - high);
+        fillTables();
         reset();
     }
 
@@ -115,12 +117,10 @@ public:
         const auto nodes = Attenuator::solve<T>(conducting * (1.0 / referenceOhms), between);
         const T v = sidechainGain * nodes.detector * x;
         const T drive = carried + fromInput * v;
-        const T room = headroom(drive);
-        const T seen = sidechain.asInModelsAToD ? drive : drive / room;
+        const auto [seen, lightPerVolt] = panelAt(drive);
         const T changing = (1.0 - panel) * (seen - panelState);
-        const T dimming = magnitude(changing) / (magnitude(seen) + 1.0e-9) *
-                          pick(changing * seen > splat<T>(0.0), splat<T>(1.0), sidechain.fallingLight);
-        conductance = cell.process(brightness(drive, room) * dimming);
+        conductance = cell.process(lightPerVolt * magnitude(changing) *
+                                   pick(changing * seen > splat<T>(0.0), splat<T>(1.0), sidechain.fallingLight));
         advance(v, drive);
         panelState += panel * (seen - panelState);
         const T gain = nodes.audio * inverseDark;
@@ -136,6 +136,68 @@ public:
     Cell cell;
 
 private:
+    /** The fitting tool changes the constants all the time, and models A to D have another limit. */
+    static constexpr bool tabulated = !std::is_same_v<T, Lanes>;
+
+    struct AtPanel
+    {
+        T seen;         ///< the voltage that reaches the panel, in units of the drive
+        T lightPerVolt; ///< its light over that voltage
+    };
+
+    AtPanel panelAt(T drive) const noexcept
+    {
+        if constexpr (tabulated)
+            if (!sidechain.asInModelsAToD)
+            {
+                const auto look = [this](double d) { return d > 0.0 ? up.at(d) : down.at(-d); };
+
+                if constexpr (Vector<T>)
+                {
+                    const auto a = look(drive[0]);
+                    const auto b = look(drive[1]);
+                    return {drive * T{a.shrink, b.shrink}, T{a.light, b.light}};
+                }
+                else
+                {
+                    const auto a = look(drive);
+                    return {drive * a.shrink, a.light};
+                }
+            }
+
+        return panelFormula(drive);
+    }
+
+    AtPanel panelFormula(T drive) const noexcept
+    {
+        const T room = headroom(drive);
+        const T seen = sidechain.asInModelsAToD ? drive : drive / room;
+        return {seen, brightness(drive, room) / (magnitude(seen) + 1.0e-9)};
+    }
+
+    /** Both lanes of a Pair share their constants. */
+    void fillTables() noexcept
+    {
+        if constexpr (tabulated)
+        {
+            const auto fill = [this](PanelTable& table, double sign)
+            {
+                table.prepare([&](double d) { return first(panelFormula(splat<T>(sign * d)).seen) / (sign * d); },
+                              [&](double d) { return first(panelFormula(splat<T>(sign * d)).lightPerVolt); });
+            };
+            fill(up, 1.0);
+            fill(down, -1.0);
+        }
+    }
+
+    static double first(T v) noexcept
+    {
+        if constexpr (Vector<T>)
+            return v[0];
+        else
+            return v;
+    }
+
     /** The soft limit, as what the drive is divided by. */
     T headroom(T drive) const noexcept
     {
@@ -162,7 +224,12 @@ private:
                   fromInput * highState;
     }
 
+    struct Nothing
+    {
+    };
+
     SidechainParams<T> sidechain;
+    std::conditional_t<tabulated, PanelTable, Nothing> up, down;
     T between{}, inverseDark = splat<T>(1.0 / Attenuator().darkAudioGain());
     T sidechainGain{}, conductance{}, inverseUpper{}, inverseLower{};
     T high{}, shelf{}, low{}, panel{};

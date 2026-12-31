@@ -264,7 +264,7 @@ struct PhotoconductiveCell
 template <typename T = double>
 struct TrappingCell
 {
-    static constexpr int ladderSteps = 4;
+    static constexpr int slowTraps = 3, traps = slowTraps + 1;
 
     struct Params
     {
@@ -276,6 +276,9 @@ struct TrappingCell
         T ladderSlope = splat<T>(1.0);    ///< N_j+1 / N_j
         T ladderSeconds = splat<T>(0.03); ///< tau_0; each step is four times slower
         T capture = splat<T>(10.0);       ///< per second and unit of free carriers
+        T fastDensity = splat<T>(0.0);    ///< the same three for one more trap, quick to fill
+        T fastCapture = splat<T>(900.0);
+        T fastSeconds = splat<T>(0.0025);
         T quick = splat<T>(0.0);          ///< q at a steady light of 1
         T quickSeconds = splat<T>(0.0002);
     };
@@ -288,15 +291,18 @@ struct TrappingCell
         gain = onePole(p.sensitisationSeconds, sampleRate);
         T density = p.ladderDensity, seconds = p.ladderSeconds;
 
-        for (int j = 0; j < ladderSteps; ++j)
+        for (int j = 0; j < slowTraps; ++j)
         {
             capacity[j] = density;
             escape[j] = onePole(seconds, sampleRate);
             density *= p.ladderSlope;
             seconds *= 4.0;
+            take[j] = p.capture / sampleRate;
         }
 
-        captureStep = p.capture / sampleRate;
+        capacity[slowTraps] = p.fastDensity;
+        escape[slowTraps] = onePole(p.fastSeconds, sampleRate);
+        take[slowTraps] = p.fastCapture / sampleRate;
         quickStep = onePole(p.quickSeconds, sampleRate);
         reset();
     }
@@ -315,23 +321,22 @@ struct TrappingCell
         // light is 1 - e^-x to second order, and between 0 and 1 for any x.
         const T x = step + stepPerDensity * (light + free);
         const T grow = x * (1.0 + 0.5 * x);
-        free += (light - free) * (grow / (1.0 + grow));
 
         // The exchange with the traps is implicit in the free carriers, so they can't go negative,
-        // and what leaves them is what the traps gain.
+        // and what leaves them is what the traps gain. Two steps, first towards the light and then
+        // the exchange, written as one division.
         T given{}, room{};
 
-        for (int j = 0; j < ladderSteps; ++j)
+        for (int j = 0; j < traps; ++j)
         {
             given += escape[j] * ladder[j];
-            room += capacity[j] - ladder[j];
+            room += take[j] * (capacity[j] - ladder[j]);
         }
 
-        free = (free + given) / (1.0 + captureStep * room);
-        const T caught = smaller(captureStep * free, splat<T>(0.5)); // a bound no real light reaches
+        free = (free + light * grow + given * (1.0 + grow)) / ((1.0 + grow) * (1.0 + room));
 
-        for (int j = 0; j < ladderSteps; ++j)
-            ladder[j] += caught * (capacity[j] - ladder[j]) - escape[j] * ladder[j];
+        for (int j = 0; j < traps; ++j)
+            ladder[j] += smaller(take[j] * free, splat<T>(0.5)) * (capacity[j] - ladder[j]) - escape[j] * ladder[j];
 
         const T target = p.sensitisation * free;
         extra = smaller(extra + gain * (target - extra), target);
@@ -340,8 +345,8 @@ struct TrappingCell
     }
 
     Params p;
-    T step{}, stepPerDensity{}, gain{}, captureStep{}, quickStep{};
-    T capacity[ladderSteps]{}, escape[ladderSteps]{};
-    T free{}, extra{}, quick{}, ladder[ladderSteps]{};
+    T step{}, stepPerDensity{}, gain{}, quickStep{};
+    T capacity[traps]{}, escape[traps]{}, take[traps]{};
+    T free{}, extra{}, quick{}, ladder[traps]{};
 };
 } // namespace lustreleveler::dsp

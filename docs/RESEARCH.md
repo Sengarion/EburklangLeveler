@@ -8,6 +8,7 @@ Status 2026-12-31. Details: CIRCUIT, DATASET_SOURCE, OPTICAL_MODEL, MEASUREMENTS
 - A model built on the schematic's attenuator, a light law and a photocell with traps follows recordings it never saw within 0.37 dB RMS
   (model E; model D: 0.42).
 - The shortfall beyond 15 dB on the second dataset came from its different bass response. With its own tone constants: 0.29 dB.
+- The attenuator's source resistance and about 100 pF at the next valve show in both units' phase, in proportion to the gain reduction.
 - The first unit's photocell isn't a pure resistor: it conducts better under voltage. The second unit's shows no sign of that.
 - LustreOpto's two-stage recovery, refitted, reaches 0.58 dB; a single time constant 0.83 dB.
 - The recordings disagree with the schematic about one resistor, R7.

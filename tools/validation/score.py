@@ -11,7 +11,8 @@ pairs; nobody measured the photocell. Reported per mode, per Peak Reduction posi
   settled    50 ms frames whose input level held within 1 dB for 0.5 s: the static curve
   recovery   after the input drops: time to half the gain reduction, and what is left 1 and 2 s later. 3, 5 and 10 s can't be
              read: the programme returns before that
-  residual   energy of (model - recording) over energy of the recording, in dB
+  residual   energy of (model - recording) over energy of the recording, in dB, with one constant delay per
+             model taken out: the one that fits best at Peak Reduction 0, a fraction of a sample
 
 Usage:  <python with NumPy> -I tools/validation/score.py data/converted/train out.json name=model.npy [name=model.npy ...] [--knobs 3,6,9]
 """
@@ -61,6 +62,22 @@ def recovery(x, out, reference, t0):
     return {"before_db": before, "half_ms": 5.0 * float(late[0]) if len(late) else None, "left_1s": at(1.0), "left_2s": at(2.0)}
 
 
+def delayed(v, samples):
+    n = 1 << int(np.ceil(np.log2(len(v) + 64)))
+    return np.fft.irfft(np.fft.rfft(v, n) * np.exp(-2j * np.pi * np.arange(n // 2 + 1) * samples / n), n)
+
+
+def delay_at_zero(model, recording):
+    """Samples by which the recording lags the model: slope of the cross-spectrum's phase, 1 to 10 kHz."""
+    n = 8192
+    w = np.hanning(n)
+    cross = sum(np.fft.rfft(w * recording[k : k + n]) * np.fft.rfft(w * model[k : k + n]).conj() for k in range(0, len(model) - n, n // 2))
+    f = np.arange(len(cross)) * FS / n
+    band = (f > 1000) & (f < 10000)
+    turn = 2 * np.pi * f[band] / FS
+    return float(-np.sum(np.angle(cross[band]) * turn * abs(cross[band])) / np.sum(turn**2 * abs(cross[band])))
+
+
 def main():
     root = pathlib.Path(sys.argv[1])
     split = root.name
@@ -85,6 +102,8 @@ def main():
     for name, model in names.items():
         groups = {}
         settled, onsets, rec, energy = {}, {}, [], {}
+        zero = int(np.flatnonzero((z[:, 0] == 0) & (z[:, 1] == 0))[0])
+        delay = delay_at_zero(np.asarray(model[zero], np.float64), np.asarray(y[zero], np.float64))
         for i in range(len(z)):
             knob, mode = int(z[i, 0]), int(z[i, 1])
             if knobs is not None and knob not in knobs:
@@ -117,10 +136,10 @@ def main():
                 if r and q:
                     rec.append({"knob": knob, "mode": mode, "drop_s": t0, "recorded": r, "model": q})
             keep = np.repeat(ok, 480)
-            d = np.asarray(c, np.float64)[keep] - np.asarray(b, np.float64)[keep]
+            d = delayed(np.asarray(c, np.float64), delay)[: len(b)][keep] - np.asarray(b, np.float64)[keep]
             energy[f"{knob}/{mode}"] = float(db(np.sum(d**2)) - db(np.sum(np.asarray(b, np.float64)[keep] ** 2)))
         report[name] = {"envelope": {k: stats(v) for k, v in groups.items()}, "settled": stats(settled.get("all", [])) if settled else None,
-                        "onsets": stats(onsets["all"]) if onsets else None, "recovery": rec, "residual_db": energy}
+                        "delay_samples": delay, "onsets": stats(onsets["all"]) if onsets else None, "recovery": rec, "residual_db": energy}
     pathlib.Path(sys.argv[2]).write_text(json.dumps(report, indent=1))
     width = max(len(n) for n in names) + 2
     f = lambda s: f"{s['rms']:6.3f} {s['mean']:+6.3f} {s['median']:6.3f} {s['p95']:6.3f} {s['max']:6.2f} {s['frames']:7d}" if s else "unavailable"
@@ -141,7 +160,7 @@ def main():
             print(f"recovery      {n.ljust(width)}half time: recorded median {np.median(h):.0f} ms, model error median {np.nanmedian(np.abs(d)):.0f} ms;"
                   f" gain reduction left after 1 s: error RMS {np.sqrt(np.mean(np.square(l1))):.2f} dB, 2 s: {np.sqrt(np.mean(np.square(l2))):.2f} dB ({len(rec)} drops)")
         r = list(report[n]["residual_db"].values())
-        print(f"residual      {n.ljust(width)}median {np.median(r):.1f} dB, worst {max(r):.1f} dB")
+        print(f"residual      {n.ljust(width)}median {np.median(r):.1f} dB, worst {max(r):.1f} dB (delay {report[n]['delay_samples']:.3f} samples)")
 
 
 if __name__ == "__main__":

@@ -37,6 +37,7 @@
 
 #include "Npy.h"
 #include "dsp/ControlPath.h"
+#include "dsp/OutputResponse.h"
 
 #include <algorithm>
 #include <array>
@@ -96,6 +97,10 @@ Parameters makeParameters(char model, const std::array<int, 2>& knobs)
                   {"asymmetry", 1.0, 0.05, 20.0, true},
                   {"falling", 1.0, 0.001, 10.0, true},
                   {"nonohmic", 1.0e-6, 1.0e-6, 100.0, true},
+                  // The output's own response, measured without gain reduction: never fitted here.
+                  {"coupling", 1.0e-4, 1.0e-4, 100.0, true},
+                  {"rise10", 1.0e-9, 1.0e-9, 10.0, true},
+                  {"rise20", 1.0e-9, 1.0e-9, 10.0, true},
                   {"highpass", 10.0, 0.01, 1000.0},
                   {"shelfhz", 1000.0, 50.0, 20000.0},
                   {"shelfgain", 0.8, 0.02, 20.0},
@@ -138,6 +143,9 @@ Parameters makeParameters(char model, const std::array<int, 2>& knobs)
                                {"ladderslope", 1.0, 0.01, 10.0},
                                {"ladderseconds", 0.025, 1e-3, 5.0},
                                {"capture", 8.0, 1e-3, 1e5},
+                               {"fastdensity", 1e-9, 1e-9, 1e3, true},
+                               {"fastcapture", 10.0, 1e-2, 1e6, true},
+                               {"fastseconds", 0.05, 1e-3, 10.0, true},
                                {"quick", 1e-9, 1e-9, 10.0, true},
                                {"quickseconds", 2e-4, 1e-5, 0.01, true}});
             return e;
@@ -273,6 +281,10 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
     path.prepare(s, cell, row.rate);
     path.setMode(row.mode, p("limitohms"));
     path.setSidechainGain(p("knob" + std::to_string(row.knob)));
+    dsp::OutputResponse<Lanes> response;
+    // Without the part that depends on the gain: it is mostly phase, which levels don't show, and its
+    // three taps need a higher sample rate than the recordings' to be right above 14 kHz.
+    response.prepare({p("coupling")[0], p("rise10")[0], p("rise20")[0], 0.0}, row.rate);
     const Lanes reference = p(row.mode == dsp::Mode::Limit ? "referencelimit" : "reference");
     std::vector<Frames> result(p.count);
     const std::size_t frameSamples = row.frameSamples(), frames = row.count / frameSamples;
@@ -294,7 +306,7 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
         {
             const std::size_t at = row.first + i * frameSamples + n;
             const double x = row.x[at], y = row.y[at];
-            const Lanes out = x * path.process(x);
+            const Lanes gain = path.process(x), out = response.process(x * gain, gain);
 
             if (row.windowCount > 0 && at >= keepFrom && at < row.lastWindowEnd())
                 kept.push_back(out);
@@ -403,6 +415,9 @@ std::vector<Frames> run(char model, const Row& row, const Bundle& p, const Optio
         c.ladderSlope = p("ladderslope");
         c.ladderSeconds = p("ladderseconds");
         c.capture = p("capture");
+        c.fastDensity = p("fastdensity");
+        c.fastCapture = p("fastcapture");
+        c.fastSeconds = p("fastseconds");
         c.quick = p("quick");
         c.quickSeconds = p("quickseconds");
         return runCell<dsp::TrappingCell<Lanes>>(row, p, c, o, keep);

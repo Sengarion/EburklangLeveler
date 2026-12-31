@@ -3,12 +3,14 @@
 
 #pragma once
 
-// The whole reference model: input -> attenuator with its light loop -> Gain -> output amplifier.
+// The whole reference model: input -> attenuator with its light loop -> Gain -> output amplifier
+// -> the unit's own frequency response.
 // T is double for one channel, or Pair for two that share the settings but not the light: two units
 // side by side, for hardly more work than one. No JUCE in Source/dsp/.
 
 #include "FittedConstants.h"
 #include "OutputAmplifier.h"
+#include "OutputResponse.h"
 #include "Oversampler.h"
 
 #include <limits>
@@ -21,6 +23,7 @@ struct ReferenceSettings
     double gainDb = 0.0;        ///< input to output without gain reduction
     Mode mode = Mode::Compress;
     int oversampling = 4;
+    bool response = true;       ///< false: flat without gain reduction
     bool amplifier = true;      ///< false: a linear amplifier, to look at the light loop alone
 
     /** What digital full scale means in dBu, for the amplifier only. A fit: with this value the
@@ -62,6 +65,7 @@ public:
         outputVoltsAtFullScale =
             std::sqrt(2.0) * std::sqrt(0.6) * std::pow(10.0, settings.fullScaleDbu / 20.0) * 5.0;
         gain = std::pow(10.0, settings.gainDb / 20.0);
+        response.prepare(FittedConstants::output(), sampleRate * oversampler.getFactor());
     }
 
     /** Clears the light loop and the filters. */
@@ -69,6 +73,7 @@ public:
     {
         control.reset();
         oversampler.reset();
+        response.reset();
     }
 
     /** One sample, latency() samples late. A sample that isn't a number counts as silence. */
@@ -80,7 +85,8 @@ public:
                                    [this](T v)
                                    {
                                        lastGain = control.process(v);
-                                       return amplify(gain * lastGain * v);
+                                       v = amplify(gain * lastGain * v);
+                                       return settings.response ? response.process(v, lastGain) : v;
                                    });
     }
 
@@ -125,6 +131,7 @@ private:
     ControlPath<FittedConstants::Cell<T>, T> control;
     Oversampler<T> oversampler;
     const OutputAmplifier& amplifier = sharedAmplifier();
+    OutputResponse<T> response;
     double outputVoltsAtFullScale = 1.0, gain = 1.0;
     T lastGain = splat<T>(1.0);
 };

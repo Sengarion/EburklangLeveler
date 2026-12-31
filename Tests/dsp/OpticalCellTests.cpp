@@ -335,3 +335,24 @@ TEST_CASE("TrappingCell: the quick part follows light squared at once and leaves
 
     CHECK(std::abs(difference) < 1.0e-3);
 }
+
+TEST_CASE("TrappingCell: the fast trap holds back the first milliseconds from darkness, not the settled value", "[cell]")
+{
+    const auto after = [](double fastDensity, double seconds, double rate)
+    {
+        TrappingCell<>::Params p;
+        p.fastDensity = fastDensity;
+        TrappingCell<> cell;
+        cell.prepare(p, rate);
+        double u = 0.0;
+
+        for (int n = 0; n < samples(seconds, rate); ++n)
+            u = cell.process(5.0);
+
+        return u;
+    };
+
+    CHECK(after(3.0, 0.002, 48000.0) < 0.6 * after(0.0, 0.002, 48000.0));
+    CHECK_THAT(after(3.0, 60.0, 48000.0), WithinRel(5.0, 1.0e-3));
+    CHECK_THAT(after(3.0, 0.004, 48000.0), WithinRel(after(3.0, 0.004, 192000.0), 0.02));
+}

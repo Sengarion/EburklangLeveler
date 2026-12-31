@@ -34,10 +34,10 @@ data/                  recordings, converted arrays, results: never in version c
 
 | Factor | Aliases of a sine at 5 / 11 / 15 kHz, dB | Gain reduction off at 10 / 15 / 18 kHz, dB | Latency, samples |
 |---|---|---|---|
-| 1x | -65 / -55 / -51 | 0.26 / 0.49 / 0.52 | 0 |
-| 2x | -97 / -74 / -61 | 0.07 / 0.17 / 0.24 | 96 |
-| 4x | -110 / -105 / -94 | 0.01 / 0.03 / 0.05 | 108 |
-| 8x | -111 / -162 / -122 | 0 (the reference) | 114 |
+| 1x | -64 / -56 / -56 | 0.24 / 0.46 / 0.50 | 0 |
+| 2x | -95 / -72 / -62 | 0.07 / 0.16 / 0.23 | 96 |
+| 4x | -108 / -105 / -93 | 0.01 / 0.03 / 0.05 | 108 |
+| 8x | -108 / -165 / -123 | 0 (the reference) | 114 |
 
 The aliases are at the hardest setting; the second column is at Peak Reduction 7. (An earlier version of this table counted the gain's slow
 settling as aliasing.) Recommendation: 4x as the default, 2x where the processor is short.
@@ -46,15 +46,17 @@ settling as aliasing.) Recommendation: 4x as the default, 2x where the processor
 
 | | 2026-12-30 | Now |
 |---|---|---|
-| One channel, 4x | 4.1 % | 1.1 % |
-| Stereo, 4x | 8.2 % (two channels) | **1.2 %** (one pass) |
-| Stereo, 2x | - | 0.65 % |
+| One channel, 4x | 4.1 % | 0.70 % |
+| Stereo, 4x | 8.2 % (two channels) | **0.87 %** (one pass) |
+| Stereo, 2x | - | 0.51 % |
 
-Where it came from, with the output unchanged to -160 dBFS for the same model:
+Where it came from, with the output unchanged for the same model (largest difference -138 dBFS, from the table):
 
 - the oversampler skips the filter taps that are zero and works on whole registers: 617 to 32 ns per sample;
 - the light loop adds up in advance what the next sample owes to the past, and needs fewer divisions: 81 to 54 ns;
-- both channels share one pass, two numbers to a register, for a tenth more than one channel. Each keeps its own light loop.
+- the driver's limit and the panel's light come from a table (`PanelTable.h`, 50 kB) instead of three roots, two divisions and an exponential, and
+  the photocell needs one division instead of two: 54 to 35 ns;
+- both channels share one pass, two numbers to a register, for a quarter more than one channel. Each keeps its own light loop.
 
 What is left is the loop itself: every sample has to wait for the one before.
 

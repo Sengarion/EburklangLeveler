@@ -10,6 +10,7 @@
 // Model E of docs/OPTICAL_MODEL.md. Drive is in units of the recordings' digital full scale.
 
 #include "ControlPath.h"
+#include "OutputResponse.h"
 
 #include <array>
 
@@ -18,25 +19,25 @@ namespace lustreleveler::dsp
 struct FittedConstants
 {
     /** R7 as the recordings want it. The schematic says 2700: an open question (docs/CIRCUIT.md). */
-    static constexpr double limitOhms = 665.61;
+    static constexpr double limitOhms = 797.019;
 
     /** Sidechain gain at Peak Reduction 2 to 10. Positions 0 and 1 showed no compression. */
-    static constexpr std::array<double, 9> peakReductionGain{5.45391, 14.4853, 27.4485, 48.1046, 76.5256, 141.293, 230.564, 452.551, 650.418};
+    static constexpr std::array<double, 9> peakReductionGain{4.55835, 11.7675, 22.2122, 38.9651, 62.1149, 114.703, 186.825, 364.492, 521.558};
 
     template <typename T = double>
     static SidechainParams<T> sidechain()
     {
         SidechainParams<T> s;
-        s.scale = splat<T>(8641.45);
-        s.driverLimit = splat<T>(1.96854);
-        s.asymmetry = splat<T>(1.05366);
-        s.fallingLight = splat<T>(4.94819);
-        s.nonOhmic = splat<T>(0.713649);
-        s.highpassHz = splat<T>(0.659132);
-        s.shelfHz = splat<T>(155.474);
-        s.shelfGain = splat<T>(0.509467);
-        s.lowpassHz = splat<T>(13349.4);
-        s.panelHz = splat<T>(226.227);
+        s.scale = splat<T>(23225.7);
+        s.driverLimit = splat<T>(1.54016);
+        s.asymmetry = splat<T>(1.047);
+        s.fallingLight = splat<T>(5.61859);
+        s.nonOhmic = splat<T>(0.68544);
+        s.highpassHz = splat<T>(4.0);
+        s.shelfHz = splat<T>(159.333);
+        s.shelfGain = splat<T>(0.544562);
+        s.lowpassHz = splat<T>(16854.2);
+        s.panelHz = splat<T>(204.839);
         return s;
     }
 
@@ -47,17 +48,23 @@ struct FittedConstants
     static typename Cell<T>::Params cell()
     {
         typename Cell<T>::Params c;
-        c.decaySeconds = splat<T>(0.0234141);
-        c.density = splat<T>(7.5823);
-        c.sensitisation = splat<T>(0.703394);
-        c.sensitisationSeconds = splat<T>(0.140665);
-        c.ladderDensity = splat<T>(3.64418);
-        c.ladderSlope = splat<T>(0.980929);
-        c.ladderSeconds = splat<T>(0.0648687);
-        c.capture = splat<T>(6.3383);
-        c.quick = splat<T>(0.00431842);
-        c.quickSeconds = splat<T>(0.000133749);
+        c.decaySeconds = splat<T>(0.018479);
+        c.density = splat<T>(31.7658);
+        c.sensitisation = splat<T>(0.366196);
+        c.sensitisationSeconds = splat<T>(0.373842);
+        c.ladderDensity = splat<T>(5.40031);
+        c.ladderSlope = splat<T>(1.0);
+        c.ladderSeconds = splat<T>(0.113666);
+        c.capture = splat<T>(5.15393);
+        c.fastDensity = splat<T>(3.15356);
+        c.fastCapture = splat<T>(1143.58);
+        c.fastSeconds = splat<T>(0.0038524);
+        c.quick = splat<T>(0.00152906);
+        c.quickSeconds = splat<T>(0.000111712);
         return c;
     }
+
+    /** MEASURED at Peak Reduction 0, not fitted. */
+    static constexpr OutputResponseParams output() { return {4.0, 0.27, 1.24}; }
 };
 } // namespace lustreleveler::dsp

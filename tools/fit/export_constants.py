@@ -14,7 +14,8 @@ knobs = ", ".join(n(f"knob{k}") for k in range(2, 11))
 
 cell = "".join(f"        c.{name} = splat<T>({n(key)});\n" for name, key in (
     ("decaySeconds", "decay"), ("density", "density"), ("sensitisation", "sensitisation"), ("sensitisationSeconds", "sensitisationseconds"),
-    ("ladderDensity", "ladder"), ("ladderSlope", "ladderslope"), ("ladderSeconds", "ladderseconds"), ("capture", "capture"), ("quick", "quick"), ("quickSeconds", "quickseconds")))
+    ("ladderDensity", "ladder"), ("ladderSlope", "ladderslope"), ("ladderSeconds", "ladderseconds"), ("capture", "capture"),
+    ("fastDensity", "fastdensity"), ("fastCapture", "fastcapture"), ("fastSeconds", "fastseconds"), ("quick", "quick"), ("quickSeconds", "quickseconds")))
 
 print(f"""// SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -28,6 +29,7 @@ print(f"""// SPDX-FileCopyrightText: 2026 Holtackers
 // Model E of docs/OPTICAL_MODEL.md. Drive is in units of the recordings' digital full scale.
 
 #include "ControlPath.h"
+#include "OutputResponse.h"
 
 #include <array>
 
@@ -67,5 +69,8 @@ struct FittedConstants
         typename Cell<T>::Params c;
 {cell}        return c;
     }}
+
+    /** MEASURED at Peak Reduction 0, not fitted. */
+    static constexpr OutputResponseParams output() {{ return {{{n('coupling')}, {n('rise10')}, {n('rise20')}}}; }}
 }};
 }} // namespace lustreleveler::dsp""")

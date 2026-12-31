@@ -27,8 +27,20 @@ material; the curves in the figures are predictions.
 
 **Attack:** no clean isolated onset exists in the material, so no attack time is stated. The models are scored on the first 30 ms instead.
 
-**Frequency response** at Peak Reduction 0: flat within 0.1 dB from 30 Hz to 7 kHz. Phase leads at 30 Hz by 7 degrees and lags at 12 kHz
-by 25. Above 12 kHz the programme is too quiet to say.
+**Frequency response** at Peak Reduction 0, mean of both modes, with a constant delay of 0.29 samples taken out (`tools/dataset/response.py`;
+coherence 0.999 or better from 40 Hz to 20 kHz):
+
+| | 20 Hz | 30 | 60 | 100 | 1 kHz | 5 | 10 | 14 | 18 | 20 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Level, dB | -0.20 | -0.12 | -0.06 | -0.05 | 0 | +0.06 | +0.27 | +0.54 | +0.98 | +1.24 |
+| Phase, degrees | +12.5 | +6.8 | +3.8 | +2.5 | +0.3 | +0.4 | +0.5 | +0.5 | -0.3 | -0.9 |
+
+That is one coupling stage at 4 Hz and a treble rise like that of a transformer resonating above the audio band. The second unit has two such
+stages at 3.9 Hz and rises 0.33 dB at 10 kHz and 0.70 at 20.
+
+**With gain reduction the treble runs ahead.** Divided by the reduction, the extra phase is one constant time: 2.6 to 3.0 microseconds
+at Peak Reduction 5 and 7 from 3 to 17 kHz, 2.3 to 2.7 at 8 and 9, 1.9 to 2.4 at 10. The second unit shows it too, about 4. This is what the attenuator's
+source resistance (28.8k, schematic) and 100 pF at the next grid would do, a usual value for that valve: a small low-pass that the photocell shunts away.
 
 **Harmonics** on the rising sweep, Compress, relative to the tone:
 
@@ -37,7 +49,7 @@ by 25. Above 12 kHz the programme is too quiet to say.
 | Peak Reduction 0, second / third | -68 / -69 | -70 / -83 | -68 / -83 |
 | Peak Reduction 10, second / third | -48 / -31 | -63 / -43 | -64 / -48 |
 | Model D at 10, second / third | - / -39 | - / -46 | - / -50 |
-| **Model E** at 10, second / third | -63 / -41 | -66 / -42 | -68 / -46 |
+| **Model E** at 10, second / third | -61 / -38 | -66 / -43 | -68 / -47 |
 
 The interface's own second harmonic is -74 to -87 dB, so the figures at Peak Reduction 0 are partly its own.
 
@@ -46,10 +58,10 @@ The interface's own second harmonic is -74 to -87 dB, so the figures at Peak Red
 | Peak Reduction | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | all |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Model D | 13.4 | 13.3 | 14.9 | 13.6 | 7.8 | 4.8 | 5.7 | 5.2 | 4.3 | 10.1 |
-| **Model E** | 3.2 | 2.1 | 1.6 | 1.5 | 2.8 | 1.3 | 1.9 | 2.5 | 2.6 | **2.2** |
+| **Model E** | 5.1 | 3.1 | 1.7 | 2.1 | 3.9 | 1.7 | 1.3 | 2.2 | 2.4 | **2.8** |
 
-With positions 3, 6 and 9 left out of the fit they came to 2.1, 2.8 and 2.5 dB: the same. The second harmonic is still 10 to 17 dB too weak from
-position 6 upwards.
+With positions 3, 6 and 9 left out of the fit they came to 3.1, 3.7 and 2.3 dB: the same. The second harmonic is within 4 to 7 dB up to
+position 6 and 10 to 12 dB too weak above it.
 
 ![Third harmonic at 3](figures/third_harmonic_pr3.svg)
 ![Third harmonic at 10](figures/third_harmonic_pr10.svg)
@@ -58,25 +70,26 @@ position 6 upwards.
 
 Level error in dB over 10 ms frames. Same circuit, light law, freedoms and frames for each.
 
-The training column for E is the model as it is now; its test column is the version scored on 2026-12-31, before the last changes
-(docs/DEEP_REDUCTION.md). E is also fitted on a part of the second dataset, A to D aren't.
+The training figures for E are for the model as it is now; its test column is the version scored on 2026-12-31, before the last changes
+(docs/DEEP_REDUCTION.md). They come from the fitting tool, without oversampling or amplifier; the finished model at 4x gives 0.340 overall, 0.183 on
+settled levels and 0.824 on onsets. E is also fitted on a part of the second dataset, A to D aren't.
 
 | Score | A | B | C | D | **E** |
 |---|---|---|---|---|---|
-| Training, all positions, RMS | 0.574 | 0.542 | 0.484 | 0.413 | **0.361** |
+| Training, all positions, RMS | 0.574 | 0.542 | 0.484 | 0.413 | **0.339** |
 | Held-out positions 3, 6, 9: dial gain interpolated | 0.891 | 0.859 | 0.825 | **0.784** | not run |
-| Held-out positions 3, 6, 9: only the dial gain refitted | 0.636 | 0.591 | 0.538 | 0.466 | **0.412** |
+| Held-out positions 3, 6, 9: only the dial gain refitted | 0.636 | 0.591 | 0.538 | 0.466 | **0.384** |
 | **Test recordings, RMS** | 0.825 | 0.581 | 0.598 | 0.419 | **0.368** |
 | Test, median | 0.358 | 0.201 | 0.196 | 0.148 | **0.116** |
 | Test, 95th percentile | 1.845 | 1.132 | 1.212 | **0.735** | 0.760 |
 | Test, largest | **6.75** | 7.84 | 10.90 | 10.54 | 6.86 |
 | Test, mean (bias) | +0.005 | -0.172 | -0.006 | -0.075 | -0.082 |
 | Test, first 30 ms after onsets, RMS | 0.987 | 1.281 | 1.114 | 1.052 | **0.791** |
-| Training, first 30 ms after onsets, RMS | - | - | - | 1.309 | **1.088** |
-| Training, settled levels, RMS | 0.258 | 0.317 | 0.185 | **0.170** | 0.217 |
+| Training, first 30 ms after onsets, RMS | - | - | - | 1.309 | **0.814** |
+| Training, settled levels, RMS | 0.258 | 0.317 | 0.185 | 0.170 | **0.162** |
 | Training, gain reduction left after 1 s, RMS error | 0.47 | 0.56 | 0.30 | 0.19 | **0.14** |
-| Training, gain reduction left after 2 s, RMS error | 0.45 | 0.63 | 0.44 | 0.21 | **0.17** |
-| Test, waveform residual, median | -16.5 | -16.9 | -17.3 | **-17.6** | **-17.6** |
+| Training, gain reduction left after 2 s, RMS error | 0.45 | 0.63 | 0.44 | 0.21 | **0.19** |
+| Training, waveform difference, median | - | - | - | -23.6 | **-26.3** |
 
 - **Order of events:** A, B and C were frozen and scored on the test recordings once. B and C came out level. The slow tail missing from
   C was seen in the *training* recordings; D was built for it, chosen on the held-out positions, frozen, and then scored on the test
@@ -92,7 +105,10 @@ On the test recordings, RMS dB per position:
 | D | 0.08 | 0.08 | 0.09 | 0.18 | 0.26 | 0.28 | 0.32 | 0.41 | 0.50 | 0.67 | 0.89 | 0.38 | 0.46 |
 | **E** | 0.08 | 0.08 | 0.08 | 0.17 | 0.23 | 0.27 | 0.30 | 0.36 | 0.44 | 0.58 | 0.77 | 0.35 | 0.39 |
 
-By material (training, E): programme 0.24, sweeps 0.37, bass 0.56.
+By material (training, E as it is now): programme 0.21, sweeps 0.33, bass 0.55. At Peak Reduction 0 and 1: 0.03.
+
+**Waveform difference** (E with amplifier and response at 4x, programme part, Compress), dB below the recording: 54 at Peak Reduction 0, 39 at 2, 32 at 4,
+28 at 6, 25 at 8, 24 at 10. Before the unit's own response was added it was 35 at Peak Reduction 0.
 
 ![Test error](figures/test_error.svg)
 
@@ -102,12 +118,12 @@ LustreOpto's 0.82 dB belongs to another unit, another dataset half and another s
 
 From `leveler-synthetic`, 1 kHz.
 
-- **Local ratio**, Compress: rises to about 4 to 1. Limit: to about 6 to 1. Both fall again at very high drive, where the driver limit
+- **Local ratio**, Compress: rises to about 4 to 1. Limit: to between 6 and 8 to 1. Both fall again at very high drive, where the driver limit
   takes over.
-- **Bursts** at Peak Reduction 7, -15 dBFS: 4.8 dB of reduction after 1 ms, 11.2 after 10 ms, 14.2 after 100 ms. Half recovery 10 ms
-  after a 1 ms burst, 40 ms after 0.1 s or more. Left after 1 / 3 / 5 / 10 s: 0.8 / 0.2 / 0.1 / 0.0 dB.
-- **Bass:** a steady 20 Hz tone gets 8.2 dB where 200 Hz gets 10.4 (Peak Reduction 6, -18 dBFS); 10 kHz gets 7.7.
-- **Intermodulation** at Peak Reduction 10, -15 dBFS: 60 Hz and 7 kHz -26 dB; 14 and 15 kHz, third order -36 dB.
+- **Bursts** at Peak Reduction 7, -15 dBFS: 1.8 dB of reduction after 1 ms, 6.9 after 3 ms, 11.3 after 10 ms, 13.8 after 100 ms. Half
+  recovery 15 ms after 3 and 10 ms bursts, 40 ms after 0.1 s or more. Left after 1 / 3 / 5 / 10 s: 0.8 / 0.2 / 0.1 / 0.0 dB.
+- **Bass:** a steady 20 Hz tone gets 8.1 dB where 200 Hz gets 10.4 (Peak Reduction 6, -18 dBFS); 10 kHz gets 7.8.
+- **Intermodulation** at Peak Reduction 10, -15 dBFS: 60 Hz and 7 kHz -26 dB; 14 and 15 kHz, third order -38 dB.
 
 ![Curves](figures/predicted_curves_compress.svg)
 

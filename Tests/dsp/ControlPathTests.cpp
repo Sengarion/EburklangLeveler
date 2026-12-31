@@ -3,7 +3,7 @@
 
 // The closed gain-reduction loop: its settled curve against the loop equations solved separately.
 
-#include "dsp/ControlPath.h"
+#include "dsp/FittedConstants.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -123,4 +123,25 @@ TEST_CASE("A cell that conducts better under voltage flattens the peaks", "[cont
     CHECK(std::abs(with) > 10.0 * std::abs(without));
     CHECK(std::abs(std::arg(-with)) < 0.05); // at 180 degrees: against the peaks, without delay
     CHECK(std::abs(twice) > 1.7 * std::abs(with)); // a little less than twice: the network gives way
+}
+
+TEST_CASE("The table for the panel's light gives what the formulas give", "[control]")
+{
+    // Eight lanes use the formulas, one number uses the table.
+    ControlPath<FittedConstants::Cell<Lanes>, Lanes> formula;
+    ControlPath<FittedConstants::Cell<>> table;
+    formula.prepare(FittedConstants::sidechain<Lanes>(), FittedConstants::cell<Lanes>(), rate);
+    table.prepare(FittedConstants::sidechain<>(), FittedConstants::cell<>(), rate);
+    formula.setSidechainGain(splat<Lanes>(300.0));
+    table.setSidechainGain(300.0);
+    double worst = 0.0;
+
+    for (int n = 0; n < 96000; ++n)
+    {
+        const double x = std::exp2(-(n / 6000)) * std::sin(0.02 * n) * 2.0; // from +6 dBFS down to -84
+        const double a = formula.process(x)[0], b = table.process(x);
+        worst = std::max(worst, std::abs(20.0 * std::log10(a / b)));
+    }
+
+    CHECK(worst < 1.0e-4);
 }

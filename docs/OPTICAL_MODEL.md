@@ -7,19 +7,24 @@ Light in, conductance out, inside a feedback loop. Labels as in docs/CIRCUIT.md.
 With `x` the input at the unit's terminals, `u` the photocell's conductance times 28.8k (68k, 100k and 100k in parallel):
 
 1. `a(u)`, `b(u)`: node voltages before and after R7, by Kirchhoff (*schematic*, R7 *fit*). `b` is the audio, `a` drives the sidechain.
-2. `v = F{ k(PR) a(u) x }`: Peak Reduction's gain `k`, then a high-pass at 0.7 Hz, a shelf (above 155 Hz: 0.51 times) and a low-pass at
-   13 kHz (*fit*).
+2. `v = F{ k(PR) a(u) x }`: Peak Reduction's gain `k`, then a high-pass at 4 Hz (*set*, see below), a shelf (above 159 Hz: 0.54
+   times) and a low-pass at 17 kHz (*fit*).
 3. `V = |v| / (1 + (v / D)^4)^(1/4)`: the driver valve's largest swing, 1.05 times as far up as down (*fit*).
 4. `L = S exp(-8 / sqrt(V)) |w / V|`: the panel's light. The exponential is the usual law for electroluminescent panels (*theory*; freed, its
-   exponent came out at 0.50 to 0.52 for theory's 0.5). `w` is the limited voltage after a high-pass at 226 Hz, which dims the light at low
-   frequencies (dependence: *specification*; shape: *fit*). While the voltage falls back towards zero the light counts 4.9 times (*fit*,
+   exponent came out at 0.50 to 0.52 for theory's 0.5). `w` is the limited voltage after a high-pass at 205 Hz, which dims the light at low
+   frequencies (dependence: *specification*; shape: *fit*). While the voltage falls back towards zero the light counts 5.6 times (*fit*,
    unexplained).
 5. `u = cell(L)`, one of the models below.
-6. `u + 0.71 sqrt(u) |b x|` is what the audio meets: the cell conducts better under voltage (*measured* on the first unit, below). `x` is in units of
+6. `u + 0.69 sqrt(u) |b x|` is what the audio meets: the cell conducts better under voltage (*measured* on the first unit, below). `x` is in units of
    digital full scale.
 
 Panel and photocell each have a brightness law. Only the two together show in recordings, so `L` is "the conductance this light would
 settle at", not a brightness. The number 8 is a unit: any other value gives the same model with rescaled gains.
+
+The fit has no use for the high-pass and would push it towards 0 Hz, where the loop feeds its own even harmonics back as DC. It is set to
+4 Hz; anything from 1 to 8 Hz costs nothing in level.
+
+After the loop come the output amplifier and the unit's own frequency response (*measured*, docs/MEASUREMENTS.md).
 
 Models A to D use an earlier form of steps 2 to 4 and no step 6 (`asInModelsAToD`), so that their results can be repeated.
 
@@ -36,17 +41,23 @@ Models A to D use an earlier form of steps 2 to 4 and no step 6 (`asInModelsAToD
 ### Model E
 
 ```
-free electrons   dn/dt   = R(L) - R(n) - sum_j ( c n (N_j - s_j) - s_j / t_j ),   R(n) = n (1 + n / 7.6) / 23 ms
-traps            ds_j/dt = c n (N_j - s_j) - s_j / t_j,   c = 6.3 per s,   t_j = 0.065, 0.26, 1.04, 4.2 s,   N_j = 3.6, 3.6, 3.5, 3.4
-gain in light    dm/dt   = (0.70 n - m) / 0.14 s,   never above its target
-quick part       dq/dt   = (0.0043 L^2 - q) / 0.13 ms
+free electrons   dn/dt   = R(L) - R(n) - sum_j ( c n (N_j - s_j) - s_j / t_j ),   R(n) = n (1 + n / 32) / 18 ms
+slow traps       ds_j/dt = c n (N_j - s_j) - s_j / t_j,   c = 5.2 per s,   t_j = 0.11, 0.45, 1.8 s,   N_j = 5.4 each
+fast trap        the same with c = 1140 per s, t = 3.9 ms, N = 3.2
+gain in light    dm/dt   = (0.37 n - m) / 0.37 s,   never above its target
+quick part       dq/dt   = (0.0015 L^2 - q) / 0.11 ms
 conductance      u = n + m + q
 ```
 
 - **R(n) is the textbook's:** electrons recombine alone or in pairs. Model D needed the 13th power of the density for the same job.
 - **Attack and release obey one law.** Empty traps swallow electrons first, so the first response after silence is slower; full traps hand
   theirs back ever more slowly, and that is the two-stage release.
-- It has fewer constants in the cell than model D and is better on every set except the few settled passages and the second dataset's sudden onsets.
+- **The fast trap** catches the first few milliseconds of light and lets go again just as quickly. It took a fifth off the error at sudden
+  onsets on the first unit's recordings.
+- **What the two units share.** Given its own copy of a constant, the second unit wanted a different value for only two things: how fast and how
+  much the slow traps catch, and R7. Decay, density, `m`, the fast trap and the light law came out alike without being forced to, the
+  traps' time constants within 1 %.
+- It is better than model D on every training score, and it has only a few more constants in the cell.
 
 ### Model D
 
@@ -76,6 +87,6 @@ The sweeps' third harmonic was compared with the recording in size **and phase**
 
 - `n`, `s`, `m` and `q` are names for parts of a fitted curve. The recordings can't show that these processes happen in the cell.
 - Several constants trade against each other. Between two fits of nearly equal error, density and `m` changed by half or more.
-- The slowest trap releases in 4 s. The manuals speak of up to 5 or even 15 s. The recordings end too early to tell.
+- The slowest trap releases in about 2 s. The manuals speak of up to 5 or even 15 s. The recordings end too early to tell.
 - Once the traps are full, more exposure changes nothing. The reissue manual says long, bright exposure lengthens the release; model E
   only shows that for bursts shorter than about 0.3 s.

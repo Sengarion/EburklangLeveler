@@ -31,7 +31,7 @@ input -- T1 -- x --+-- R6 68k --+-- R7 2.7k --+-- Gain R1 100k -- V1A -- V1B -- 
 | T1 input transformer, HA-100X | ratio not printed | schematic | Not modelled. Flat within 0.1 dB, 30 Hz to 7 kHz (measured) |
 | R5 across the secondary | 68k | schematic | Not needed: the recorded input is already the voltage at the unit's terminals. See "Input loading" |
 | R6 series | 68k | schematic | `Attenuator.h` |
-| R7, Limit only | 2.7k in both manuals | schematic | **The recordings want 0.67 to 1.1k.** See "Open: R7" |
+| R7, Limit only | 2.7k in both manuals | schematic | **The recordings want 0.5 to 1.1k.** See "Open: R7" |
 | Photocell, half of T4A | no resistance data found | - | `OpticalCell.h` (fit) |
 | Gain R1 / Peak Reduction R2 | 100k / 100k | schematic | `Attenuator.h`; the dials' tapers are fitted or left out |
 | R37 1M with C12 0.001 uF | before V3 in 1966, after V3 in the reissue | schematic | Taken as set flat, as the reissue manual says it leaves the factory. The recorded unit's setting is unknown |
@@ -64,7 +64,7 @@ simple source model hides it. The input's own third harmonic rises with compress
 ## Open: R7
 
 With the schematic's 2.7k the model under-compresses in Compress and over-compresses in Limit by about 0.25 dB each. Left free, R7
-settles near **0.9 to 1.1k in models A to D** and at 0.67k in model E, which is fitted on both recorded units. The settled levels alone say the same, without any timing model: at Peak Reduction
+settles near **0.9 to 1.1k in models A to D** and in model E at 0.80k for the first recorded unit and 0.47k for the second. The settled levels alone say the same, without any timing model: at Peak Reduction
 10, Limit reduces by about 2 dB more than Compress, and 2.7k would need far more. Possible reasons: a different resistor in
 that unit, a switch that doesn't fully bypass R7 in Compress, or something else in the loop that this number absorbs. Needs a
 photograph or a resistance reading of a real unit.

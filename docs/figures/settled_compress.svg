@@ -27,7 +27,7 @@
 <text x="630.0" y="388.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">10</text>
 <text x="346.0" y="410.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">Peak Reduction position</text>
 <text x="16.0" y="64.0" fill="#666666" font-size="12" text-anchor="start" font-weight="400">dB</text>
-<polyline points="62.0,84.8 118.8,84.8 175.6,85.5 232.4,95.6 289.2,119.9 346.0,150.1 402.8,178.3 459.6,217.0 516.4,247.0 573.2,288.7 630.0,307.2" fill="none" stroke="#6a4ce2" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="62.0,84.9 118.8,84.8 175.6,85.4 232.4,95.2 289.2,119.5 346.0,149.8 402.8,178.0 459.6,216.1 516.4,245.5 573.2,288.2 630.0,306.8" fill="none" stroke="#6a4ce2" stroke-width="2" stroke-linejoin="round"/>
 <circle cx="62.0" cy="85.0" r="4" fill="#191919" stroke="#ffffff" stroke-width="2"/>
 <circle cx="118.8" cy="84.9" r="4" fill="#191919" stroke="#ffffff" stroke-width="2"/>
 <circle cx="175.6" cy="85.4" r="4" fill="#191919" stroke="#ffffff" stroke-width="2"/>
