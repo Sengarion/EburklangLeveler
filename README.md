@@ -1,8 +1,8 @@
-# Lustre Leveler
+# Orlume Leveler
 
 A free, open-source optical levelling amplifier for macOS, Windows and Linux (VST3 and CLAP), modelled on a classic American tube unit.
 
-**[Download](https://github.com/Sengarion/LustreLeveler/releases)** for macOS, Windows and Linux.
+**[Download](https://github.com/Sengarion/OrlumeLeveler/releases)** for macOS, Windows and Linux.
 
 **This is an early version.** It passes its tests, but nobody has used it in real projects yet, and its sound may still change between
 versions. Reports are welcome under Issues.
@@ -31,6 +31,11 @@ It is developed on an Apple Silicon Mac. The Windows and Linux versions are buil
 
 The Mac plugins are signed ad hoc, not notarized by Apple, so macOS may block a downloaded copy until you allow it in System Settings >
 Privacy & Security. INSTALL.txt in the download explains the steps.
+
+## Formerly Lustre Leveler
+
+Orlume Leveler was called Lustre Leveler before version 0.1.1. It is the same plugin under a new name: projects saved with Lustre Leveler open with Orlume Leveler, with
+their settings. Remove the old files when you upgrade. [Details and steps](docs/BRAND_MIGRATION.md).
 
 ## Controls
 
@@ -84,13 +89,13 @@ build/leveler-render in.wav out.wav --peak-reduction 6 --mode compress
 ### The plugin
 
 ```bash
-cmake -S . -B build-plugin -G Ninja -DLUSTRELEVELER_BUILD_PLUGIN=ON
+cmake -S . -B build-plugin -G Ninja -DORLUMELEVELER_BUILD_PLUGIN=ON
 ```
 ```bash
 cmake --build build-plugin
 ```
 
-This also downloads JUCE and the CLAP wrapper. The plugins end up in `build-plugin/LustreLeveler_artefacts/Release`; nothing is installed.
+This also downloads JUCE and the CLAP wrapper. The plugins end up in `build-plugin/OrlumeLeveler_artefacts/Release`; nothing is installed.
 On Windows, configure in an x64 developer prompt and add `-DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl`. On Linux, add
 `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++`, after installing the packages listed in
 [.github/workflows/build.yml](.github/workflows/build.yml). The Windows and Linux tests need these options too.

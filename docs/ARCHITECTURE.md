@@ -14,7 +14,7 @@ Source/dsp/            header-only model, no JUCE
   ReferenceLeveler.h   everything together, one sample in, one out; StereoReferenceLeveler: two channels, two light loops
   BlockDelay.h, SlidingDelay.h, VUMeterBallistics.h   the dry path's delay, the delay that slides after a change of oversampling, the meter's movement
 Source/                the plugin: Parameters.h, PluginProcessor, PluginEditor (drawn, no pictures)
-cmake/                 Plugin.cmake (only with -DLUSTRELEVELER_BUILD_PLUGIN=ON), LustreClapState.cmake
+cmake/                 Plugin.cmake (only with -DORLUMELEVELER_BUILD_PLUGIN=ON), OrlumeClapState.cmake
 Tests/dsp/             Catch2 tests of the model, without JUCE; AliasingTests.cpp holds the limits for aliasing and intermodulation
 Tests/plugin/          Catch2 tests of the plugin as a host sees it; TransitionTests.cpp for changes of oversampling
 tools/dataset/         inspect, unpack, convert, mask, survey, harmonics; signaltrain_*.py for the second dataset
@@ -115,13 +115,13 @@ What is left is the loop itself: every sample has to wait for the one before.
 
 ## Reused from the sister projects
 
-Read-only study of LustreOpto and Lustre TX; neither was changed.
+Read-only study of Orlume Opto and Orlume TX; neither was changed.
 
 | Part | Verdict |
 |---|---|
-| Two-stage opto release (LustreOpto `ControlPath.h`, 36898f5) | Ported as model B, without its fast peak branch |
+| Two-stage opto release (Orlume Opto `ControlPath.h`, 36898f5) | Ported as model B, without its fast peak branch |
 | `inspect_pickle.py`, `.clang-format`, licence text, dataset credit | Copied |
-| Log and exp polynomials (Lustre TX `FastMath.h`) | Adapted in `Lanes.h` |
+| Log and exp polynomials (Orlume TX `FastMath.h`) | Adapted in `Lanes.h` |
 | Meter ballistics, block delay, CLAP state adapter, the way oversampling changes | Taken over in the plugin |
 | Level match, stereo matrix, analysis rings | Candidates for later |
 | Tube stage | Method fits; its constants and bypassed cathode don't, so the amplifier here was written new |

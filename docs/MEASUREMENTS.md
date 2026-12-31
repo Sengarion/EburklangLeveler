@@ -133,7 +133,7 @@ By material (training, E as it is now): programme 0.17, sweeps 0.27, bass 0.34. 
 
 ![Test error](figures/test_error.svg)
 
-LustreOpto's 0.82 dB belongs to another unit, another dataset half and another score. It isn't comparable.
+Orlume Opto's 0.82 dB belongs to another unit, another dataset half and another score. It isn't comparable.
 
 ## Model predictions (not measurements)
 

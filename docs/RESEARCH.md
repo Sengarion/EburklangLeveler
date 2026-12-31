@@ -12,7 +12,7 @@ Status 2026-12-31. Details: HYPOTHESES, VALIDATION, CIRCUIT, DATASET_SOURCE, OPT
 - After long darkness both units need up to a second of loud music to reach heavy reduction (docs/DEEP_REDUCTION.md, change 17). A plugin that is in use shouldn't do that, so it doesn't.
 - The attenuator's source resistance and about 100 pF at the next valve show in both units' phase, in proportion to the gain reduction.
 - The first unit's photocell isn't a pure resistor: it conducts better under voltage. The second unit's shows no sign of that.
-- LustreOpto's two-stage recovery, refitted, reaches 0.58 dB; a single time constant 0.83 dB.
+- Orlume Opto's two-stage recovery, refitted, reaches 0.58 dB; a single time constant 0.83 dB.
 - The recordings disagree with the schematic about one resistor, R7.
 
 ## Literature
