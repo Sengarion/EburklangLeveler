@@ -26,6 +26,8 @@
 //   --harmonics WEIGHT      fit the harmonics of harmonics.py too; --second WEIGHT adds the second one
 //   --above HZ              compare levels above this frequency only [0 = everything]. The recorded units
 //                           add a slow wobble below 10 Hz under heavy reduction (docs/MEASUREMENTS.md)
+//   --fine                  run the light loop at twice the sample rate, as good as the finished model in
+//                           the treble too; takes twice as long
 //   --recorded FILE         as --gains, for the recording
 //   --gains FILE            write the model's gain per 10 ms frame in dB as .npy, rows as run
 //   --also ROOT,SPLIT,HZ,MASK,FROM,SECONDS   add recordings of a second unit to the fit; may be given
@@ -42,6 +44,7 @@
 #include "Npy.h"
 #include "dsp/ControlPath.h"
 #include "dsp/OutputResponse.h"
+#include "dsp/Oversampler.h"
 
 #include <algorithm>
 #include <array>
@@ -151,9 +154,8 @@ Parameters makeParameters(char model, const std::array<int, 2>& knobs)
                                {"middledensity", 1e-9, 1e-9, 1e3, true},
                                {"middlecapture", 3.6, 1e-2, 1e6, true},
                                {"middleseconds", 0.04, 1e-3, 10.0, true},
-                               {"fastdensity", 1e-9, 1e-9, 1e3, true},
-                               {"fastcapture", 10.0, 1e-2, 1e6, true},
-                               {"fastseconds", 0.05, 1e-3, 10.0, true},
+                               {"bound", 1e-9, 1e-9, 1e3, true},
+                               {"boundhalf", 0.3, 1e-4, 1e3, true},
                                {"quick", 1e-9, 1e-9, 10.0, true},
                                {"quickseconds", 2e-4, 1e-5, 0.01, true}});
             return e;
@@ -267,6 +269,8 @@ double db(double power)
     return 10.0 * std::log10(std::max(power, 1.0e-20));
 }
 
+bool fineLoop = false; ///< run the light loop at twice the recordings' rate
+
 double scoredAboveHz = 0.0; ///< levels are compared above this frequency; 0 = everything
 
 /** Fourth-order Butterworth high-pass, for the recording and the model alike. */
@@ -329,7 +333,7 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
         s.panelHz = p("panelhz");
 
     dsp::ControlPath<Cell, Lanes> path;
-    path.prepare(s, cell, row.rate);
+    path.prepare(s, cell, row.rate * (fineLoop ? 2.0 : 1.0));
     path.setMode(row.mode, p("limitohms"));
     path.setSidechainGain(p("knob" + std::to_string(row.knob)));
     dsp::OutputResponse<Lanes> response;
@@ -350,6 +354,15 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
     std::vector<Lanes> kept; // the output from the first window on
     const std::size_t keepFrom = row.windowCount > 0 ? static_cast<std::size_t>(row.windows[0]) : 0;
 
+    // The input halfway between the samples. The filter needs `ahead` samples after that point.
+    dsp::HalfBand<> between(96);
+    constexpr std::size_t ahead = 47;
+    const auto input = [&](std::size_t at) { return at < row.first + row.count ? static_cast<double>(row.x[at]) : 0.0; };
+
+    if (fineLoop)
+        for (std::size_t n = 0; n < ahead; ++n)
+            between.push(input(row.first + n));
+
     for (std::size_t i = 0; i < frames; ++i)
     {
         double in = 0.0, recorded = 0.0;
@@ -359,6 +372,13 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
         {
             const std::size_t at = row.first + i * frameSamples + n;
             const double x = row.x[at], y = row.y[at];
+
+            if (fineLoop)
+            {
+                between.push(input(at + ahead));
+                path.process(2.0 * between.odd());
+            }
+
             const Lanes gain = path.process(x), out = response.process(x * gain, gain);
 
             if (row.windowCount > 0 && at >= keepFrom && at < row.lastWindowEnd())
@@ -481,9 +501,8 @@ std::vector<Frames> run(char model, const Row& row, const Bundle& p, const Optio
         c.middleDensity = p("middledensity");
         c.middleCapture = p("middlecapture");
         c.middleSeconds = p("middleseconds");
-        c.fastDensity = p("fastdensity");
-        c.fastCapture = p("fastcapture");
-        c.fastSeconds = p("fastseconds");
+        c.bound = p("bound");
+        c.boundHalf = p("boundhalf");
         c.quick = p("quick");
         c.quickSeconds = p("quickseconds");
         return runCell<dsp::TrappingCell<Lanes>>(row, p, c, o, keep);
@@ -868,6 +887,12 @@ try
         if (option == "--only-held-out")
         {
             onlyHeldOut = true;
+            continue;
+        }
+
+        if (option == "--fine")
+        {
+            fineLoop = true;
             continue;
         }
 

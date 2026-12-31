@@ -74,6 +74,33 @@ public:
         return {scale, p * scale};
     }
 
+    /** solve() for one R7 (ohms) and many conductances, in units of 1 / unitOhms. Both nodes are ratios of two
+        straight lines in the conductance: four numbers, worked out in advance. */
+    template <typename T>
+    struct Prepared
+    {
+        explicit Prepared(double unitOhms = 1.0) noexcept : unit(1.0 / unitOhms) { prepare(T{}); }
+
+        void prepare(T ohms) noexcept
+        {
+            using C = AttenuatorConstants;
+            constexpr double dark = 1.0 / C::gainControlOhms, r2 = C::peakReductionOhms, r6 = C::seriesOhms;
+            top = 1.0 + ohms * dark;
+            topSlope = ohms * unit;
+            bottom = (r2 + r6) * (1.0 / r2) * top + splat<T>(r6 * dark);
+            bottomSlope = ((r2 + r6) * (1.0 / r2) * ohms + r6) * unit;
+        }
+
+        Nodes<T> solve(T conductance) const noexcept
+        {
+            const T audio = 1.0 / (bottom + bottomSlope * conductance);
+            return {audio, (top + topSlope * conductance) * audio};
+        }
+
+        double unit;
+        T top{}, topSlope{}, bottom{}, bottomSlope{};
+    };
+
     /** The audio gain relative to a dark cell: 1 = no gain reduction. */
     double relativeGain(double cellSiemens) const noexcept
     {

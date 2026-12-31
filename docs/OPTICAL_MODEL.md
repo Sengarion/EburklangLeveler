@@ -7,12 +7,12 @@ Light in, conductance out, inside a feedback loop. Labels as in docs/CIRCUIT.md.
 With `x` the input at the unit's terminals, `u` the photocell's conductance times 28.8k (68k, 100k and 100k in parallel):
 
 1. `a(u)`, `b(u)`: node voltages before and after R7, by Kirchhoff (*schematic*, R7 *fit*). `b` is the audio, `a` drives the sidechain.
-2. `v = F{ k(PR) a(u) x }`: Peak Reduction's gain `k`, a treble lift around 5.3 kHz (up to 1.51 times: corner *schematic*, size *fit*), then a high-pass at
-   19 Hz, a shelf (above 223 Hz: 0.71 times) and a low-pass at 7.9 kHz (*fit*).
-3. `V = v / (1 + |v / D|^2.5)^(1/2.5)`: the driver valve's largest swing and how gradually it is reached (*fit*).
-4. `f = V - p`, `i = A exp(-8 / sqrt(|f|))`, `A` = 2.1 one way and 1 / 2.1 the other (*fit*), `dp/dt = K i sign(f)`, `L = S i`: the panel, explained below (*theory* in shape, `K` and `S` *fit*).
+2. `v = F{ k(PR) a(u) x }`: Peak Reduction's gain `k`, a treble lift around 5.3 kHz (up to 1.52 times: corner *schematic*, size *fit*), then a high-pass at
+   21 Hz, a shelf (above 235 Hz: 0.71 times) and a low-pass at 7.6 kHz (*fit*).
+3. `V = v / (1 + |v / D|^2.2)^(1/2.2)`: the driver valve's largest swing and how gradually it is reached (*fit*).
+4. `f = V - p`, `i = A exp(-8 / sqrt(|f|))`, `A` = 2.6 one way and 1 / 2.6 the other (*fit*), `dp/dt = K i sign(f)`, `L = S i`: the panel, explained below (*theory* in shape, `K` and `S` *fit*).
 5. `u = cell(L)`, one of the models below.
-6. `u + 0.49 cbrt(u) |b x|` is what the audio meets: the cell conducts better under voltage (*measured* on the first unit, below). `x` is in units of
+6. `u + 0.52 cbrt(u) |b x|` is what the audio meets: the cell conducts better under voltage (*measured* on the first unit, below). `x` is in units of
    digital full scale.
 
 Panel and photocell each have a brightness law. Only the two together show in recordings, so `L` is "the conductance this light would
@@ -23,7 +23,7 @@ settle at", not a brightness. The number 8 is a unit: any other value gives the 
 An electroluminescent panel is a capacitor filled with phosphor. The field `f` inside it drives charge through the phosphor, and the light is that
 current. The moved charge `p` piles up at the insulating walls and works against the voltage, until the voltage turns; then it works with it.
 The exponential is the usual law for such panels (freed, its exponent brought nothing). The charge leaks away with 3 s (*set*; anything
-above 2 s does as well). That this happens in the units' panels is an explanation that fits, not something measured on a panel. One constant, `K` = 8.8 million per second, gives four things that the
+above 2 s does as well). That this happens in the units' panels is an explanation that fits, not something measured on a panel. One constant, `K` = 13 million per second, gives four things that the
 recordings show:
 
 - **Bass makes less light than treble** (the 1966 manual says so on page 4). Once the charge has caught up, the panel is dark until the voltage changes.
@@ -33,14 +33,14 @@ recordings show:
 - **The third harmonic in deep bass,** 7 dB too weak before, within 1 to 2 dB now.
 
 It replaced a high-pass at 211 Hz and that factor, one constant for two, and it is better on all choice sets (docs/DEEP_REDUCTION.md). The
-sidechain's own high-pass, which every earlier fit pushed to 0 Hz, now settles at 19 Hz (first unit) and 26 Hz (second) by itself.
+sidechain's own high-pass, which every earlier fit pushed to 0 Hz, now settles at 21 Hz (first unit) and 26 Hz (second) by itself.
 
 **One way easier than the other.** With `A` the light flickers at the tone's own frequency too, not only at twice that, and this gives the second
-harmonic: at Peak Reduction 8 to 10 it was 11 to 14 dB too weak and is now 3 to 4 dB off. `A` replaced an asymmetry of the driver valve, which came out at 1.0
+harmonic: at Peak Reduction 8 to 10 it was 11 to 14 dB too weak and is now 3 to 4 dB off (computed with the output amplifier). `A` replaced an asymmetry of the driver valve, which came out at 1.0
 as soon as both were free. Fitted separately, the two units gave 1.8 and 1.5, from either side of 1. Two sides of a phosphor layer that aren't alike are
 the likely reason, not a proven one.
 
-**The two units nearly agree on the sidechain.** `K` is shared. Fitted separately, the shelf came out at 223 and 236 Hz with 0.71 and 0.72, the driver's limit at 0.93 and 1.07, the low-pass at 7.9 and 10.1 kHz. With
+**The two units nearly agree on the sidechain.** `K` is shared. Fitted separately, the shelf came out at 235 and 231 Hz with 0.71 and 0.72, the driver's limit at 0.83 and 0.97, the low-pass at 7.6 and 9.7 kHz. With
 the old panel they had seemed to differ clearly in bass.
 
 **The treble lift** is the first sidechain valve's cathode capacitor: C8 (0.03 uF) across R31 (1k) takes the valve's own feedback away above
@@ -64,12 +64,12 @@ Models A to D use an earlier form of steps 2 to 4 and no step 6 (`asInModelsAToD
 ### Model E
 
 ```
-free electrons   dn/dt   = (L - n) / 16 ms - sum_j ( c n (N_j - s_j) - s_j / t_j )
-slow traps       ds_j/dt = c n (N_j - s_j) - s_j / t_j,   c = 1.7 per s,   t_j = 0.34, 1.4, 5.5 s,   N_j = 8.3 each
-middle trap      the same with c = 2.8 per s, t = 39 ms, N = 15
-fast trap        the same with c = 1360 per s, t = 2.7 ms, N = 4.9
-gain in light    dm/dt   = (0.23 n - m) / 3.0 s,   never above its target
-quick part       dq/dt   = (0.00087 L^2 - q) / 0.23 ms
+mobile electrons dM/dt   = (L - n) / 14 ms - sum_j ( c n (N_j - s_j) - s_j / t_j )
+free and bound   M       = n + 5.1 n / (n + 0.25)
+slow traps       ds_j/dt = c n (N_j - s_j) - s_j / t_j,   c = 2.8 per s,   t_j = 0.26, 1.0, 4.2 s,   N_j = 8.0 each
+middle trap      the same with c = 4.3 per s, t = 29 ms, N = 16
+gain in light    dm/dt   = (0.22 n - m) / 2.8 s,   never above its target
+quick part       dq/dt   = (0.0039 L n - q) / 0.30 ms
 conductance      u = n + m + q
 ```
 
@@ -77,13 +77,13 @@ conductance      u = n + m + q
   fitted model E had a term for recombination in pairs. That term then fitted itself away.
 - **Attack and release obey one law.** Empty traps swallow electrons first, so the first response after silence is slower; full traps hand
   theirs back ever more slowly, and that is the two-stage release.
-- **The fast trap** catches the first few milliseconds of light and lets go again just as quickly. Without it the held-out error is
-  0.02 dB higher.
-- **The middle trap** empties in 39 ms, between the fast one and the ladder, and catches more eagerly than the ladder does. With it the ladder moves to slower times. Held-out errors
+- **The bound electrons** are one more store, so quick that it is always in balance with the free ones. It takes nearly all of the first electrons, so a dark cell hardly answers
+  until it is full. It began as a trap with a time of its own; the fit made that shorter and shorter, down to every limit it was given.
+- **The middle trap** empties in 29 ms, much faster than the ladder, and catches more eagerly than the ladder does. With it the ladder moves to slower times. Held-out errors
   fell from 0.296 to 0.291 dB on the first unit and from 0.206 to 0.201 on the second. A ladder of four equal traps with a sloping capture
   doesn't do the same job: its fit stopped earlier, at 0.247 against 0.240 dB on the material it was fitted to.
 - **What the two units share.** Given its own copy of a constant, the second unit wanted a different value for only two things: how fast and how
-  much the slow traps catch, and R7. Decay, `m`, the fast trap and the panel came out alike or
+  much the slow traps catch, and R7. Decay, `m`, the bound electrons and the panel came out alike or
   are shared at no cost.
 - It is better than model D on every training score, and it has only a few more constants in the cell.
 
@@ -110,14 +110,16 @@ The sweeps' third harmonic was compared with the recording in size **and phase**
   harmonic at positions 2 and 3 off by 3.3 and 1.7 dB instead of 6.4 and 4.1.
 - **The second unit doesn't do this.** On its music the best constant is zero, and half the first unit's value already costs up to
   1.8 dB, where it would show most. So this belongs to a unit, not to the circuit.
-- **Heavy settings:** what flicker leaves unexplained behaves like a small part of the cell that answers in 0.1 to 0.5 ms. That is the quick part above.
+- **Heavy settings:** what flicker leaves unexplained behaves like a small part of the cell that answers within a millisecond. That is the quick part above:
+  the electrons that are already free conduct better while light falls on them. A first version followed the light alone, squared. It fitted these tones as well, but it also
+  reacted to the first instant of a sudden sound, which the recorded cell doesn't.
   It doesn't help on the second unit either and is off there.
 
 ## What to be careful about
 
 - `n`, `s`, `m` and `q` are names for parts of a fitted curve. The recordings can't show that these processes happen in the cell.
 - Several constants trade against each other. Between two fits of nearly equal error, `m` and its time changed several times over.
-- The slowest trap releases in about 5.5 s, before the middle trap was added in 1.5 s: nearly the same scores, so the recordings hardly tell. The manuals
+- The slowest trap releases in about 4 s; it was 5.5 s one fit earlier and 1.5 s before the middle trap was added: nearly the same scores, so the recordings hardly tell. The manuals
   speak of up to 5 or even 15 s.
 - Once the traps are full, more exposure changes nothing. The reissue manual says long, bright exposure lengthens the release; model E
   only shows that for bursts shorter than about 0.3 s.

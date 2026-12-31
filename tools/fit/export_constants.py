@@ -16,7 +16,7 @@ cell = "".join(f"        c.{name} = splat<T>({n(key)});\n" for name, key in (
     ("decaySeconds", "decay"), ("sensitisation", "sensitisation"), ("sensitisationSeconds", "sensitisationseconds"),
     ("ladderDensity", "ladder"), ("ladderSlope", "ladderslope"), ("ladderSeconds", "ladderseconds"), ("capture", "capture"),
     ("middleDensity", "middledensity"), ("middleCapture", "middlecapture"), ("middleSeconds", "middleseconds"),
-    ("fastDensity", "fastdensity"), ("fastCapture", "fastcapture"), ("fastSeconds", "fastseconds"), ("quick", "quick"), ("quickSeconds", "quickseconds")))
+    ("bound", "bound"), ("boundHalf", "boundhalf"), ("quick", "quick"), ("quickSeconds", "quickseconds")))
 
 print(f"""// SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only

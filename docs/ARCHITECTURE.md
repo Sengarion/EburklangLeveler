@@ -31,6 +31,7 @@ data/                  recordings, converted arrays, results: never in version c
 - The loop is closed with one sample of delay at the processing rate.
 - Every photocell step moves a state part of the way to its target, so states can't overshoot or go negative at any rate.
 - Peak Reduction only sets the sidechain's gain. Gain only sets the level after the attenuator.
+- `leveler-fit` runs the loop at the recordings' own rate, or at twice that with `--fine`; the constants come from the latter.
 - No `-ffast-math`: the check for samples that aren't numbers needs normal floating point.
 - Silence in gives exact silence out.
 - The loop needs 2x or more: at plain 48 kHz and extreme drive its one sample of delay makes the gain flicker from sample to sample.
@@ -57,10 +58,10 @@ Checks: `ctest`, plus pluginval at strictness 10 and clap-validator on the files
 
 | Factor | Aliases of a sine at 5 / 11 / 15 kHz, dB | Gain reduction off at 10 / 15 / 18 kHz, dB | Latency, samples |
 |---|---|---|---|
-| 1x | -60 / -53 / -52 | 0.20 / 0.47 / 0.52 | 0 |
-| 2x | -101 / -81 / -70 | 0.05 / 0.15 / 0.22 | 96 |
-| 4x | -105 / -117 / -109 | 0.01 / 0.03 / 0.05 | 108 |
-| 8x | -105 / -169 / -132 | 0 (the reference) | 114 |
+| 1x | -65 / -55 / -52 | 0.22 / 0.48 / 0.54 | 0 |
+| 2x | -92 / -73 / -66 | 0.06 / 0.15 / 0.22 | 96 |
+| 4x | -108 / -101 / -90 | 0.01 / 0.03 / 0.05 | 108 |
+| 8x | -108 / -165 / -128 | 0 (the reference) | 114 |
 
 The aliases are at the hardest setting; the second column is at Peak Reduction 7. (An earlier version of this table counted the gain's slow
 settling as aliasing.) Recommendation: 4x as the default, 2x where the processor is short.
@@ -69,9 +70,10 @@ settling as aliasing.) Recommendation: 4x as the default, 2x where the processor
 
 | | 2026-12-30 | Now |
 |---|---|---|
-| One channel, 4x | 4.1 % | 0.77 % |
-| Stereo, 4x | 8.2 % (two channels) | **0.97 %** (one pass) |
-| Stereo, 2x | - | 0.56 % |
+| One channel, 4x | 4.1 % | 0.57 % |
+| Stereo, 4x | 8.2 % (two channels) | **0.85 %** (one pass) |
+| Stereo, 2x | - | 0.50 % |
+| The whole plugin, stereo, 4x | - | 0.8 % |
 
 Where it came from, with the output unchanged for the same model (less than 0.0001 dB in the gain, from the tables):
 
@@ -80,7 +82,9 @@ Where it came from, with the output unchanged for the same model (less than 0.00
 - the driver's limit and the panel's light come from tables (`PanelTable.h`, 120 kB) instead of three roots, two divisions and an exponential, and
   the photocell needs one division instead of two: 54 to 35 ns. The panel's charge,
   added later, costs 2 to 5 ns;
-- both channels share one pass, two numbers to a register, for a quarter more than one channel. Each keeps its own light loop.
+- the attenuator is solved with constants worked out beforehand, and the photocell gives its answer first and does its bookkeeping afterwards, while the next sample is already under
+  way. The answer follows a tangent instead of the exact curve: at 4x that moves the gain by 0.0003 dB RMS on music. The loop now takes 23 to 31 ns;
+- both channels share one pass, two numbers to a register, for half as much again as one channel. Each keeps its own light loop.
 
 The tests also pass as an Intel build and with address and undefined-behaviour checks. Speeds on Intel haven't been measured. The plugin switches
 denormal numbers off while it works: after long silence the filters run into them.

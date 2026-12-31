@@ -83,3 +83,22 @@ TEST_CASE("Gain falls steadily with the cell's conductance", "[attenuator]")
         }
     }
 }
+
+TEST_CASE("The prepared form gives the same nodes", "[attenuator]")
+{
+    constexpr double unitOhms = 28.8e3;
+
+    for (const double between : {0.0, 730.0, 2700.0})
+    {
+        Attenuator::Prepared<double> prepared(unitOhms);
+        prepared.prepare(between);
+
+        for (double u = 1.0e-4; u < 1.0e4; u *= 3.0)
+        {
+            const auto expected = Attenuator::solve<double>(u / unitOhms, between);
+            const auto nodes = prepared.solve(u);
+            CHECK_THAT(nodes.audio, WithinRel(expected.audio, 1.0e-12));
+            CHECK_THAT(nodes.detector, WithinRel(expected.detector, 1.0e-12));
+        }
+    }
+}

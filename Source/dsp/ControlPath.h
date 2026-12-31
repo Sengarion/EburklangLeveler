@@ -123,8 +123,8 @@ public:
         switch move without a click. */
     void setLimitResistance(T ohms) noexcept
     {
-        between = ohms;
-        inverseDark = 1.0 / Attenuator::solve<T>(T{}, between).audio;
+        network.prepare(ohms);
+        inverseDark = 1.0 / network.solve(T{}).audio;
     }
 
     /** Drive units per unit of input at the transformer's secondary: Peak Reduction. */
@@ -149,17 +149,19 @@ public:
     T process(Input x) noexcept
     {
         const T conducting = conductance + bending * magnitude(x);
-        const auto nodes = Attenuator::solve<T>(conducting * (1.0 / referenceOhms), between);
-        T v = sidechainGain * nodes.detector * x;
+        const auto nodes = network.solve(conducting);
+        T v = (sidechainGain * x) * nodes.detector;
 
         if constexpr (std::is_same_v<T, Pair>)
             v += link * (swapped(v) - v);
 
         const T drive = carried + fromTap * v;
+        const T gain = nodes.audio * inverseDark;
+        // From the conductance of the sample before, so that the loop doesn't wait for the cube root:
+        // it moves far slower than x, and the distance to the exact solution stays the same.
+        bending = sidechain.nonOhmic * look(cubeRoot, conductance) * gain;
         conductance = cell.process(sidechain.asInModelsAToD ? lightInModelsAToD(drive) : light(drive));
         advance(v, drive);
-        const T gain = nodes.audio * inverseDark;
-        bending = sidechain.nonOhmic * look(cubeRoot, conductance) * gain; // the gain moves far slower than x
         return gain;
     }
 
@@ -234,8 +236,7 @@ private:
     T luminescence(T field) const noexcept
     {
         if constexpr (!tabulated)
-            return luminescenceFormula(magnitude(field)) *
-                   pick(field > splat<T>(0.0), sidechain.asymmetry, 1.0 / sidechain.asymmetry);
+            return meanCurrent(magnitude(field), pick(field > splat<T>(0.0), sidechain.asymmetry, 1.0 / sidechain.asymmetry));
         else
         {
             // Without a branch: the sign changes too often to be guessed.
@@ -260,6 +261,17 @@ private:
         return exponential(-sidechain.steepness * squareRoot(1.0 / (field + 1.0e-12)));
     }
 
+    /** The current averaged over one sample, for a field of this size at its start. The charge that moves
+        lowers the field, df/dt = -K g(f), and near f the law is an exponential of slope s, which gives
+        ln(1 + s K g t) / (s K t). Without it the light would be a few percent too bright at 48 kHz. */
+    T meanCurrent(T field, T side) const noexcept
+    {
+        const T inverse = 1.0 / (field + 1.0e-12), root = squareRoot(inverse);
+        const T current = exponential(-sidechain.steepness * root) * side;
+        const T fall = 0.5 * sidechain.steepness * root * inverse * chargeStep * current;
+        return current * pick(fall > splat<T>(1.0e-6), naturalLog(1.0 + fall) / (fall + 1.0e-30), 1.0 - 0.5 * fall);
+    }
+
     /** Both lanes of a Pair share their constants. */
     void fillTables() noexcept
     {
@@ -276,10 +288,12 @@ private:
             };
             limit.prepare([&](double d) { return first(limitedFormula(splat<T>(d))) / d; });
             // Less the 1e-20 or so at the table's foot, so that silence is really dark.
-            const double foot = first(luminescenceFormula(splat<T>(PanelTable<>::least)));
-            const double more = first(sidechain.asymmetry);
-            glow[0].prepare([&](double d) { return (first(luminescenceFormula(splat<T>(d))) - foot) * more; });
-            glow[1].prepare([&](double d) { return (first(luminescenceFormula(splat<T>(d))) - foot) / more; });
+            for (const bool up : {true, false})
+            {
+                const T side = up ? sidechain.asymmetry : 1.0 / sidechain.asymmetry;
+                const double foot = first(meanCurrent(splat<T>(PanelTable<>::least), side));
+                glow[up ? 0 : 1].prepare([&](double d) { return first(meanCurrent(splat<T>(d), side)) - foot; });
+            }
         }
     }
 
@@ -307,7 +321,8 @@ private:
     PanelTable<-30, 10> cubeRoot; ///< of a conductance
     Table limit;
     std::array<Table, 2> glow; ///< field up, field down
-    T between{}, inverseDark = splat<T>(1.0 / Attenuator().darkAudioGain());
+    Attenuator::Prepared<T> network{referenceOhms};
+    T inverseDark = splat<T>(1.0 / Attenuator().darkAudioGain());
     double link = 0.0;
     T sidechainGain{}, conductance{}, inverseLimit{};
     T high{}, shelf{}, low{}, panel{};

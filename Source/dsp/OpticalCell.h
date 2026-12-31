@@ -247,24 +247,32 @@ struct PhotoconductiveCell
 //==============================================================================
 /** Model E, the reference: the traps hold electrons that would otherwise conduct, and give them back.
 
-        dn/dt   = (light - n) / tau - sum_j (capture n (N_j - s_j) - s_j / tau_j)
+        dM/dt   = (light - n) / tau - sum_j (capture n (N_j - s_j) - s_j / tau_j)
+        M       = n + B n / (n + K)                                   (mobile: free and bound)
         ds_j/dt = capture n (N_j - s_j) - s_j / tau_j
-        dm/dt   = (sensitisation n - m) / sensitisationSeconds,   m never above its target
-        dq/dt   = (quick light^2 - q) / quickSeconds
+        dm/dt   = (sensitisation n - m) / sensitisationSeconds,       m never above its target
+        dq/dt   = (quick light n - q) / quickSeconds
         u       = n + m + q
 
-    Free electrons recombine one by one, and rise and fall obey the same law. (A term for electrons that
-    recombine in pairs fitted itself away once the driver's knee was free.) N_j and tau_j are the ladder of model D. A trapped electron doesn't
-    conduct, so the ladder leaves the settled conductance alone and shapes only the way there: after
-    darkness the empty traps swallow electrons first and the response is slow; once they are full it
-    is fast; after the light they give their electrons back, ever more slowly. m is what the cell
-    gains in sensitivity while light lasts (a fit, not derived). q answers within a fraction of a
-    millisecond: too small to show in levels, but it makes much of the distortion at heavy gain
-    reduction (a fit to the sweeps' harmonics, docs/OPTICAL_MODEL.md). */
+    Free electrons recombine one by one, and rise and fall obey the same law. N_j and tau_j are the
+    ladder of model D, plus one trap in between. A trapped electron doesn't conduct, so the traps leave
+    the settled conductance alone and shape only the way there: after darkness the empty traps swallow
+    electrons first and the response is slow; once they are full it is fast; after the light they give
+    their electrons back, ever more slowly.
+
+    B is one more store, so quick that it is always in balance with the free electrons (it began as a
+    trap with a time of its own, which the fit made shorter and shorter). It takes nearly all of the
+    first ones: a dark cell hardly answers until it is full.
+
+    m is what the cell gains in sensitivity while light lasts (a fit, not derived). q follows the light
+    within a millisecond, in proportion to the free electrons already there: they conduct better while
+    light falls on them. It makes much of the distortion at heavy gain reduction, and as a cell that was
+    dark has none to work on, it leaves the first moment of a sudden sound alone (a fit,
+    docs/OPTICAL_MODEL.md). */
 template <typename T = double>
 struct TrappingCell
 {
-    static constexpr int slowTraps = 3, traps = slowTraps + 2;
+    static constexpr int slowTraps = 3, traps = slowTraps + 1;
 
     struct Params
     {
@@ -278,21 +286,16 @@ struct TrappingCell
         T middleDensity = splat<T>(0.0);  ///< the same three for one more trap: slow to fill, quick to empty
         T middleCapture = splat<T>(3.6);
         T middleSeconds = splat<T>(0.04);
-        T fastDensity = splat<T>(0.0);    ///< and for one that is quick to fill
-        T fastCapture = splat<T>(900.0);
-        T fastSeconds = splat<T>(0.0025);
-        T quick = splat<T>(0.0);          ///< q at a steady light of 1
+        T bound = splat<T>(0.0);          ///< B
+        T boundHalf = splat<T>(0.3);      ///< K
+        T quick = splat<T>(0.0);          ///< q per unit of light and of free carriers
         T quickSeconds = splat<T>(0.0002);
     };
 
     void prepare(const Params& newParams, double sampleRate) noexcept
     {
         p = newParams;
-        // The step towards the light is 1 - e^-x to second order, and between 0 and 1 for any x.
-        const T x = 1.0 / (p.decaySeconds * sampleRate);
-        const T grow = x * (1.0 + 0.5 * x);
-        kept = 1.0 / (1.0 + grow);
-        taken = grow * kept;
+        taken = onePole(p.decaySeconds, sampleRate);
         gain = onePole(p.sensitisationSeconds, sampleRate);
         T density = p.ladderDensity, seconds = p.ladderSeconds;
 
@@ -305,19 +308,17 @@ struct TrappingCell
             take[j] = p.capture / sampleRate;
         }
 
-        capacity[slowTraps] = p.fastDensity;
-        escape[slowTraps] = onePole(p.fastSeconds, sampleRate);
-        take[slowTraps] = p.fastCapture / sampleRate;
-        capacity[slowTraps + 1] = p.middleDensity;
-        escape[slowTraps + 1] = onePole(p.middleSeconds, sampleRate);
-        take[slowTraps + 1] = p.middleCapture / sampleRate;
+        capacity[slowTraps] = p.middleDensity;
+        escape[slowTraps] = onePole(p.middleSeconds, sampleRate);
+        take[slowTraps] = p.middleCapture / sampleRate;
         quickStep = onePole(p.quickSeconds, sampleRate);
         reset();
     }
 
     void reset() noexcept
     {
-        free = extra = quick = T{};
+        extra = quick = T{};
+        setFree(T{});
 
         for (auto& s : ladder)
             s = T{};
@@ -326,7 +327,9 @@ struct TrappingCell
     /** What the cell remembers, without the constants. */
     void copyState(const TrappingCell& other) noexcept
     {
+        mobile = other.mobile;
         free = other.free;
+        slope = other.slope;
         extra = other.extra;
         quick = other.quick;
 
@@ -336,31 +339,56 @@ struct TrappingCell
 
     T process(T light) noexcept
     {
-        // The exchange with the traps is implicit in the free carriers, so they can't go negative,
-        // and what leaves them is what the traps gain. Two steps, first towards the light and then
-        // the exchange, written as one division.
-        T given{}, room{};
+        // The loop waits for this answer, so it comes first, along the tangent of the balance between
+        // free and bound electrons.
+        const T arrived = taken * (light - free);
+        const T now = larger(free + slope * arrived, T{});
+        quick += quickStep * (p.quick * light * now - quick);
+        const T answer = (now + extra) + quick;
+
+        // Then exactly: of M mobile electrons n are free, M = n + B n / (n + K). Of the two ways to
+        // write that root, the one that doesn't lose digits.
+        mobile += arrived;
+        const T beyond = mobile - (p.bound + p.boundHalf);
+        const T root = magnitude(beyond) + squareRoot(beyond * beyond + 4.0 * p.boundHalf * mobile);
+        free = pick(beyond > splat<T>(0.0), 0.5 * root, 2.0 * p.boundHalf * mobile / (root + 1.0e-300));
+
+        // What the traps catch is what the mobile electrons lose.
+        T caught{};
 
         for (int j = 0; j < traps; ++j)
         {
-            given += escape[j] * ladder[j];
-            room += take[j] * (capacity[j] - ladder[j]);
+            const T net = smaller(take[j] * free, splat<T>(1.0)) * (capacity[j] - ladder[j]) - escape[j] * ladder[j];
+            ladder[j] += net;
+            caught += net;
         }
-
-        free = (kept * free + taken * light + given) / (1.0 + room);
-
-        for (int j = 0; j < traps; ++j)
-            ladder[j] += smaller(take[j] * free, splat<T>(0.5)) * (capacity[j] - ladder[j]) - escape[j] * ladder[j];
 
         const T target = p.sensitisation * free;
         extra = smaller(extra + gain * (target - extra), target);
-        quick += quickStep * (p.quick * light * light - quick);
-        return free + extra + quick;
+        mobile = larger(mobile - caught, T{});
+        setSlope();
+        free = larger(free - slope * caught, T{});
+        return answer;
+    }
+
+    /** The state as it would be with n free electrons and the balance to go with them. */
+    void setFree(T n) noexcept
+    {
+        free = n;
+        mobile = n + p.bound * n / (n + p.boundHalf);
+        setSlope();
+    }
+
+    /** dn / dM */
+    void setSlope() noexcept
+    {
+        const T near = 1.0 / (free + p.boundHalf);
+        slope = 1.0 / (1.0 + p.bound * p.boundHalf * near * near);
     }
 
     Params p;
-    T kept{}, taken{}, gain{}, quickStep{};
+    T taken{}, gain{}, quickStep{};
     T capacity[traps]{}, escape[traps]{}, take[traps]{};
-    T free{}, extra{}, quick{}, ladder[traps]{};
+    T mobile{}, free{}, slope{}, extra{}, quick{}, ladder[traps]{};
 };
 } // namespace lustreleveler::dsp

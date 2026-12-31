@@ -150,6 +150,40 @@ TEST_CASE("The driver's limit follows its formula", "[control]")
         }
 }
 
+TEST_CASE("The finished loop gives nearly the same gain at every sample rate", "[control]")
+{
+    // A steady tone at the dial's most and a level where the photocell is flooded with light.
+    const auto gainDb = [](int factor, double hz)
+    {
+        const double fast = rate * factor;
+        ControlPath<FittedConstants::Cell<>> path;
+        path.prepare(FittedConstants::sidechain<>(), FittedConstants::cell<>(), fast);
+        path.setSidechainGain(FittedConstants::peakReductionGain.back());
+        double in = 0.0, out = 0.0;
+
+        for (int n = 0; n < 19200 * factor; ++n)
+        {
+            const double x = 0.25 * std::sin(2.0 * std::numbers::pi * hz * n / fast), y = x * path.process(x);
+
+            if (n >= 9600 * factor)
+            {
+                in += x * x;
+                out += y * y;
+            }
+        }
+
+        return 10.0 * std::log10(out / in);
+    };
+
+    for (const double hz : {100.0, 1000.0, 5000.0})
+    {
+        const double fine = gainDb(32, hz);
+        CAPTURE(hz, fine);
+        CHECK_THAT(gainDb(1, hz), WithinAbs(fine, 0.1));
+        CHECK_THAT(gainDb(4, hz), WithinAbs(fine, 0.01));
+    }
+}
+
 TEST_CASE("The first valve's cathode capacitor lifts the treble in the sidechain only", "[control]")
 {
     // The lift must do to a steady tone what a larger sidechain gain does without it.

@@ -55,8 +55,10 @@ wrong.
 | With change 10, compared above 15 Hz | 0.296 | 0.206 | 0.330 |
 | With change 11, compared above 15 Hz | 0.291 | 0.201 | 0.315 |
 | With change 12, compared above 15 Hz | 0.283 | 0.192 | 0.313 |
-| **Model E as it is now** (change 13), compared above 15 Hz | **0.278** | **0.190** | **0.308** |
-| The same, everything compared | 0.341 | - | - |
+| With change 13, compared above 15 Hz | 0.278 | 0.190 | 0.308 |
+| With change 14, compared above 15 Hz | 0.272 | 0.189 | 0.304 |
+| **Model E as it is now** (change 16), compared above 15 Hz | **0.273** | **0.192** | **0.302** |
+| The same, everything compared | 0.336 | - | - |
 
 ## Final score (once, scored version of model E)
 
@@ -73,7 +75,7 @@ wrong.
 
 ## Changed after the final score
 
-Thirteen changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
+Sixteen changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
 version before them. Their effect was judged on the choice sets only (last row of the table before).
 
 1. The sidechain's low-pass keeps its shape near the top of the band, so high frequencies are reduced alike at every sample rate.
@@ -98,6 +100,15 @@ version before them. Their effect was judged on the choice sets only (last row o
 12. The first sidechain valve's cathode capacitor lifts the treble (docs/OPTICAL_MODEL.md): 0.291 to 0.283, 0.201 to 0.192. Its corner is the schematic's.
 13. The driver's limit sets in more gradually: the knee's exponent is fitted (2.5) instead of set to 4, and the photocell's term for recombination in pairs went to zero
     and is gone. As many constants as before: 0.283 to 0.278, 0.192 to 0.190, beyond 15 dB 0.313 to 0.308. The largest single error grew, 5.8 to 6.8 dB.
+14. The photocell's quick part follows light **times the free electrons already there** instead of light squared. For a steady tone both do the same, but a cell that was
+    dark has no free electrons to work on, so the first moment of a sudden sound is left alone, as in the recordings. Errors in the first 30 ms after onsets went from
+    0.77 to 0.65 dB on the training recordings, the largest single error from 6.8 to 3.3 dB; first choice set 0.278 to 0.272. The price: the second harmonic, 4.5 to 5.0 dB off.
+15. Errors of calculation at 48 kHz, where the fit runs. Under heavy reduction the fast trap lost electrons to a safety limit (gain up to 0.4 dB off at Peak Reduction 10;
+    it hardly happened at 4x, where the plugin runs), and the light is now averaged over the sample in which the panel's charge moves. The fit now runs the loop at twice the
+    recordings' rate (`--fine`), which brings it within 0.03 dB of the finished model up to 15 kHz.
+16. The fast trap became a store that is always in balance with the free electrons: its time ran to every lower limit it was given, 1 ms and then 0.1 ms. One constant fewer. Changes 15 and 16
+    leave the choice sets where they were (0.273, 0.192, beyond 15 dB 0.302). What they bring is that the finished model is now as good as the fit: 0.239 dB on the training
+    recordings against 0.238, where it was 0.249 against 0.240.
 
 **Tried in the same round, without gain (nothing taken over):** the panel's carriers left over from earlier half waves, an afterglow of the phosphor and a shift of the
 driver's bias under overload (each went to zero, or left 0.296 to 0.297 and 0.206 to 0.207); recombination that saturates (0.296, 0.205); the unit's
@@ -106,13 +117,16 @@ driver's bias under overload (each went to zero, or left 0.296 to 0.297 and 0.20
 **Tried with changes 12 and 13, without gain:** a second high-pass in the sidechain (went to 0 Hz), a low-pass behind the driver for the panel's own capacitance (went to
 68 kHz; 0.283, 0.192), a limit of its own for the first sidechain valve and recombination that saturates (both stopped early: the fit itself stood still at 0.234 dB).
 
+**Tried with change 14, without gain:** the quick part following light squared times the fast trap's filling (0.276, 0.189), a free exponent for the free electrons (came out at 1.3;
+0.272, 0.189), a ceiling on it (stopped early), a quick part of its own for the second unit (0.273, 0.189) and one shared by both (0.274, 0.192, beyond 15 dB 0.317).
+
 ## Repeat it
 
 ```bash
 <python with NumPy> -I tools/dataset/harmonics.py data/converted/train
 ```
 ```bash
-build/leveler-fit data/converted e fit --params tools/fit/params/e.txt --above 15 --harmonics 0.02 --second 0.5 --free limitohms,nonohmic,quick,quickseconds,asymmetry,cathodelift,knee,middledensity,middlecapture,middleseconds,fastdensity,fastcapture,fastseconds,u2.ladder,u2.capture,u2.limitohms --freeze u2.nonohmic,u2.quick,ladderslope --also data/converted/signaltrain,3c,44100,mask_music.npy,0,120 --also data/converted/signaltrain,3c,44100,mask_music.npy,540,60 --also-hold-out 0,1,2,3,4,5,6,7,9,11,13,15,17,19
+build/leveler-fit data/converted e fit --params tools/fit/params/e.txt --fine --above 15 --harmonics 0.02 --second 0.5 --free limitohms,nonohmic,quick,quickseconds,asymmetry,cathodelift,knee,middledensity,middlecapture,middleseconds,bound,boundhalf,u2.ladder,u2.capture,u2.limitohms --freeze u2.nonohmic,u2.quick,ladderslope --also data/converted/signaltrain,3c,44100,mask_music.npy,0,120 --also data/converted/signaltrain,3c,44100,mask_music.npy,540,60 --also-hold-out 0,1,2,3,4,5,6,7,9,11,13,15,17,19
 ```
 
 `tools/validation/final_check.py` made the final score. Running it now would score the changed model: a second look, to be marked as one.

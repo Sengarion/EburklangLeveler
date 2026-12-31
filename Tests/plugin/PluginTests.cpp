@@ -12,7 +12,9 @@
 #include "TestPlayHead.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <functional>
 #include <limits>
 #include <numbers>
@@ -445,4 +447,46 @@ TEST_CASE("State comes back whole; data that isn't a state changes nothing", "[s
     REQUIRE(target.restoreState(empty.getData(), static_cast<int>(empty.getSize())));
     CHECK_THAT(get(target, params::gain), WithinAbs(0.0, 1e-5));
     CHECK_THAT(get(target, params::oversampling), WithinAbs(1.0, 0.0));
+}
+
+// LustreLevelerPluginTests "[speed]": what a stereo instance costs on one core.
+TEST_CASE("Speed of the whole plugin (hidden)", "[.][speed]")
+{
+    for (const int block : {32, 512})
+        for (const int choice : {0, 1, 2})
+        {
+            LustreLevelerProcessor p;
+            set(p, params::peakReduction, 70.0f);
+            set(p, params::oversampling, static_cast<float>(choice));
+            p.prepareToPlay(48000.0, block);
+            juce::AudioBuffer<float> music(2, 48000), buffer(2, block);
+            juce::MidiBuffer midi;
+            juce::Random random(7);
+
+            for (int i = 0; i < music.getNumSamples(); ++i)
+                for (int ch = 0; ch < 2; ++ch)
+                    music.setSample(ch, i, (i / 6000 % 2 == 0 ? 0.6f : 0.06f) * (random.nextFloat() - 0.5f));
+
+            double best = 1.0e9;
+
+            for (int pass = 0; pass < 8; ++pass)
+            {
+                const auto start = std::chrono::steady_clock::now();
+                int done = 0;
+
+                for (; done + block <= music.getNumSamples(); done += block)
+                {
+                    for (int ch = 0; ch < 2; ++ch)
+                        buffer.copyFrom(ch, 0, music, ch, done, block);
+
+                    p.processBlock(buffer, midi);
+                }
+
+                const std::chrono::duration<double> taken = std::chrono::steady_clock::now() - start;
+                best = std::min(best, taken.count() / done);
+            }
+
+            std::printf("%dx, blocks of %3d: %6.1f ns per sample, %.2f %% of a core at 48 kHz\n", 2 << choice, block, best * 1.0e9,
+                        best * 48000.0 * 100.0);
+        }
 }

@@ -225,7 +225,7 @@ TEST_CASE("Without traps the reference cell rises and falls by the closed form",
     {
         TrappingCell<> cell;
         cell.prepare(p, rate);
-        cell.free = from;
+        cell.setFree(from);
         double u = from;
         int n = 0;
 
@@ -311,33 +311,40 @@ TEST_CASE("The reference cell's timing doesn't depend on the sample rate", "[cel
         CHECK_THAT(slow[i], WithinAbs(fast[i], 0.02));
 }
 
-TEST_CASE("TrappingCell: the quick part follows light squared at once and leaves the rest alone", "[cell]")
+TEST_CASE("TrappingCell: the quick part follows light times free electrons and does nothing in a dark cell", "[cell]")
 {
     TrappingCell<>::Params plain, quick;
+    plain.ladderDensity = 0.0; // so that the free electrons settle at the light
+    quick = plain;
     quick.quick = 0.003;
     quick.quickSeconds = 0.0002;
     TrappingCell<> a, b;
     a.prepare(plain, 48000.0);
     b.prepare(quick, 48000.0);
-    double difference = 0.0;
+    double difference = 0.0, settled = 0.0;
 
-    for (int n = 0; n < 96; ++n) // 2 ms: ten times its time constant
+    for (int n = 0; n < 5; ++n) // 0.1 ms of light on a dark cell
         difference = b.process(10.0) - a.process(10.0);
 
-    CHECK(std::abs(difference - 0.3) < 1.0e-3);
+    CHECK(std::abs(difference) < 1.0e-3); // a hundredth of what light alone would give in that time
 
-    for (int n = 0; n < 96; ++n)
+    for (int n = 0; n < 48000; ++n)
+        difference = b.process(10.0) - (settled = a.process(10.0));
+
+    CHECK_THAT(difference, WithinRel(0.003 * 10.0 * settled, 1.0e-3));
+
+    for (int n = 0; n < 96; ++n) // 2 ms of darkness: ten times its time constant
         difference = b.process(0.0) - a.process(0.0);
 
     CHECK(std::abs(difference) < 1.0e-3);
 }
 
-TEST_CASE("TrappingCell: the fast trap holds back the first milliseconds from darkness, not the settled value", "[cell]")
+TEST_CASE("TrappingCell: bound electrons hold back the first milliseconds from darkness, not the settled value", "[cell]")
 {
-    const auto after = [](double fastDensity, double seconds, double rate)
+    const auto after = [](double bound, double seconds, double rate)
     {
         TrappingCell<>::Params p;
-        p.fastDensity = fastDensity;
+        p.bound = bound;
         TrappingCell<> cell;
         cell.prepare(p, rate);
         double u = 0.0;
@@ -345,6 +352,9 @@ TEST_CASE("TrappingCell: the fast trap holds back the first milliseconds from da
         for (int n = 0; n < samples(seconds, rate); ++n)
             u = cell.process(5.0);
 
+        // Free and bound ones are in balance: n + B n / (n + K) of them before the traps took theirs.
+        const double n = cell.free;
+        CHECK_THAT(cell.mobile, WithinRel(n + bound * n / (n + p.boundHalf), 0.02));
         return u;
     };
 
