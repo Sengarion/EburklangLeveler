@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <functional>
+#include <vector>
 
 using Catch::Matchers::WithinAbs;
 namespace params = lustreleveler::params;

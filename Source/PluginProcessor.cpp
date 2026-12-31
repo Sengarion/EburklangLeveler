@@ -7,7 +7,9 @@
 #include "PluginEditor.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 
 namespace
 {
@@ -19,7 +21,7 @@ int choiceOf(const std::atomic<float>* value, int count) noexcept
     return std::clamp(juce::roundToInt(value->load(std::memory_order_relaxed)), 0, count - 1);
 }
 
-float finite(float x) noexcept
+float zeroIfNotFinite(float x) noexcept
 {
     return std::isfinite(x) ? x : 0.0f;
 }
@@ -346,7 +348,7 @@ void LustreLevelerProcessor::processChunk(float* const* channels, int numChannel
     // A sample that isn't a number would stay in the delay lines.
     for (std::size_t ch = 0; ch < used; ++ch)
     {
-        std::transform(channels[ch], channels[ch] + count, channels[ch], finite);
+        std::transform(channels[ch], channels[ch] + count, channels[ch], zeroIfNotFinite);
         dryDelay[ch].process(channels[ch], dry[ch].data(), numSamples);
     }
 

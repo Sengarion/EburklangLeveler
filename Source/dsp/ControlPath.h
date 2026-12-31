@@ -15,6 +15,11 @@
 #include "OpticalCell.h"
 #include "PanelTable.h"
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <numbers>
+
 namespace lustreleveler::dsp
 {
 /** What lies between the sidechain's input and the light, in one set of constants. Panel and

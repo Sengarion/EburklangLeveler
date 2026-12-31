@@ -46,4 +46,4 @@ Not readable from here: GroupDIY threads, the Library of Congress manual, the pu
 1. Onsets and the second harmonic (questions 1 and 5), chosen on held-out positions only.
 2. Gain stage: follower valve, transformers, phase.
 3. Decide which unit's distortion and recovery the plugin follows, or offer both.
-4. Plugin shell (JUCE, VST3, CLAP) with Peak Reduction, Gain and Compress/Limit. Extras only after that, marked as extensions.
+4. Extras for the plugin, marked as extensions of the original.

@@ -13,6 +13,10 @@
 #include "OutputResponse.h"
 #include "Oversampler.h"
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
 #include <limits>
 
 namespace lustreleveler::dsp

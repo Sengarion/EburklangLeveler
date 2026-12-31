@@ -15,6 +15,7 @@
 
 #include "Triode.h"
 
+#include <cstddef>
 #include <vector>
 
 namespace lustreleveler::dsp

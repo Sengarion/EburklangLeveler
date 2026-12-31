@@ -11,6 +11,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <optional>
 
 /** The plugin around the reference model (dsp::ReferenceLevelerOf).

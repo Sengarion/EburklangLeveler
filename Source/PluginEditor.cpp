@@ -5,6 +5,7 @@
 
 #include "Parameters.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace params = lustreleveler::params;
