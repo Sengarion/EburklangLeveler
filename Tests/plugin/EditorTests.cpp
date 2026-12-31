@@ -6,6 +6,7 @@
 
 #include "Parameters.h"
 #include "PluginEditor.h"
+#include "TestPlayHead.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -74,6 +75,58 @@ TEST_CASE("The needle: 0 dB of reduction on 0, half the voltage at half the way"
     CHECK(VuMeter::place(-200.0f) < 0.0f); // on its stop
 }
 
+TEST_CASE("The oversampling that runs, waits or is held back by the sample rate is told apart", "[editor]")
+{
+    using Status = LustreLevelerProcessor::OversamplingStatus;
+    const auto say = [](int requested, int allowed, int running, double rate, Status::Waiting waiting)
+    { return LustreLevelerEditor::describe({requested, allowed, running, rate, waiting}); };
+
+    CHECK(say(4, 4, 4, 48000.0, Status::Waiting::Nothing).isEmpty());
+    CHECK(say(8, 4, 4, 96000.0, Status::Waiting::Nothing) == "Running at 4x\nthe most at 96 kHz");
+    CHECK(say(8, 2, 2, 176400.0, Status::Waiting::Nothing) == "Running at 2x\nthe most at 176.4 kHz");
+    CHECK(say(8, 1, 1, 384000.0, Status::Waiting::Nothing) == "Running at 1x\nthe most at 384 kHz");
+    CHECK(say(8, 8, 4, 48000.0, Status::Waiting::Playback) == "Running at 4x\n8x when playback stops");
+    CHECK(say(8, 4, 2, 96000.0, Status::Waiting::Playback) == "Running at 2x, 4x when playback stops\n4x is the most at 96 kHz");
+    CHECK(say(8, 8, 8, 0.0, Status::Waiting::Nothing).isEmpty());
+}
+
+TEST_CASE("The processor knows what its oversampling waits for", "[editor]")
+{
+    using Waiting = LustreLevelerProcessor::OversamplingStatus::Waiting;
+    lustreleveler::test::TestPlayHead transport;
+    LustreLevelerProcessor p;
+    p.setPlayHead(&transport);
+    p.prepareToPlay(96000.0, 256);
+    juce::AudioBuffer<float> buffer(2, 256);
+    juce::MidiBuffer midi;
+    const auto run = [&](bool playing, bool known, int blocks)
+    {
+        transport.playing = playing;
+        transport.known = known;
+
+        for (int i = 0; i < blocks; ++i)
+        {
+            buffer.clear();
+            p.processBlock(buffer, midi);
+        }
+
+        return p.getOversamplingStatus();
+    };
+    auto* choice = p.getValueTreeState().getParameter(params::oversampling);
+
+    choice->setValueNotifyingHost(1.0f); // 8x: 4x is the most here, and runs already
+    auto status = run(true, true, 1);
+    CHECK((status.requested == 8 && status.allowed == 4 && status.running == 4 && status.waiting == Waiting::Nothing));
+
+    choice->setValueNotifyingHost(0.0f);
+    status = run(true, true, 1);
+    CHECK((status.requested == 2 && status.allowed == 2 && status.running == 4 && status.waiting == Waiting::Playback));
+    CHECK(run(true, false, 1).waiting == Waiting::Restart);
+    CHECK(run(false, true, 1).waiting == Waiting::Handoff);
+    status = run(false, true, 200);
+    CHECK((status.running == 2 && status.waiting == Waiting::Nothing));
+}
+
 // LUSTRELEVELER_SNAPSHOT=<file.png> LustreLevelerPluginTests "[snapshot]"
 TEST_CASE("Snapshot of the interface (hidden)", "[.][snapshot]")
 {
@@ -81,7 +134,16 @@ TEST_CASE("Snapshot of the interface (hidden)", "[.][snapshot]")
     REQUIRE(path != nullptr);
     const juce::ScopedJuceInitialiser_GUI gui;
     LustreLevelerProcessor p;
-    p.prepareToPlay(48000.0, 512);
+    const char* rate = std::getenv("LUSTRELEVELER_SNAPSHOT_RATE"); // 96000 shows the longest status text
+    p.prepareToPlay(rate != nullptr ? std::atof(rate) : 48000.0, 512);
+
+    if (rate != nullptr)
+    {
+        p.getValueTreeState().getParameter(params::oversampling)->setValueNotifyingHost(0.0f);
+        p.prepareToPlay(std::atof(rate), 512);
+        p.getValueTreeState().getParameter(params::oversampling)->setValueNotifyingHost(1.0f);
+    }
+
     auto* dial = p.getValueTreeState().getParameter(params::peakReduction);
     dial->setValueNotifyingHost(0.6f);
     juce::AudioBuffer<float> buffer(2, 512);

@@ -100,6 +100,7 @@ Parameters makeParameters(char model, const std::array<int, 2>& knobs)
     // The light law's steepness is a unit, not a parameter: scaling the drive (every knob gain and
     // the driver limit) by k is the same as dividing it by sqrt(k). It stays at 8.
     Parameters ps{{"limitohms", 2700.0, 10.0, 50000.0, true}, // R7; --free limitohms fits it
+                  {"compressohms", 1.0e-6, 1.0e-6, 50000.0, true}, // left at R7's place in Compress: a switch that leaks
                   {"scale", 100.0, 0.5, 1.0e8},
                   {"driver", 1000.0, 0.01, 1.0e6},
                   {"knee", 4.0, 1.0, 12.0, true},
@@ -340,7 +341,7 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
 
     dsp::ControlPath<Cell, Lanes> path;
     path.prepare(s, cell, row.rate * (fineLoop ? 2.0 : 1.0));
-    path.setMode(row.mode, p("limitohms"));
+    path.setMode(dsp::Mode::Limit, p(row.mode == dsp::Mode::Limit ? "limitohms" : "compressohms"));
     path.setSidechainGain(p("knob" + std::to_string(row.knob)));
 
     if constexpr (std::is_same_v<Cell, FittedCell>)

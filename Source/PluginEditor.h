@@ -52,7 +52,8 @@ private:
 class ChoiceButtons : public juce::Component
 {
 public:
-    ChoiceButtons(juce::RangedAudioParameter&, const juce::StringArray& captions);
+    /** help: a tooltip per choice. */
+    ChoiceButtons(juce::RangedAudioParameter&, const juce::StringArray& captions, const juce::StringArray& help);
 
     void resized() override;
 
@@ -70,17 +71,23 @@ public:
     void paint(juce::Graphics&) override;
     void resized() override;
 
+    /** Two short lines: what runs and what it waits for, and what the sample rate allows. Empty when the
+        chosen factor is running. */
+    static juce::String describe(const LustreLevelerProcessor::OversamplingStatus&);
+
     static constexpr int baseWidth = 720, baseHeight = 364;
 
 private:
-    void timerCallback() override { meter.update(); }
+    void timerCallback() override { update(); }
+    void update();
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
 
+    LustreLevelerProcessor& plugin;
     LevelerLook look;
     juce::Component content; ///< laid out at the base size, then scaled as a whole
     juce::Slider peakReduction, gain;
-    juce::Label peakReductionTitle, gainTitle, modeTitle, stereoTitle, meterTitle, oversamplingTitle;
+    juce::Label peakReductionTitle, gainTitle, modeTitle, stereoTitle, meterTitle, oversamplingTitle, oversamplingStatus;
     VuMeter meter;
     ChoiceButtons mode, stereo, meterChoice, oversampling;
     SliderAttachment peakReductionAttachment, gainAttachment;

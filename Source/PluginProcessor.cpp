@@ -58,10 +58,44 @@ int LustreLevelerProcessor::engineFor(double sampleRate, int choice) noexcept
     return index;
 }
 
+int LustreLevelerProcessor::getActiveEngine() const noexcept
+{
+    const auto note = idleChange.load();
+    return note != 0 && (note >> 8) == processCalls.load() ? static_cast<int>(note & 0xff) - 1 : activeEngine.load();
+}
+
 bool LustreLevelerProcessor::isOversamplingPending() const noexcept
 {
     const double rate = preparedRate.load();
     return rate > 0.0 && engineFor(rate, choiceOf(oversamplingValue, oversamplingChoiceCount)) != getActiveEngine();
+}
+
+LustreLevelerProcessor::OversamplingStatus LustreLevelerProcessor::getOversamplingStatus() const noexcept
+{
+    using Waiting = OversamplingStatus::Waiting;
+    const int choice = choiceOf(oversamplingValue, oversamplingChoiceCount);
+    OversamplingStatus status;
+    status.requested = 2 << choice;
+    status.sampleRate = preparedRate.load();
+
+    if (status.sampleRate <= 0.0)
+        return status;
+
+    status.allowed = 1 << engineFor(status.sampleRate, choice);
+    status.running = 1 << getActiveEngine();
+
+    if (status.allowed != status.running)
+        status.waiting = isNonRealtime()             ? Waiting::Render
+                         : !lastBlockRunning.load() ? Waiting::Handoff
+                         : hostHasTransport.load()  ? Waiting::Playback
+                                                    : Waiting::Restart;
+
+    return status;
+}
+
+int LustreLevelerProcessor::wantedEngine() const noexcept
+{
+    return engineFor(baseRate, choiceOf(oversamplingValue, oversamplingChoiceCount));
 }
 
 bool LustreLevelerProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
@@ -97,30 +131,31 @@ void LustreLevelerProcessor::prepareToPlay(double sampleRate, int maximumBlockSi
             dsp::ReferenceSettings settings;
             settings.oversampling = 1 << index;
             one.emplace(settings, sampleRate);
+            latencies[static_cast<std::size_t>(index)].store(one->latency());
             longest = std::max(longest, one->latency());
         }
 
-        current = engineFor(sampleRate, choiceOf(oversamplingValue, oversamplingChoiceCount));
-        latency = engine().latency();
+        current = wantedEngine();
+        latency = engine(current).latency();
 
         for (auto& delay : dryDelay)
-        {
             delay.prepare(longest, maxChunkSize);
-            delay.setDelay(latency);
-        }
 
-        for (auto* ramp : {&sidechainGain, &audioGain, &limitOhms, &link})
+        for (auto* ramp : {&controls.sidechainGain, &controls.audioGain, &controls.limitOhms, &controls.link})
             ramp->reset(sampleRate, rampSeconds);
 
-        bypassAmount.reset(sampleRate, rampSeconds);
+        controls.bypassAmount.reset(sampleRate, rampSeconds);
+        handoff.warm = std::max(1, juce::roundToInt(warmSeconds * sampleRate));
+        handoff.fade = std::max(1, juce::roundToInt(fadeSeconds * sampleRate));
+        handoff.slide = std::max(1, juce::roundToInt(slideSeconds * sampleRate));
 
         for (auto* needles : {&gainNeedle, &outputNeedle})
             for (auto& needle : *needles)
                 needle.prepare(sampleRate);
 
         resetEverything();
+        idleChange.store(0);
         activeEngine.store(current);
-        latencyToReport.store(latency);
     }
 
     setLatencySamples(latency); // outside the lock: the host may call back from here
@@ -134,14 +169,9 @@ void LustreLevelerProcessor::releaseResources()
 
 void LustreLevelerProcessor::reset()
 {
-    // CLAP hosts call this on the audio thread, so it never waits: if the message thread is busy with the
-    // engines, the next block resets before it does anything else.
-    const juce::SpinLock::ScopedTryLockType lock(engineLock);
-
-    if (lock.isLocked())
-        resetEverything();
-    else
-        resetPending.store(true);
+    // From any thread: the next block resets before it does anything else.
+    resetPending.store(true);
+    restMeters();
 }
 
 void LustreLevelerProcessor::resetEverything() noexcept
@@ -153,11 +183,13 @@ void LustreLevelerProcessor::resetEverything() noexcept
 
     setTargets();
 
-    for (auto* ramp : {&sidechainGain, &audioGain, &limitOhms, &link})
+    for (auto* ramp : {&controls.sidechainGain, &controls.audioGain, &controls.limitOhms, &controls.link})
         ramp->setCurrentAndTargetValue(ramp->getTargetValue());
 
-    engine().reset();
-    applyControls();
+    handoff.next = -1;
+    engine(current).reset();
+    applyControls(current);
+    activeEngine.store(current);
     firstBlock = true;
 
     for (auto& delay : dryDelay)
@@ -169,37 +201,72 @@ void LustreLevelerProcessor::resetEverything() noexcept
         outputNeedle[ch].reset();
     }
 
+    restMeters();
+}
+
+void LustreLevelerProcessor::restMeters() noexcept
+{
     gainReductionDb.store(0.0f, std::memory_order_release);
     gainReading.store(0.0f, std::memory_order_release);
     outputReading.store(static_cast<float>(dsp::VUConstants::floorDbfs), std::memory_order_release);
 }
 
-void LustreLevelerProcessor::commitOversampling() noexcept
+void LustreLevelerProcessor::startHandoff(int target) noexcept
 {
-    const int target = engineFor(baseRate, choiceOf(oversamplingValue, oversamplingChoiceCount));
-    auto& next = engines[static_cast<std::size_t>(target)];
-
-    if (target == current || !next.has_value())
+    if (target == current || !engines[static_cast<std::size_t>(target)].has_value())
         return;
 
-    next->copyEnvelope(engine());
-    current = target;
-    applyControls();
+    engine(target).copyEnvelope(engine(current));
+    applyControls(target);
 
-    for (auto& delay : dryDelay)
-        delay.setDelay(next->latency());
+    for (auto* slides : {&presentSlide, &nextSlide})
+        for (auto& slide : *slides)
+            slide.reset();
 
-    activeEngine.store(target);
-    latencyToReport.store(next->latency());
+    handoff.next = target;
+    handoff.position = 0;
+    handoff.later = engine(target).latency() - engine(current).latency();
+}
+
+void LustreLevelerProcessor::changeAtOnce(int target) noexcept
+{
+    handoff.next = -1;
+
+    if (target != current && engines[static_cast<std::size_t>(target)].has_value())
+    {
+        engine(target).copyEnvelope(engine(current));
+        current = target;
+        applyControls(current);
+    }
+
+    activeEngine.store(current);
+}
+
+void LustreLevelerProcessor::advanceHandoff(int numSamples) noexcept
+{
+    if (!handoff.active())
+        return;
+
+    handoff.position += numSamples;
+
+    if (handoff.position == handoff.warm)
+        engine(handoff.next).copyPhotocell(engine(current));
+    else if (handoff.position == handoff.warm + handoff.fade)
+        current = handoff.next;
+
+    if (handoff.position >= handoff.end())
+    {
+        handoff.next = -1;
+        activeEngine.store(current);
+    }
 }
 
 //==============================================================================
 int LustreLevelerProcessor::idleTicksToCommit() const noexcept
 {
-    // After a running block the silence may only be a long block, or a host working ahead in bursts.
-    return lastBlockRunning.load()
-               ? static_cast<int>(std::ceil((1.0 + 2.0 * longestBlockSeconds.load()) * ticksPerSecond))
-               : 2;
+    // The pause may only be a long block, or, while running, a host working ahead in bursts.
+    const double patience = lastBlockRunning.load() ? 1.0 : 0.1;
+    return static_cast<int>(std::ceil((patience + 2.0 * longestBlockSeconds.load()) * ticksPerSecond));
 }
 
 void LustreLevelerProcessor::updateFromMessageThread()
@@ -211,10 +278,8 @@ void LustreLevelerProcessor::updateFromMessageThread()
 
     if (idleTicks >= needed && !isNonRealtime() && isOversamplingPending())
     {
-        const juce::SpinLock::ScopedTryLockType lock(engineLock);
-
-        if (lock.isLocked())
-            commitOversampling();
+        const int target = engineFor(preparedRate.load(), choiceOf(oversamplingValue, oversamplingChoiceCount));
+        idleChange.store(idleNote(calls, target));
     }
 
     // A host without a transport may never stop, so ask it for a restart, once per choice;
@@ -229,7 +294,8 @@ void LustreLevelerProcessor::updateFromMessageThread()
         updateHostDisplay(ChangeDetails().withLatencyChanged(true));
     }
 
-    if (const int latency = latencyToReport.load(); latency != getLatencySamples())
+    if (const int latency = latencies[static_cast<std::size_t>(getActiveEngine())].load();
+        preparedRate.load() > 0.0 && latency != getLatencySamples())
         setLatencySamples(latency);
 }
 
@@ -240,24 +306,25 @@ void LustreLevelerProcessor::setTargets() noexcept
         !juce::exactlyEqual(dial, lastPeakReduction))
     {
         lastPeakReduction = dial;
-        sidechainGain.setTargetValue(dsp::sidechainGain(static_cast<double>(dial) / 10.0));
+        controls.sidechainGain.setTargetValue(dsp::sidechainGain(static_cast<double>(dial) / 10.0));
     }
 
     // The stored value has been through a float's 0 to 1, so 0 dB can come back as 1e-7 dB.
     const double db = static_cast<double>(gainValue->load(std::memory_order_relaxed));
-    audioGain.setTargetValue(std::abs(db) < 1.0e-4 ? 1.0 : std::pow(10.0, db / 20.0));
-    limitOhms.setTargetValue(choiceOf(modeValue, 2) == static_cast<int>(params::Mode::Limit)
+    controls.audioGain.setTargetValue(std::abs(db) < 1.0e-4 ? 1.0 : std::pow(10.0, db / 20.0));
+    controls.limitOhms.setTargetValue(choiceOf(modeValue, 2) == static_cast<int>(params::Mode::Limit)
                                  ? dsp::FittedConstants::limitOhms
                                  : 0.0);
-    link.setTargetValue(choiceOf(stereoValue, 2) == static_cast<int>(params::Stereo::Linked) ? 1.0 : 0.0);
+    controls.link.setTargetValue(choiceOf(stereoValue, 2) == static_cast<int>(params::Stereo::Linked) ? 1.0 : 0.0);
 }
 
-void LustreLevelerProcessor::applyControls() noexcept
+void LustreLevelerProcessor::applyControls(int index) noexcept
 {
-    engine().setSidechainGain(sidechainGain.getCurrentValue());
-    engine().setGain(audioGain.getCurrentValue());
-    engine().setLimitResistance(limitOhms.getCurrentValue());
-    engine().setLink(link.getCurrentValue());
+    auto& model = engine(index);
+    model.setSidechainGain(controls.sidechainGain.getCurrentValue());
+    model.setGain(controls.audioGain.getCurrentValue());
+    model.setLimitResistance(controls.limitOhms.getCurrentValue());
+    model.setLink(controls.link.getCurrentValue());
 }
 
 void LustreLevelerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -275,17 +342,24 @@ void LustreLevelerProcessor::process(juce::AudioBuffer<float>& buffer, bool bypa
     const juce::ScopedNoDenormals noDenormals;
     const juce::SpinLock::ScopedTryLockType lock(engineLock);
 
-    // Taken only while the message thread changes the oversampling of a host that had stopped calling.
+    // Taken only by a prepareToPlay() that the host mustn't call meanwhile.
     if (!lock.isLocked())
     {
         buffer.clear();
         return;
     }
 
-    processCalls.fetch_add(1, std::memory_order_relaxed);
+    // A note counts only if no block has come since it was written: then there really was a pause.
+    const auto note = idleChange.load();
+    const bool ready = engines[static_cast<std::size_t>(current)].has_value();
+
+    if (ready && note != 0 && (note >> 8) == processCalls.load(std::memory_order_relaxed))
+        changeAtOnce(static_cast<int>(note & 0xff) - 1);
+
+    processCalls.fetch_add(1);
     const int numSamples = buffer.getNumSamples();
 
-    if (numSamples == 0 || !engines[static_cast<std::size_t>(current)].has_value())
+    if (numSamples == 0 || !ready)
         return;
 
     if (resetPending.load(std::memory_order_relaxed))
@@ -307,13 +381,18 @@ void LustreLevelerProcessor::process(juce::AudioBuffer<float>& buffer, bool bypa
     if (const double seconds = numSamples / baseRate; seconds > longestBlockSeconds.load(std::memory_order_relaxed))
         longestBlockSeconds.store(seconds);
 
-    if (!running)
-        commitOversampling();
+    if (!running && !handoff.active())
+    {
+        if (firstBlock) // nothing in the filters yet that could be missed
+            changeAtOnce(wantedEngine());
+        else
+            startHandoff(wantedEngine());
+    }
 
-    bypassAmount.setTargetValue(bypassed ? 1.0f : 0.0f);
+    controls.bypassAmount.setTargetValue(bypassed ? 1.0f : 0.0f);
 
     if (firstBlock)
-        bypassAmount.setCurrentAndTargetValue(bypassAmount.getTargetValue());
+        controls.bypassAmount.setCurrentAndTargetValue(controls.bypassAmount.getTargetValue());
 
     firstBlock = false;
 
@@ -328,15 +407,88 @@ void LustreLevelerProcessor::process(juce::AudioBuffer<float>& buffer, bool bypa
 
     gainReductionDb.store(0.0f, std::memory_order_relaxed);
 
-    for (int start = 0; start < numSamples; start += maxChunkSize)
+    for (int start = 0, count = 0; start < numSamples; start += count)
     {
+        count = std::min(maxChunkSize, numSamples - start);
+
+        if (handoff.active())
+            count = std::min(count, handoff.untilNextStage());
+
         std::array<float*, 2> channels{};
 
         for (int ch = 0; ch < numChannels; ++ch)
             channels[static_cast<std::size_t>(ch)] = buffer.getWritePointer(ch, start);
 
-        processChunk(channels.data(), numChannels, std::min(maxChunkSize, numSamples - start));
+        processChunk(channels.data(), numChannels, count);
+        advanceHandoff(count);
     }
+}
+
+void LustreLevelerProcessor::render(int index, const float* const* in, float* const* out, int numChannels, int numSamples,
+                                    Controls& moves, Block* gainsOut) noexcept
+{
+    const auto count = static_cast<std::size_t>(numSamples);
+    const auto used = static_cast<std::size_t>(numChannels);
+    const float* const left = in[0];
+    const float* const right = in[used - 1]; // a mono bus runs on both halves
+    auto& model = engine(index);
+
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        if (moves.sidechainGain.isSmoothing())
+            model.setSidechainGain(moves.sidechainGain.getNextValue());
+
+        if (moves.audioGain.isSmoothing())
+            model.setGain(moves.audioGain.getNextValue());
+
+        if (moves.limitOhms.isSmoothing())
+            model.setLimitResistance(moves.limitOhms.getNextValue());
+
+        if (moves.link.isSmoothing())
+            model.setLink(moves.link.getNextValue());
+
+        const Pair wet = model.process(Pair{static_cast<double>(left[i]), static_cast<double>(right[i])});
+        out[used - 1][i] = static_cast<float>(wet[1]);
+        out[0][i] = static_cast<float>(wet[0]);
+
+        if (gainsOut != nullptr)
+        {
+            const Pair gain = model.getGain();
+            (*gainsOut)[0][i] = static_cast<float>(gain[0]);
+            (*gainsOut)[1][i] = static_cast<float>(gain[1]);
+        }
+    }
+
+    // The last line of defence; the model itself holds its input to what it can take.
+    const auto good = [&](std::size_t ch)
+    { return std::all_of(out[ch], out[ch] + count, [](float x) { return std::isfinite(x); }); };
+
+    if (!good(0) || !good(used - 1))
+    {
+        model.reset();
+
+        for (std::size_t ch = 0; ch < used; ++ch)
+            std::fill(out[ch], out[ch] + count, 0.0f);
+    }
+
+    const bool fading = moves.bypassAmount.isSmoothing();
+
+    if (!fading && moves.bypassAmount.getTargetValue() <= 0.5f)
+        return;
+
+    for (std::size_t ch = 0; ch < used; ++ch)
+        dryDelay[ch].read(dry[ch].data(), model.latency());
+
+    for (std::size_t i = 0; fading && i < count; ++i)
+    {
+        const float amount = moves.bypassAmount.getNextValue();
+
+        for (std::size_t ch = 0; ch < used; ++ch)
+            out[ch][i] = std::lerp(out[ch][i], dry[ch][i], amount);
+    }
+
+    for (std::size_t ch = 0; !fading && ch < used; ++ch)
+        std::copy(dry[ch].begin(), dry[ch].begin() + numSamples, out[ch]);
 }
 
 void LustreLevelerProcessor::processChunk(float* const* channels, int numChannels, int numSamples) noexcept
@@ -349,68 +501,57 @@ void LustreLevelerProcessor::processChunk(float* const* channels, int numChannel
     for (std::size_t ch = 0; ch < used; ++ch)
     {
         std::transform(channels[ch], channels[ch] + count, channels[ch], zeroIfNotFinite);
-        dryDelay[ch].process(channels[ch], dry[ch].data(), numSamples);
+        dryDelay[ch].write(channels[ch], numSamples);
     }
 
-    float* const left = channels[0];
-    float* const right = channels[used - 1]; // a mono bus runs on both halves
-    auto& model = engine();
-    double least = 1.0;
+    const bool bypassed = !controls.bypassAmount.isSmoothing() && controls.bypassAmount.getTargetValue() > 0.5f;
 
-    for (std::size_t i = 0; i < count; ++i)
+    if (!handoff.active())
+        render(current, channels, channels, numChannels, numSamples, controls, &gains);
+    else
     {
-        if (sidechainGain.isSmoothing())
-            model.setSidechainGain(sidechainGain.getNextValue());
+        // How far a slide has come, 0 to 1. It starts a moment late, when the delay's line is full.
+        const auto slid = [&](int start, std::size_t i)
+        {
+            constexpr int filling = 8;
+            return std::clamp(static_cast<double>(handoff.position + static_cast<int>(i) - start - filling) /
+                                  std::max(1, handoff.slide - 2 * filling),
+                              0.0, 1.0);
+        };
+        const int faded = handoff.warm + handoff.fade;
 
-        if (audioGain.isSmoothing())
-            model.setGain(audioGain.getNextValue());
+        if (handoff.both())
+        {
+            const std::array<float*, 2> ahead{other[0].data(), other[1].data()};
+            Controls same = controls;
+            render(handoff.next, channels, ahead.data(), numChannels, numSamples, same, nullptr);
+            render(current, channels, channels, numChannels, numSamples, controls, &gains);
 
-        if (limitOhms.isSmoothing())
-            model.setLimitResistance(limitOhms.getNextValue());
+            for (std::size_t ch = 0; ch < used; ++ch)
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    const float next = nextSlide[ch].process(other[ch][i], std::max(0.0, -handoff.later));
+                    const float present = presentSlide[ch].process(channels[ch][i], std::max(0.0, handoff.later) * slid(0, i));
+                    const int into = handoff.position + static_cast<int>(i) - handoff.warm;
+                    channels[ch][i] = into <= 0 ? present
+                                                : std::lerp(present, next, static_cast<float>(into) / static_cast<float>(handoff.fade));
+                }
+        }
+        else
+        {
+            render(current, channels, channels, numChannels, numSamples, controls, &gains);
 
-        if (link.isSmoothing())
-            model.setLink(link.getNextValue());
-
-        const Pair out = model.process(Pair{static_cast<double>(left[i]), static_cast<double>(right[i])});
-        const Pair gain = model.getGain();
-        right[i] = static_cast<float>(out[1]);
-        left[i] = static_cast<float>(out[0]);
-        gains[0][i] = static_cast<float>(gain[0]);
-        gains[1][i] = static_cast<float>(gain[1]);
-        least = std::min({least, gain[0], gain[1]});
+            for (std::size_t ch = 0; ch < used; ++ch)
+                for (std::size_t i = 0; i < count; ++i)
+                    channels[ch][i] = nextSlide[ch].process(channels[ch][i], -handoff.later * (1.0 - slid(faded, i)));
+        }
     }
 
-    // The last line of defence; the model itself holds its input to what it can take.
-    const auto good = [&](std::size_t ch)
-    { return std::all_of(channels[ch], channels[ch] + count, [](float x) { return std::isfinite(x); }); };
-
-    if (!good(0) || !good(used - 1))
-    {
-        model.reset();
-
-        for (std::size_t ch = 0; ch < used; ++ch)
-            std::fill(channels[ch], channels[ch] + count, 0.0f);
-    }
-
-    const bool fading = bypassAmount.isSmoothing();
-    const bool bypassed = !fading && bypassAmount.getTargetValue() > 0.5f;
-
-    for (std::size_t i = 0; fading && i < count; ++i)
-    {
-        const float amount = bypassAmount.getNextValue();
-
-        for (std::size_t ch = 0; ch < used; ++ch)
-            channels[ch][i] = std::lerp(channels[ch][i], dry[ch][i], amount);
-    }
-
-    if (bypassed)
-        for (std::size_t ch = 0; ch < used; ++ch)
-            std::copy(dry[ch].begin(), dry[ch].begin() + numSamples, channels[ch]);
-
-    double mostReduced = 1.0, loudest = 0.0;
+    double mostReduced = 1.0, loudest = 0.0, least = 1.0;
 
     for (std::size_t ch = 0; ch < used; ++ch)
     {
+        least = std::min(least, static_cast<double>(*std::min_element(gains[ch].begin(), gains[ch].begin() + numSamples)));
         gainNeedle[ch].follow(gains[ch].data(), numSamples);
         outputNeedle[ch].process(channels[ch], numSamples);
         gainNeedle[ch].flushDenormals();

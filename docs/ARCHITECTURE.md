@@ -12,17 +12,17 @@ Source/dsp/            header-only model, no JUCE
   Lanes.h              eight numbers as one for the fitting tool, two for stereo
   FittedConstants.h    GENERATED from tools/fit/params
   ReferenceLeveler.h   everything together, one sample in, one out; StereoReferenceLeveler: two channels, two light loops
-  BlockDelay.h, VUMeterBallistics.h   from LustreOpto: the dry path's delay, the meter's movement
+  BlockDelay.h, SlidingDelay.h, VUMeterBallistics.h   the dry path's delay, the delay that slides after a change of oversampling, the meter's movement
 Source/                the plugin: Parameters.h, PluginProcessor, PluginEditor (drawn, no pictures)
 cmake/                 Plugin.cmake (only with -DLUSTRELEVELER_BUILD_PLUGIN=ON), LustreClapState.cmake
-Tests/dsp/             Catch2 tests of the model, without JUCE
-Tests/plugin/          Catch2 tests of the plugin as a host sees it
+Tests/dsp/             Catch2 tests of the model, without JUCE; AliasingTests.cpp holds the limits for aliasing and intermodulation
+Tests/plugin/          Catch2 tests of the plugin as a host sees it; TransitionTests.cpp for changes of oversampling
 tools/dataset/         inspect, unpack, convert, mask, survey, harmonics; signaltrain_*.py for the second dataset
 tools/fit/             leveler-fit, parameter files, export_constants.py
 tools/measurement/     leveler-render (WAV in, WAV out), leveler-synthetic, leveler-speed, sweeps.py
 tools/validation/      score.py: the same scoring for every model; second_unit*.py: frozen models on the second dataset;
-                       final_check.py: the final score of docs/DEEP_REDUCTION.md
-tools/analysis/        settled curves and loading, figures
+                       final_check.py: the final score of docs/DEEP_REDUCTION.md; frozen.py: docs/VALIDATION.md
+tools/analysis/        settled curves and loading, figures, what each part of the model does (ablation.py), variants of the amplifier
 data/                  recordings, converted arrays, results: never in version control
 ```
 
@@ -44,8 +44,16 @@ data/                  recordings, converted arrays, results: never in version c
 - **Controls:** Peak Reduction 0 to 100 (the dial's numbers; the model counts 0 to 10), Gain -20 to +40 dB, Compress or Limit, stereo, meter,
   oversampling 2x, 4x (default) or 8x. No "off": the loop needs 2x. The processing rate stays within 384 kHz, so high session rates get less.
 - **Moving controls** ramp over 20 ms. Limit is a resistance of 0 or R7, so the switch ramps too.
-- **Oversampling** changes only while no audio is running, as in LustreOpto; the gain reduction carries over and the host is told the new latency from the message
-  thread.
+- **Oversampling** has four engines, one per factor, all prepared in advance. A change waits while the transport plays or a render runs, because it moves the latency (96, 108 or
+  114 samples; 0 at 1x). What happens otherwise:
+  - *Sound goes on with the transport stopped* (live monitoring): the new engine runs silently beside the old one for 0.2 s until its filters are full, takes over the old photocell's state, and
+    is faded in over 20 ms with both delays aligned, so nothing doubles or drops out. Then the delay slides to the new latency over 0.1 s, by 18 samples at most, and the host is
+    told. Bypass and the dry signal move along with it.
+  - *No sound is running:* the message thread leaves a note, and the next block starts on the new engine.
+  - *The host gives no transport:* the change waits until the host restarts the plugin.
+  - The interface shows what is running and what it waits for (`getOversamplingStatus()`).
+- **One lock,** and only `prepareToPlay()` takes it. The audio thread tries it and never waits; it can only fail while the host prepares the plugin and processes at the same time, which
+  hosts mustn't do. Setting changes, latency reports and `reset()` use atomics.
 - **Bypass** fades to the input, delayed by the reported latency, while the model keeps running.
 - **Meter:** a VU meter's movement (99 % after 0.3 s), 0 VU = -18 dBFS. The fuller channel shows.
 - **State:** JUCE's parameter tree as XML. Data that isn't a whole state is refused and changes nothing; the CLAP wrapper is adapted at build time so that it says so to the host.
@@ -66,9 +74,23 @@ Checks: `ctest`, plus pluginval at strictness 10 and clap-validator on the files
 The aliases are at the hardest setting; the second column is at Peak Reduction 7. (An earlier version of this table counted the gain's slow
 settling as aliasing.) Recommendation: 4x as the default, 2x where the processor is short.
 
-## Processor load (`leveler-speed`, this Mac, 48 kHz, share of one core)
+`Tests/dsp/AliasingTests.cpp` holds these figures down, 3 dB above what was measured, also for tones that don't fit the analysis window, for five tones at once and for noise. An outside
+review measured the same aliases independently, to a tenth of a dB. **Intermodulation is a different thing and is tested apart:** two tones make products in the photocell and the valves that the
+hardware makes too. They are the same at 2x, 4x and 8x (-35 and -45 dB at Peak Reduction 10, -57 and -52 dB at 0), so they aren't an error of calculation.
 
-| | 2026-12-30 | Now |
+## Processor load
+
+`leveler-speed`, release build, 48 kHz, loud and quiet stretches of low-passed noise at Peak Reduction 50; the fastest of several passes over two seconds, as a share of one core.
+
+| | Developer's Mac (Apple Silicon) | Outside review, Apple M5 Max |
+|---|---|---|
+| Stereo, 2x | 0.51 % | 0.61 % |
+| **Stereo, 4x** | **0.81 to 0.82 %** | **1.07 to 1.10 %** |
+| Stereo, 8x | 1.50 to 1.59 % | 2.05 to 2.06 % |
+
+So "about 1 % at 4x" is what may be said. For a moment after a live change of oversampling two engines run, and the load is the sum of both.
+
+| How it got there | 2026-12-30 | 2026-12-31 |
 |---|---|---|
 | One channel, 4x | 4.1 % | 0.56 % |
 | Stereo, 4x | 8.2 % (two channels) | **0.83 %** (one pass) |

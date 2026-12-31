@@ -62,7 +62,8 @@ the same in both, whichever channel causes it. Both V3 stages then feed one poin
 signals** (theory, from the drawing). Consequences:
 
 - A sound in the middle is reduced as in one unit; a sound on one side only reaches the panels at half its voltage.
-- Signals of opposite sign cancel in the sidechain. The manual asks for both units to be connected in phase.
+- **Signals of opposite sign cancel in the sidechain:** very wide or inverted material is hardly reduced. The manual asks for both units to be connected in phase. The README and the plugin's tooltips say so.
+  A detector that adds up the channels' energy instead would avoid it, but no original has one. If it ever comes, it is a third choice, marked as an extension, and never the default.
 - The two photocells are still two: with equal light they follow each other but for the voltage effect of docs/OPTICAL_MODEL.md.
 
 `ControlPath::setLink` does this. No linked pair was ever recorded for this project, so it follows from the drawing and isn't checked by measurement.
@@ -80,8 +81,8 @@ simple source model hides it. The input's own third harmonic rises with compress
 With the schematic's 2.7k the model under-compresses in Compress and over-compresses in Limit by about 0.25 dB each. Left free, R7
 settles near **0.9 to 1.1k in models A to D** and in model E at 0.71k for the first recorded unit and 0.45k for the second. The settled levels alone say the same, without any timing model: at Peak Reduction
 10, Limit reduces by about 2 dB more than Compress, and 2.7k would need far more. Possible reasons: a different resistor in
-that unit, a switch that doesn't fully bypass R7 in Compress, or something else in the loop that this number absorbs. Needs a
-photograph or a resistance reading of a real unit.
+that unit, a switch that doesn't fully bypass R7 in Compress, or something else in the loop that this number absorbs. **docs/HYPOTHESES.md tests them:** a different resistance fits best, a leaking switch worse.
+The 1966 drawing shows R7 in series, without the switch. Needs a photograph or a resistance reading of a real unit.
 
 ## Differences between the two drawings
 
@@ -105,7 +106,7 @@ original article here).
 |---|---|---|
 | First plate / cathode | 115 V / 1.2 V | 122 V / 0.95 V |
 | Second plate / cathode | 120 V / 1.1 V | 125 V / 0.99 V |
-| Feedback | "approximately 20 dB" | 14 dB: **a known gap** |
+| Feedback | "approximately 20 dB" | 14 dB, or 18 dB counting the first cathode's own (docs/HYPOTHESES.md): **a known gap** |
 | Distortion at +10 dBm | below 0.35 % | 0.27 % second, 0.03 % third harmonic |
 | Distortion at +16 dBm | below 0.75 % | 0.64 % second, 0.14 % third harmonic |
 

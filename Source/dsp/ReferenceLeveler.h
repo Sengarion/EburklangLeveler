@@ -92,6 +92,13 @@ public:
         lastGain = other.lastGain;
     }
 
+    /** The same for a model that is already running on the same sound: only the photocell is taken over. */
+    void copyPhotocell(const ReferenceLevelerOf& other) noexcept
+    {
+        control.copyPhotocell(other.control);
+        lastGain = other.lastGain;
+    }
+
     /** Clears the light loop and the filters. */
     void reset() noexcept
     {

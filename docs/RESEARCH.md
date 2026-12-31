@@ -1,6 +1,6 @@
 # Research: findings and open questions
 
-Status 2026-12-31. Details: CIRCUIT, DATASET_SOURCE, OPTICAL_MODEL, MEASUREMENTS, SECOND_UNIT_CHECK, ACCURACY_AND_LIMITS.
+Status 2026-12-31. Details: HYPOTHESES, VALIDATION, CIRCUIT, DATASET_SOURCE, OPTICAL_MODEL, MEASUREMENTS, SECOND_UNIT_CHECK, ACCURACY_AND_LIMITS.
 
 ## In short
 
@@ -28,8 +28,8 @@ Not readable from here: GroupDIY threads, the Library of Congress manual, the pu
 
 ## Open questions, by priority
 
-1. **The first 30 ms.** Better since the panel stores charge, but still the largest error, and it repeats from recording to recording. What else depends on what
-   came just before?
+1. **The first 30 ms.** Better since the panel stores charge, but still the largest error, and it repeats from recording to recording. It is worst after two seconds of quieter sound; a further trap doesn't explain it
+   (docs/HYPOTHESES.md). What else depends on what came before?
 2. **The panel's charge.** A measurement of a real panel, light against voltage over one cycle, would show whether the constant is right.
 3. **R7.** What resistance do real units have between the sidechain's tap and the photocell, in both switch positions?
 4. **Recovery beyond 2 s,** and whether long exposure lengthens it. Needs a recording: 10 s loud, then 20 s of a quiet steady tone.
@@ -43,7 +43,8 @@ Not readable from here: GroupDIY threads, the Library of Congress manual, the pu
 
 ## Next steps
 
-1. Onsets and the second harmonic (questions 1 and 5), chosen on held-out positions only.
-2. Gain stage: follower valve, transformers, phase.
-3. Decide which unit's distortion and recovery the plugin follows, or offer both.
-4. Extras for the plugin, marked as extensions of the original.
+1. New recordings of a unit nobody has fitted (docs/VALIDATION.md). Every set there is has been used.
+2. Onsets and the second harmonic (questions 1 and 5), chosen on held-out positions only.
+3. Gain stage: follower valve, transformers, phase.
+4. Decide which unit's distortion and recovery the plugin follows, or offer both.
+5. Extras for the plugin, marked as extensions of the original.

@@ -57,18 +57,34 @@ void LevelerLook::drawRotarySlider(juce::Graphics& g, int x, int y, int width, i
     { return centre.getPointOnCircumference(distance, angle); };
     const float angle = startAngle + position * (endAngle - startAngle);
 
-    // Scale: eleven strokes, the ones already passed lit.
-    for (int i = 0; i <= 10; ++i)
+    // Scale: a number every ten, a stroke every five; the ones already passed are lit.
+    const auto lowest = juce::roundToInt(slider.getMinimum()), highest = juce::roundToInt(slider.getMaximum());
+
+    for (int value = lowest; value <= highest; value += 5)
     {
-        const float part = static_cast<float>(i) / 10.0f, a = startAngle + part * (endAngle - startAngle);
+        const auto part = static_cast<float>(slider.valueToProportionOfLength(value));
+        const float a = startAngle + part * (endAngle - startAngle);
+        const bool numbered = value % 10 == 0;
         g.setColour(part <= position + 0.001f && position > 0.0f ? brass : faintInk.withAlpha(0.7f));
-        g.drawLine({at(radius * 0.87f, a), at(radius * (i % 5 == 0 ? 1.0f : 0.95f), a)}, i % 5 == 0 ? 2.2f : 1.4f);
+        g.drawLine({at(radius * 0.755f, a), at(radius * (numbered ? 0.82f : 0.795f), a)}, numbered ? 1.8f : 1.1f);
+
+        if (numbered)
+        {
+            g.setFont(font(12.0f));
+            g.setColour(ink.withAlpha(0.85f));
+            g.drawText(juce::String(value), juce::Rectangle<float>(30.0f, 13.0f).withCentre(at(radius * 0.945f, a)),
+                       juce::Justification::centred, false);
+        }
     }
 
-    const float knob = radius * 0.76f;
+    const float knob = radius * 0.68f;
     const auto disc = juce::Rectangle<float>(2.0f * knob, 2.0f * knob).withCentre(centre);
-    g.setColour(juce::Colours::black.withAlpha(0.35f));
-    g.fillEllipse(disc.translated(0.0f, 3.0f));
+
+    for (const float spread : {5.0f, 3.0f, 1.0f}) // a soft shadow
+    {
+        g.setColour(juce::Colours::black.withAlpha(0.16f));
+        g.fillEllipse(disc.expanded(0.4f * spread).translated(0.0f, 1.0f + 0.6f * spread));
+    }
     g.setGradientFill({juce::Colour(0xff3a3732), disc.getX(), disc.getY(), juce::Colour(0xff15130f), disc.getRight(),
                        disc.getBottom(), false});
     g.fillEllipse(disc);
@@ -77,6 +93,18 @@ void LevelerLook::drawRotarySlider(juce::Graphics& g, int x, int y, int width, i
     g.setGradientFill({juce::Colour(0xff26231f), centre.x, disc.getBottom(), juce::Colour(0xff3c3933), centre.x,
                        disc.getY(), false});
     g.fillEllipse(disc.reduced(knob * 0.22f));
+
+    // The grip's grooves turn with the knob, and light from above catches the top's edge.
+    for (int i = 0; i < 36; ++i)
+    {
+        const float a = angle + juce::MathConstants<float>::twoPi * (static_cast<float>(i) + 0.5f) / 36.0f;
+        g.setColour(juce::Colours::black.withAlpha(0.30f));
+        g.drawLine({at(knob * 0.82f, a), at(knob * 0.96f, a)}, 1.3f);
+    }
+
+    g.setGradientFill({juce::Colours::white.withAlpha(0.20f), centre.x, disc.getY(), juce::Colours::transparentWhite, centre.x,
+                       centre.y, false});
+    g.drawEllipse(disc.reduced(knob * 0.22f), 1.2f);
 
     g.setColour(ink);
     g.drawLine({at(knob * 0.42f, angle), at(knob * 0.93f, angle)}, 3.4f);
@@ -174,12 +202,33 @@ void VuMeter::paint(juce::Graphics& g)
                juce::Rectangle<float>(200.0f, 16.0f).withCentre({face.getCentreX(), face.getY() + face.getHeight() * 0.66f}),
                juce::Justification::centred, false);
 
+    // Unnumbered strokes in between.
+    g.setColour(LevelerLook::faceInk.withAlpha(0.75f));
+
+    for (const float mark : {-15.0f, -8.5f, -6.0f, -4.0f, -2.5f, -1.5f, -0.5f})
+        g.drawLine({at(radius, angleOf(mark)), at(radius + 5.0f, angleOf(mark))}, 1.0f);
+
+    // Needle with its shadow on the face, and the cover over its pivot.
+    const juce::Line<float> needle{at(radius * 0.2f, angleOf(vu)), at(radius + 5.0f, angleOf(vu))};
+    g.setColour(LevelerLook::faceInk.withAlpha(0.18f));
+    g.drawLine(juce::Line<float>(needle.getStart().translated(2.5f, 2.0f), needle.getEnd().translated(2.5f, 2.0f)), 2.2f);
     g.setColour(LevelerLook::faceInk);
-    g.drawLine({at(radius * 0.2f, angleOf(vu)), at(radius + 5.0f, angleOf(vu))}, 1.8f);
+    g.drawLine(needle, 1.8f);
+    g.fillEllipse(juce::Rectangle<float>(74.0f, 74.0f).withCentre({pivot.x, face.getBottom() + 24.0f}));
+
+    // Glass: a faint light from above and the frame's shadow on the top edge.
+    g.setGradientFill({juce::Colours::black.withAlpha(0.16f), face.getCentreX(), face.getY(), juce::Colours::transparentBlack,
+                       face.getCentreX(), face.getY() + 9.0f, false});
+    g.fillRect(face.withHeight(9.0f));
+    juce::Path glare;
+    glare.addQuadrilateral(face.getX(), face.getY(), face.getX() + face.getWidth() * 0.42f, face.getY(),
+                           face.getX() + face.getWidth() * 0.20f, face.getBottom(), face.getX(), face.getBottom());
+    g.setColour(juce::Colours::white.withAlpha(0.10f));
+    g.fillPath(glare);
 }
 
 //==============================================================================
-ChoiceButtons::ChoiceButtons(juce::RangedAudioParameter& parameter, const juce::StringArray& captions)
+ChoiceButtons::ChoiceButtons(juce::RangedAudioParameter& parameter, const juce::StringArray& captions, const juce::StringArray& help)
 {
     setTitle(parameter.getName(64));
 
@@ -188,6 +237,7 @@ ChoiceButtons::ChoiceButtons(juce::RangedAudioParameter& parameter, const juce::
         auto* button = buttons.add(new juce::TextButton(captions[i]));
         button->setTitle(parameter.getName(64) + ": " + parameter.getText(parameter.convertTo0to1(static_cast<float>(i)), 64));
         button->onClick = [this, i] { attachment->setValueAsCompleteGesture(static_cast<float>(i)); };
+        button->setTooltip(help[i]);
         addAndMakeVisible(button);
     }
 
@@ -210,11 +260,18 @@ void ChoiceButtons::resized()
 
 //==============================================================================
 LustreLevelerEditor::LustreLevelerEditor(LustreLevelerProcessor& p)
-    : AudioProcessorEditor(p), meter(p),
-      mode(*p.getValueTreeState().getParameter(params::mode), {"COMPRESS", "LIMIT"}),
-      stereo(*p.getValueTreeState().getParameter(params::stereo), {"LINKED", "SEPARATE"}),
-      meterChoice(*p.getValueTreeState().getParameter(params::meter), {"REDUCTION", "OUTPUT"}),
-      oversampling(*p.getValueTreeState().getParameter(params::oversampling), params::oversamplingChoices()),
+    : AudioProcessorEditor(p), plugin(p), meter(p),
+      mode(*p.getValueTreeState().getParameter(params::mode), {"COMPRESS", "LIMIT"},
+           {"The gentler curve.", "Flattens the curve at heavy settings: up to a few dB more reduction."}),
+      stereo(*p.getValueTreeState().getParameter(params::stereo), {"LINKED", "SEPARATE"},
+             {"As two original units joined by their stereo link: both channels are reduced alike, by the mean of left and right. "
+              "A sound on one side only counts half, and sounds of opposite polarity cancel, so very wide material is reduced less.",
+              "Each channel is reduced by its own sound only. The stereo image can shift."}),
+      meterChoice(*p.getValueTreeState().getParameter(params::meter), {"REDUCTION", "OUTPUT"},
+                  {"The needle rests on 0 and falls by the reduction in dB.", "Output level: 0 is -18 dBFS."}),
+      oversampling(*p.getValueTreeState().getParameter(params::oversampling), params::oversamplingChoices(),
+                   {"Least processor load. Loud treble at heavy settings is a little less exact.",
+                    "Recommended: distortion that folds back stays far below hearing.", "For the most demanding cases, at twice the load of 4x."}),
       peakReductionAttachment(p.getValueTreeState(), params::peakReduction, peakReduction),
       gainAttachment(p.getValueTreeState(), params::gain, gain)
 {
@@ -251,6 +308,12 @@ LustreLevelerEditor::LustreLevelerEditor(LustreLevelerProcessor& p)
     title(stereoTitle, "STEREO", 12.0f);
     title(meterTitle, "METER", 12.0f);
     title(oversamplingTitle, "OVERSAMPLING", 12.0f);
+    title(oversamplingStatus, {}, 11.5f);
+    oversamplingStatus.setTitle("Oversampling status");
+    oversamplingStatus.setFont(font(11.5f));
+    oversamplingStatus.setColour(juce::Label::textColourId, LevelerLook::brass);
+    oversamplingStatus.setJustificationType(juce::Justification::centredRight);
+    oversamplingStatus.setMinimumHorizontalScale(1.0f);
 
     for (auto* one : std::initializer_list<juce::Component*>{&meter, &mode, &stereo, &meterChoice, &oversampling})
         content.addAndMakeVisible(one);
@@ -261,7 +324,44 @@ LustreLevelerEditor::LustreLevelerEditor(LustreLevelerProcessor& p)
     setResizeLimits(baseWidth * 3 / 4, baseHeight * 3 / 4, baseWidth * 5 / 2, baseHeight * 5 / 2);
     getConstrainer()->setFixedAspectRatio(static_cast<double>(baseWidth) / baseHeight);
     setSize(baseWidth, baseHeight);
+    update();
     startTimerHz(30);
+}
+
+void LustreLevelerEditor::update()
+{
+    meter.update();
+    oversamplingStatus.setText(describe(plugin.getOversamplingStatus()), juce::dontSendNotification);
+}
+
+juce::String LustreLevelerEditor::describe(const LustreLevelerProcessor::OversamplingStatus& status)
+{
+    using Waiting = LustreLevelerProcessor::OversamplingStatus::Waiting;
+
+    if (status.sampleRate <= 0.0 || (status.running == status.requested && status.waiting == Waiting::Nothing))
+        return {};
+
+    const auto times = [](int factor) { return juce::String(factor) + "x"; };
+    const bool limited = status.allowed != status.requested;
+    const juce::String running = "Running at " + times(status.running);
+    juce::String later;
+
+    switch (status.waiting)
+    {
+    case Waiting::Nothing: break;
+    case Waiting::Playback: later = times(status.allowed) + " when playback stops"; break;
+    case Waiting::Restart: later = times(status.allowed) + " after a restart of the audio"; break;
+    case Waiting::Render: later = times(status.allowed) + " after this render"; break;
+    case Waiting::Handoff: later = "changing to " + times(status.allowed); break;
+    }
+
+    const juce::String rate = juce::String(juce::roundToInt(status.sampleRate / 100.0) / 10.0) + " kHz";
+
+    if (!limited)
+        return running + "\n" + later;
+
+    return later.isEmpty() ? running + "\nthe most at " + rate
+                           : running + ", " + later + "\n" + times(status.allowed) + " is the most at " + rate;
 }
 
 LustreLevelerEditor::~LustreLevelerEditor()
@@ -287,7 +387,8 @@ void LustreLevelerEditor::resized()
     content.setBounds(0, 0, baseWidth, baseHeight);
     content.setTransform(juce::AffineTransform::scale(static_cast<float>(getWidth()) / baseWidth));
 
-    oversamplingTitle.setBounds(428, 8, 120, 24);
+    oversamplingStatus.setBounds(190, 4, 246, 32);
+    oversamplingTitle.setBounds(434, 8, 116, 24);
     oversampling.setBounds(550, 8, 150, 24);
 
     gainTitle.setBounds(20, 58, 180, 22);

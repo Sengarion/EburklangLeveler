@@ -5,10 +5,12 @@
 //
 //   leveler-render in.wav out.wav [--peak-reduction 0..10] [--mode compress|limit] [--gain-db G]
 //                  [--oversampling 1|2|4|8] [--linear-amplifier] [--full-scale-dbu D] [--gr gr.wav]
-//   leveler-render --rows data/converted/train out.npy [--oversampling N]
+//   leveler-render --rows data/converted/train out.npy [--oversampling N] [--rate 48000] [--dial-scale 1]
+//                  [--from S] [--seconds S] [--amplifier]
 //
 // The first form shifts the output back by the model's latency. The second one leaves the amplifier
-// linear and applies the recordings' gain, so the result compares with y.npy directly.
+// linear (unless told otherwise) and applies the recordings' gain, so the result compares with y.npy directly.
+// The dial number in z.npy times --dial-scale is the model's 0 to 10.
 
 #include "../fit/Npy.h"
 #include "Wav.h"
@@ -54,7 +56,8 @@ try
 {
     ReferenceSettings s;
     std::string in, out, reductionPath;
-    bool rows = false;
+    bool rows = false, rowAmplifier = false;
+    double rate = 48000.0, dialScale = 1.0, from = 0.0, seconds = 0.0;
 
     for (int i = 1; i < argc; ++i)
     {
@@ -68,6 +71,11 @@ try
         };
 
         if (a == "--rows") rows = true;
+        else if (a == "--amplifier") rowAmplifier = true;
+        else if (a == "--rate") rate = std::stod(next());
+        else if (a == "--dial-scale") dialScale = std::stod(next());
+        else if (a == "--from") from = std::stod(next());
+        else if (a == "--seconds") seconds = std::stod(next());
         else if (a == "--peak-reduction") s.peakReduction = std::stod(next());
         else if (a == "--mode") s.mode = next() == "limit" ? Mode::Limit : Mode::Compress;
         else if (a == "--gain-db") s.gainDb = std::stod(next());
@@ -97,6 +105,8 @@ try
     }
 
     const Npy x(in + "/x.npy"), z(in + "/z.npy");
+    const auto first = std::min(static_cast<std::size_t>(from * rate), x.columns);
+    const auto count = seconds > 0.0 ? std::min(static_cast<std::size_t>(seconds * rate), x.columns - first) : x.columns - first;
     std::vector<std::vector<float>> y(x.rows);
     std::atomic<std::size_t> next{0};
     std::vector<std::thread> pool;
@@ -108,11 +118,11 @@ try
                 for (std::size_t r; (r = next++) < x.rows;)
                 {
                     ReferenceSettings row = s;
-                    row.peakReduction = z.row(r)[0];
+                    row.peakReduction = z.row(r)[0] * dialScale;
                     row.mode = z.row(r)[1] > 0.5f ? Mode::Limit : Mode::Compress;
                     row.gainDb = 20.0 * std::log10(row.mode == Mode::Limit ? 0.6711 : 0.6766);
-                    row.amplifier = false;
-                    y[r] = render(x.row(r), x.columns, 48000.0, row);
+                    row.amplifier = rowAmplifier;
+                    y[r] = render(x.row(r) + first, count, rate, row);
                 }
             });
 

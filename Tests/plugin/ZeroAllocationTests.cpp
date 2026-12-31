@@ -10,6 +10,7 @@
 #include "PluginProcessor.h"
 #include "TestPlayHead.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
@@ -75,7 +76,7 @@ void operator delete[](void* p, std::size_t, std::align_val_t a) noexcept { rele
 
 TEST_CASE("Processing allocates nothing while every control moves", "[realtime]")
 {
-    const int blockSize = GENERATE(1, 64, 512, 513, 4096);
+    const int blockSize = GENERATE(16, 64, 512, 513, 4096);
     lustreleveler::test::TestPlayHead transport; // stopped, so the oversampling changes in between
     LustreLevelerProcessor p;
     p.setPlayHead(&transport);
@@ -84,7 +85,8 @@ TEST_CASE("Processing allocates nothing while every control moves", "[realtime]"
     juce::MidiBuffer midi;
     int changes = 0;
 
-    for (int block = 0; block < 32; ++block)
+    // Long enough for several changes, each with all its stages.
+    for (int block = 0; block < std::max(64, 240000 / blockSize); ++block)
     {
         for (int ch = 0; ch < 2; ++ch)
             for (int i = 0; i < blockSize; ++i)

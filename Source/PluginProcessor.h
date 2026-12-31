@@ -5,6 +5,7 @@
 
 #include "dsp/BlockDelay.h"
 #include "dsp/ReferenceLeveler.h"
+#include "dsp/SlidingDelay.h"
 #include "dsp/VUMeterBallistics.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -23,10 +24,13 @@
     fades to the input, delayed by the reported latency, while the model keeps running.
 
     Oversampling: every factor within maxProcessingRate is built in prepareToPlay(). A new choice waits
-    while audio is running (a playing transport, an offline render, or a host without a transport)
-    and is made when it isn't: at the start of a block while the transport is stopped, or on the
-    message thread once the host has stopped calling. The gain reduction carries on, and the new latency is
-    reported from the message thread. A host without a transport is asked for a restart instead. */
+    while the transport plays, during an offline render, and in a host without a transport, which is asked
+    for a restart instead. With the transport stopped it is made while sound goes on, since an input may be
+    monitored live (see Handoff). Once the host has stopped calling, the message thread leaves a note, and
+    the next block starts on the new engine. The gain reduction carries on either way, and the new latency
+    is reported from the message thread.
+
+    Only the audio thread touches the engines after prepareToPlay(), so neither side ever waits. */
 class LustreLevelerProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
@@ -86,8 +90,29 @@ public:
     /** The engine (0...3: factor 1, 2, 4, 8) for an oversampling choice at a base rate. */
     static int engineFor(double sampleRate, int choice) noexcept;
 
-    int getActiveEngine() const noexcept { return activeEngine.load(); }
+    /** The engine that is heard, or that the next block will start on. */
+    int getActiveEngine() const noexcept;
     bool isOversamplingPending() const noexcept;
+
+    /** What the interface says about the oversampling. Factors: 1, 2, 4 or 8. */
+    struct OversamplingStatus
+    {
+        enum class Waiting
+        {
+            Nothing,
+            Playback, ///< until the transport stops
+            Restart,  ///< until a host without a transport restarts the plugin
+            Render,   ///< until an offline render is over
+            Handoff   ///< a moment
+        };
+        int requested = 4, allowed = 4, running = 4; ///< allowed: what the sample rate leaves of the request
+        double sampleRate = 0.0;                     ///< 0: not prepared yet
+        Waiting waiting = Waiting::Nothing;
+    };
+    OversamplingStatus getOversamplingStatus() const noexcept;
+
+    /** From the change of a setting to the end of the handoff, with a stopped transport: at most this. */
+    static constexpr double warmSeconds = 0.2, fadeSeconds = 0.02, slideSeconds = 0.1;
 
     /** Message thread, ticksPerSecond times a second; public for the tests. */
     void updateFromMessageThread();
@@ -97,15 +122,54 @@ private:
     using Pair = lustreleveler::dsp::Pair;
     using Engine = lustreleveler::dsp::StereoReferenceLeveler;
 
+    static constexpr std::size_t maxChunk = static_cast<std::size_t>(maxChunkSize);
+    using Block = std::array<std::array<float, maxChunk>, 2>;
+
+    /** The moving controls, sample by sample. A copy lets a second engine follow the same moves. */
+    struct Controls
+    {
+        juce::SmoothedValue<double> sidechainGain, audioGain, limitOhms, link;
+        juce::SmoothedValue<float> bypassAmount;
+    };
+
+    /** Changing engines while sound goes on:
+        1. warmSeconds: the next engine starts from the present gain reduction and runs along unheard, so
+           its filters fill. If it is the later one, the present one's output slides back by the difference.
+        2. The next engine takes over the photocell's state, and the two, now in step, crossfade.
+        3. If the next engine is the earlier one, its output, held back until now, slides forward.
+        Every stage is counted in samples, so block sizes make no difference. */
+    struct Handoff
+    {
+        int next = -1; ///< -1: none
+        int position = 0, warm = 1, fade = 1, slide = 1;
+        double later = 0.0; ///< the next engine's latency less the present one's
+
+        bool active() const noexcept { return next >= 0; }
+        bool both() const noexcept { return position < warm + fade; }
+        int end() const noexcept { return warm + fade + (later < 0.0 ? slide : 0); }
+        int untilNextStage() const noexcept
+        {
+            return (position < warm ? warm : position < warm + fade ? warm + fade : end()) - position;
+        }
+    };
+
     void timerCallback() override { updateFromMessageThread(); }
     int idleTicksToCommit() const noexcept;
     void setTargets() noexcept;
-    void applyControls() noexcept;
-    void commitOversampling() noexcept;
+    void applyControls(int index) noexcept;
+    void startHandoff(int target) noexcept;
+    void changeAtOnce(int target) noexcept;
+    void advanceHandoff(int numSamples) noexcept;
     void resetEverything() noexcept;
+    void restMeters() noexcept;
     void process(juce::AudioBuffer<float>& buffer, bool bypassed) noexcept;
     void processChunk(float* const* channels, int numChannels, int numSamples) noexcept;
-    Engine& engine() noexcept { return *engines[static_cast<std::size_t>(current)]; }
+
+    /** One engine's output with the bypass's fade; in and out may be the same. */
+    void render(int index, const float* const* in, float* const* out, int numChannels, int numSamples, Controls&,
+                Block* gainsOut) noexcept;
+    Engine& engine(int index) noexcept { return *engines[static_cast<std::size_t>(index)]; }
+    int wantedEngine() const noexcept;
 
     juce::AudioProcessorValueTreeState state;
     std::atomic<float>*peakReductionValue = nullptr, *gainValue = nullptr, *modeValue = nullptr, *stereoValue = nullptr,
@@ -115,22 +179,32 @@ private:
     int current = 2;
     double baseRate = 0.0;
 
-    juce::SmoothedValue<double> sidechainGain, audioGain, limitOhms, link;
-    juce::SmoothedValue<float> bypassAmount;
-    float lastPeakReduction = -1.0f; ///< the dial position sidechainGain was worked out for
+    Controls controls;
+    Handoff handoff;
+    float lastPeakReduction = -1.0f; ///< the dial position controls.sidechainGain was worked out for
     bool firstBlock = true;
 
     std::array<lustreleveler::dsp::BlockDelay, 2> dryDelay;
-    std::array<std::array<float, maxChunkSize>, 2> dry{}, gains{};
+    std::array<lustreleveler::dsp::SlidingDelay, 2> presentSlide, nextSlide;
+    Block dry{}, gains{}, other{};
     std::array<lustreleveler::dsp::VUMeterBallistics, 2> gainNeedle, outputNeedle;
 
     std::atomic<float> gainReductionDb{0.0f}, gainReading{0.0f}, outputReading{-120.0f};
 
-    /** Held by every process call (which only tries, and never waits) and by the message thread while it
-        changes the oversampling for a host that has stopped calling. */
+    /** Held by prepareToPlay(), against hosts that process meanwhile although they mustn't; processing only
+        tries it. Nothing else takes it. */
     juce::SpinLock engineLock;
+
+    /** The message thread's note for the next block, if no block has come since `calls`: (calls << 8) +
+        engine + 1. 0: none. */
+    static juce::uint64 idleNote(juce::uint32 calls, int target) noexcept
+    {
+        return (static_cast<juce::uint64>(calls) << 8) + static_cast<juce::uint64>(target) + 1;
+    }
+    std::atomic<juce::uint64> idleChange{0};
     std::atomic<double> preparedRate{0.0}, longestBlockSeconds{0.0};
-    std::atomic<int> activeEngine{2}, latencyToReport{0};
+    std::atomic<int> activeEngine{2};
+    std::array<std::atomic<int>, numEngines> latencies{};
     std::atomic<juce::uint32> processCalls{0};
     std::atomic<bool> lastBlockRunning{false}, hostHasTransport{true}, resetPending{false};
     juce::uint32 lastProcessCalls = 0;

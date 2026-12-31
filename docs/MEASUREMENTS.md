@@ -90,7 +90,7 @@ With positions 3, 6 and 9 left out of an earlier fit (before the middle trap) th
 Level error in dB over 10 ms frames. Same circuit, light law, freedoms and frames for each.
 
 The training figures for E are for the model as it is now; its test column is the version scored on 2026-12-31, before the last changes
-(docs/DEEP_REDUCTION.md). They come from the fitting tool, without oversampling or amplifier; the finished model at 4x gives 0.239 overall, 0.143 on
+(docs/DEEP_REDUCTION.md). **The released model has 0.331 there, 0.259 above 15 Hz** (docs/VALIDATION.md, with bias, onsets, recovery and the second unit). They come from the fitting tool, without oversampling or amplifier; the finished model at 4x gives 0.239 overall, 0.143 on
 settled levels and 0.644 on onsets. **Rows marked "above 15 Hz" leave out the slow swing described above, for every model alike**; A to D were fitted
 with it, E without. The other rows compare everything, as they did when the test recordings were scored. E is also fitted on a part of the second dataset, A to D aren't.
 

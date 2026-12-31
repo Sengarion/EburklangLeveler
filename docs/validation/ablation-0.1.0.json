@@ -1,0 +1,343 @@
+{
+ "the model as it is": {
+  "level": 0.238,
+  "onsets": 0.689,
+  "onsets_mean": -0.159,
+  "onset_frames_rms": [
+   0.783,
+   0.732,
+   0.524
+  ],
+  "onset_frames_mean": [
+   -0.114,
+   -0.256,
+   -0.106
+  ],
+  "onsets_counted": 502,
+  "recovery": 0.324,
+  "harmonics_weighted": 1.74,
+  "by_dial": {
+   "0": 0.017,
+   "1": 0.018,
+   "2": 0.088,
+   "3": 0.164,
+   "4": 0.181,
+   "5": 0.21,
+   "6": 0.21,
+   "7": 0.243,
+   "8": 0.303,
+   "9": 0.387,
+   "10": 0.411
+  }
+ },
+ "panel stores no charge": {
+  "level": 1.055,
+  "onsets": 2.117,
+  "onsets_mean": -1.107,
+  "onset_frames_rms": [
+   2.339,
+   2.132,
+   1.85
+  ],
+  "onset_frames_mean": [
+   -1.246,
+   -1.198,
+   -0.877
+  ],
+  "onsets_counted": 502,
+  "recovery": 1.425,
+  "harmonics_weighted": 12.38,
+  "by_dial": {
+   "0": 0.017,
+   "1": 0.018,
+   "2": 0.081,
+   "3": 0.188,
+   "4": 0.278,
+   "5": 0.408,
+   "6": 0.538,
+   "7": 0.796,
+   "8": 1.127,
+   "9": 1.897,
+   "10": 2.488
+  }
+ },
+ "panel's current equal both ways": {
+  "level": 0.246,
+  "onsets": 0.717,
+  "onsets_mean": -0.202,
+  "onset_frames_rms": [
+   0.819,
+   0.759,
+   0.542
+  ],
+  "onset_frames_mean": [
+   -0.158,
+   -0.307,
+   -0.14
+  ],
+  "onsets_counted": 502,
+  "recovery": 0.328,
+  "harmonics_weighted": 1.91,
+  "by_dial": {
+   "0": 0.017,
+   "1": 0.018,
+   "2": 0.077,
+   "3": 0.163,
+   "4": 0.183,
+   "5": 0.213,
+   "6": 0.215,
+   "7": 0.253,
+   "8": 0.314,
+   "9": 0.398,
+   "10": 0.432
+  }
+ },
+ "no sensitisation": {
+  "level": 0.265,
+  "onsets": 0.745,
+  "onsets_mean": -0.265,
+  "onset_frames_rms": [
+   0.821,
+   0.807,
+   0.581
+  ],
+  "onset_frames_mean": [
+   -0.178,
+   -0.384,
+   -0.234
+  ],
+  "onsets_counted": 502,
+  "recovery": 0.357,
+  "harmonics_weighted": 1.84,
+  "by_dial": {
+   "0": 0.017,
+   "1": 0.018,
+   "2": 0.08,
+   "3": 0.173,
+   "4": 0.203,
+   "5": 0.239,
+   "6": 0.241,
+   "7": 0.279,
+   "8": 0.343,
+   "9": 0.427,
+   "10": 0.447
+  }
+ },
+ "no quick part": {
+  "level": 0.242,
+  "onsets": 0.691,
+  "onsets_mean": -0.08,
+  "onset_frames_rms": [
+   0.801,
+   0.718,
+   0.523
+  ],
+  "onset_frames_mean": [
+   0.013,
+   -0.184,
+   -0.07
+  ],
+  "onsets_counted": 502,
+  "recovery": 0.336,
+  "harmonics_weighted": 2.42,
+  "by_dial": {
+   "0": 0.017,
+   "1": 0.018,
+   "2": 0.079,
+   "3": 0.164,
+   "4": 0.182,
+   "5": 0.209,
+   "6": 0.208,
+   "7": 0.244,
+   "8": 0.309,
+   "9": 0.397,
+   "10": 0.42
+  }
+ },
+ "cell a pure resistor (no voltage effect)": {
+  "level": 0.237,
+  "onsets": 0.688,
+  "onsets_mean": -0.116,
+  "onset_frames_rms": [
+   0.777,
+   0.738,
+   0.523
+  ],
+  "onset_frames_mean": [
+   -0.018,
+   -0.233,
+   -0.098
+  ],
+  "onsets_counted": 502,
+  "recovery": 0.325,
+  "harmonics_weighted": 4.36,
+  "by_dial": {
+   "0": 0.017,
+   "1": 0.018,
+   "2": 0.058,
+   "3": 0.161,
+   "4": 0.179,
+   "5": 0.207,
+   "6": 0.207,
+   "7": 0.243,
+   "8": 0.305,
+   "9": 0.388,
+   "10": 0.412
+  }
+ },
+ "neither quick part nor voltage effect": {
+  "level": 0.241,
+  "onsets": 0.695,
+  "onsets_mean": -0.039,
+  "onset_frames_rms": [
+   0.804,
+   0.726,
+   0.524
+  ],
+  "onset_frames_mean": [
+   0.11,
+   -0.162,
+   -0.064
+  ],
+  "onsets_counted": 502,
+  "recovery": 0.337,
+  "harmonics_weighted": 4.7,
+  "by_dial": {
+   "0": 0.017,
+   "1": 0.018,
+   "2": 0.059,
+   "3": 0.161,
+   "4": 0.179,
+   "5": 0.206,
+   "6": 0.207,
+   "7": 0.245,
+   "8": 0.311,
+   "9": 0.399,
+   "10": 0.421
+  }
+ },
+ "no treble lift in the first sidechain valve": {
+  "level": 0.352,
+  "onsets": 0.861,
+  "onsets_mean": -0.112,
+  "onset_frames_rms": [
+   0.913,
+   0.924,
+   0.734
+  ],
+  "onset_frames_mean": [
+   -0.075,
+   -0.206,
+   -0.054
+  ],
+  "onsets_counted": 502,
+  "recovery": 0.45,
+  "harmonics_weighted": 1.94,
+  "by_dial": {
+   "0": 0.017,
+   "1": 0.018,
+   "2": 0.078,
+   "3": 0.153,
+   "4": 0.224,
+   "5": 0.298,
+   "6": 0.343,
+   "7": 0.416,
+   "8": 0.484,
+   "9": 0.573,
+   "10": 0.584
+  }
+ },
+ "driver limits abruptly (knee 12)": {
+  "level": 0.383,
+  "onsets": 1.063,
+  "onsets_mean": -0.669,
+  "onset_frames_rms": [
+   1.159,
+   1.173,
+   0.819
+  ],
+  "onset_frames_mean": [
+   -0.692,
+   -0.805,
+   -0.511
+  ],
+  "onsets_counted": 502,
+  "recovery": 0.484,
+  "harmonics_weighted": 1.88,
+  "by_dial": {
+   "0": 0.017,
+   "1": 0.018,
+   "2": 0.075,
+   "3": 0.167,
+   "4": 0.208,
+   "5": 0.269,
+   "6": 0.318,
+   "7": 0.403,
+   "8": 0.487,
+   "9": 0.64,
+   "10": 0.743
+  }
+ },
+ "no middle trap": {
+  "level": 0.292,
+  "onsets": 0.967,
+  "onsets_mean": -0.499,
+  "onset_frames_rms": [
+   0.898,
+   1.117,
+   0.865
+  ],
+  "onset_frames_mean": [
+   -0.092,
+   -0.766,
+   -0.638
+  ],
+  "onsets_counted": 502,
+  "recovery": 0.44,
+  "harmonics_weighted": 1.77,
+  "by_dial": {
+   "0": 0.017,
+   "1": 0.018,
+   "2": 0.079,
+   "3": 0.17,
+   "4": 0.209,
+   "5": 0.268,
+   "6": 0.292,
+   "7": 0.342,
+   "8": 0.394,
+   "9": 0.457,
+   "10": 0.47
+  }
+ },
+ "no fast store": {
+  "level": 0.293,
+  "onsets": 1.291,
+  "onsets_mean": -0.732,
+  "onset_frames_rms": [
+   1.788,
+   1.131,
+   0.722
+  ],
+  "onset_frames_mean": [
+   -1.27,
+   -0.671,
+   -0.253
+  ],
+  "onsets_counted": 502,
+  "recovery": 0.425,
+  "harmonics_weighted": 3.25,
+  "by_dial": {
+   "0": 0.017,
+   "1": 0.018,
+   "2": 0.103,
+   "3": 0.265,
+   "4": 0.316,
+   "5": 0.334,
+   "6": 0.316,
+   "7": 0.315,
+   "8": 0.345,
+   "9": 0.401,
+   "10": 0.418
+  }
+ }
+}

@@ -190,6 +190,15 @@ public:
         charge = other.charge;
     }
 
+    /** Only the photocell's state, for a path that has been running on the same sound: its filters and its
+        panel, which swing with the sound itself, keep their own. */
+    void copyPhotocell(const ControlPath& other) noexcept
+    {
+        cell.copyState(other.cell);
+        conductance = other.conductance;
+        bending = other.bending;
+    }
+
     Cell cell;
 
 private:

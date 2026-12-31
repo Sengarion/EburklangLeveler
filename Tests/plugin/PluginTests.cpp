@@ -336,7 +336,7 @@ TEST_CASE("Oversampling waits for the transport to stop, and the reduction carri
     const float before = p.getGainReductionReading();
 
     transport.playing = false;
-    run(p, loud, 4800, 480);
+    run(p, loud, 19200, 480); // both engines run side by side for a while (TransitionTests.cpp)
     p.updateFromMessageThread();
     CHECK_FALSE(p.isOversamplingPending());
     CHECK(p.getActiveEngine() == 1);

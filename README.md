@@ -7,15 +7,17 @@ A free, open-source optical levelling amplifier for macOS, Windows and Linux (VS
 **This is an early version.** It passes its tests, but nobody has used it in real projects yet, and its sound may still change between
 versions. Reports are welcome under Issues.
 
-- **Gain reduction fitted to recordings of a real unit.** At dial positions that weren't used for fitting, the level is within 0.27 dB RMS
-  (median 0.12 dB); with a few constants of its own a [second unit](docs/DEEP_REDUCTION.md) is matched within 0.20 dB. These
-  positions did help to choose between versions, so the numbers are somewhat optimistic.
-  [Accuracy and limits](docs/ACCURACY_AND_LIMITS.md) says what that does and doesn't show.
+- **Gain reduction fitted to recordings of a real unit.** On other recordings of the same unit the finished plugin's level is within 0.26 dB RMS (median 0.07 dB,
+  above 15 Hz), with nothing adjusted. Earlier versions had been scored on those recordings, so this isn't a blind test.
+- **Units differ.** A second recorded unit reacts 10.8 dB less strongly, or was recorded at another level. With the dial matched to it the model is within 0.26 dB, without
+  it 4.5 dB off: don't expect a hardware setting to carry over by its number. [Validation](docs/VALIDATION.md) has all figures, and
+  [Accuracy and limits](docs/ACCURACY_AND_LIMITS.md) says what they do and don't show.
 - **Distortion** compared with recorded sweeps, in size and phase: the third harmonic is within about 2 dB, the second one
   within about 4 dB at heavy settings.
 - **Frequency response** measured from the recordings: without compression the waveform is within -54 dB of the unit's.
 - **Attenuator and output amplifier** calculated from the published schematic.
-- **Light on the processor:** stereo at 4x oversampling takes less than 1 % of one core of a recent Mac.
+- **Light on the processor:** a stereo track at 4x oversampling takes about 1 % of one core of a recent Mac (0.8 to 1.1 % on two Apple Silicon machines, 48 kHz;
+  2x about 0.6 %, 8x about 2 %). [How that was measured](docs/ARCHITECTURE.md#processor-load).
 - **Five photocell models** compared on the same recordings: [Measurements](docs/MEASUREMENTS.md).
 
 ## Requirements
@@ -32,8 +34,32 @@ Privacy & Security. INSTALL.txt in the download explains the steps.
 
 ## Controls
 
-Peak Reduction, Gain, Compress or Limit, stereo (linked or separate), meter (gain reduction or output) and oversampling (2x, 4x, 8x). A stereo
-track runs through two units, linked as the original's schematic shows it. Turn up Peak Reduction until the meter moves, then set the level with Gain.
+Turn up Peak Reduction until the meter moves, then set the level with Gain. That is all most tracks need.
+
+| Control | What it does |
+|---|---|
+| **Peak Reduction** (0 to 100) | How much the unit reduces. It drives the sidechain harder; there is no separate threshold or ratio |
+| **Gain** (-20 to +40 dB) | The level afterwards. It doesn't change the reduction |
+| **Compress / Limit** | Limit flattens the curve at heavy settings: up to a few dB more reduction |
+| **Linked / Separate** | See below. Linked is the default |
+| **Meter** | Gain reduction, or output level with 0 VU at -18 dBFS |
+| **Oversampling** | 4x is recommended. 2x saves processor load, 8x is for the most demanding cases |
+
+### Stereo: what Linked does
+
+A stereo track runs through two units. **Linked** joins them the way the original's schematic does: both hear the *mean* of left and right and are reduced alike,
+so the image stays where it is. This has two consequences that differ from most modern compressors:
+
+- A sound on **one side only** counts half, so it is reduced less than the same sound in the middle.
+- Sounds of **opposite polarity cancel**. Very wide material, or a track with one channel inverted, may hardly be reduced at all, however loud it is.
+
+If a wide track doesn't react as it should, choose **Separate**: each channel then follows its own level, and the image can move a little.
+
+### Oversampling: what is running
+
+The processing rate stays within 384 kHz. At 96 kHz the most is therefore 4x, at 192 kHz 2x, and at 384 kHz the model runs at the session's own rate. When something
+other than your choice is running, the plugin says so next to the buttons, and why: the sample rate allows no more, or the change waits until playback stops. While playback
+is stopped, a change is made without interrupting what you hear.
 
 ## Build and test
 
@@ -72,7 +98,8 @@ On Windows, configure in an x64 developer prompt and add `-DCMAKE_C_COMPILER=cla
 ## Documents
 
 [Circuit](docs/CIRCUIT.md), [photocell model](docs/OPTICAL_MODEL.md), [code structure](docs/ARCHITECTURE.md),
-[recordings and how to get them](docs/DATASET_SOURCE.md), [open questions](docs/RESEARCH.md). No recordings are included here.
+[recordings and how to get them](docs/DATASET_SOURCE.md), [validation of the frozen model](docs/VALIDATION.md),
+[hypotheses about the circuit, tested](docs/HYPOTHESES.md), [open questions](docs/RESEARCH.md). No recordings are included here.
 
 ## Licence
 
