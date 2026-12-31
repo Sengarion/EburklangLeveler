@@ -10,7 +10,6 @@
 #include "PluginProcessor.h"
 #include "TestPlayHead.h"
 
-#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
@@ -30,13 +29,14 @@ void* counted(std::size_t size, std::size_t alignment)
     if (armed.load(std::memory_order_relaxed))
         allocations.fetch_add(1, std::memory_order_relaxed);
 
-#ifdef _WIN32
-    void* p = _aligned_malloc(size == 0 ? 1 : size, std::max(alignment, alignof(std::max_align_t)));
-#else
     void* p = nullptr;
 
     if (alignment <= alignof(std::max_align_t))
         p = std::malloc(size == 0 ? 1 : size);
+#ifdef _WIN32
+    else
+        p = _aligned_malloc(size, alignment);
+#else
     else if (posix_memalign(&p, alignment, size) != 0)
         p = nullptr;
 #endif
@@ -47,13 +47,16 @@ void* counted(std::size_t size, std::size_t alignment)
     return p;
 }
 
-void release(void* p) noexcept
+// Ordinary memory must come from malloc and go to free: Windows' libraries mix those with new and delete.
+void releaseAligned(void* p, std::size_t alignment) noexcept
 {
 #ifdef _WIN32
-    _aligned_free(p);
+    if (alignment > alignof(std::max_align_t))
+        return _aligned_free(p);
 #else
-    std::free(p);
+    static_cast<void>(alignment);
 #endif
+    std::free(p);
 }
 } // namespace
 
@@ -61,14 +64,14 @@ void* operator new(std::size_t size) { return counted(size, 1); }
 void* operator new[](std::size_t size) { return counted(size, 1); }
 void* operator new(std::size_t size, std::align_val_t a) { return counted(size, static_cast<std::size_t>(a)); }
 void* operator new[](std::size_t size, std::align_val_t a) { return counted(size, static_cast<std::size_t>(a)); }
-void operator delete(void* p) noexcept { release(p); }
-void operator delete[](void* p) noexcept { release(p); }
-void operator delete(void* p, std::size_t) noexcept { release(p); }
-void operator delete[](void* p, std::size_t) noexcept { release(p); }
-void operator delete(void* p, std::align_val_t) noexcept { release(p); }
-void operator delete[](void* p, std::align_val_t) noexcept { release(p); }
-void operator delete(void* p, std::size_t, std::align_val_t) noexcept { release(p); }
-void operator delete[](void* p, std::size_t, std::align_val_t) noexcept { release(p); }
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete[](void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
+void operator delete(void* p, std::align_val_t a) noexcept { releaseAligned(p, static_cast<std::size_t>(a)); }
+void operator delete[](void* p, std::align_val_t a) noexcept { releaseAligned(p, static_cast<std::size_t>(a)); }
+void operator delete(void* p, std::size_t, std::align_val_t a) noexcept { releaseAligned(p, static_cast<std::size_t>(a)); }
+void operator delete[](void* p, std::size_t, std::align_val_t a) noexcept { releaseAligned(p, static_cast<std::size_t>(a)); }
 
 TEST_CASE("Processing allocates nothing while every control moves", "[realtime]")
 {

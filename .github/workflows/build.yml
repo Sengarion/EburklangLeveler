@@ -1,11 +1,12 @@
 # Builds, tests, packs and validates Lustre Leveler for Windows and Linux. The downloads are under the run's
-# Artifacts; publishing them in a release is done by hand. The macOS package comes from
-# tools/release/package.sh on a Mac.
+# Artifacts. A version tag also puts them in a draft release; adding the macOS package (tools/release/package.sh on
+# a Mac) and publishing are done by hand.
 name: Build
 
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -69,3 +70,24 @@ jobs:
           expect pluginval.zip ${{ matrix.pluginval_sum }}
           cd ..
           tools/release/validate.sh check out
+
+  draft:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: out, merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd out
+          for file in LustreLeveler-*.sha256; do sha256sum -c "$file"; done
+          cat LustreLeveler-*.sha256
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease --title "Lustre Leveler ${GITHUB_REF_NAME#v}" \
+            --notes "Draft: add the macOS package, the notes and the checksums." LustreLeveler-*.zip LustreLeveler-*.tar.gz
