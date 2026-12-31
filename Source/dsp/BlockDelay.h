@@ -10,7 +10,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace orlumeleveler::dsp
+namespace eburklangleveler::dsp
 {
 class BlockDelay
 {
@@ -46,4 +46,4 @@ private:
     std::size_t past = 0;
     std::ptrdiff_t block = 0;
 };
-} // namespace orlumeleveler::dsp
+} // namespace eburklangleveler::dsp

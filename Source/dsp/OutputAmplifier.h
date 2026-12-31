@@ -18,7 +18,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace orlumeleveler::dsp
+namespace eburklangleveler::dsp
 {
 struct OutputAmplifierConstants
 {
@@ -119,4 +119,4 @@ private:
     double feedback = 0.0, smallSignalGain = 1.0;
     std::vector<double> table;
 };
-} // namespace orlumeleveler::dsp
+} // namespace eburklangleveler::dsp

@@ -5,7 +5,7 @@
 
 // Two or eight doubles that behave like one number, so the same template runs one model, both channels
 // of a stereo signal, or eight parameter sets side by side (the fitting tool). Plain Clang/GCC vectors. No JUCE in
-// Source/dsp/. The log and exp polynomials follow Orlume TX's FastMath.h; LanesTests checks them
+// Source/dsp/. The log and exp polynomials follow Eburklang TX's FastMath.h; LanesTests checks them
 // against the maths library. Needs normal floating-point rules: don't build with -ffast-math.
 
 #include <bit>
@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <type_traits>
 
-namespace orlumeleveler::dsp
+namespace eburklangleveler::dsp
 {
 typedef double Lanes __attribute__((vector_size(64)));
 typedef std::int64_t LaneBits __attribute__((vector_size(64)));
@@ -120,4 +120,4 @@ inline T exponential(T v) noexcept
     // Shifted as unsigned numbers would be: the bits above the exponent fall off the top.
     return p * std::bit_cast<T>((std::bit_cast<Bits>(t) + 1023) << 52);
 }
-} // namespace orlumeleveler::dsp
+} // namespace eburklangleveler::dsp

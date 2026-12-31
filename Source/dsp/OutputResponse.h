@@ -22,7 +22,7 @@
 #include <complex>
 #include <numbers>
 
-namespace orlumeleveler::dsp
+namespace eburklangleveler::dsp
 {
 struct OutputResponseParams
 {
@@ -108,4 +108,4 @@ private:
     double pass = 1.0, keep = 1.0, tap0 = 1.0, tap1 = 0.0, tap2 = 0.0, lead0 = 0.0, lead1 = 0.0, lead2 = 0.0;
     T before{}, passed{}, x1{}, x2{};
 };
-} // namespace orlumeleveler::dsp
+} // namespace eburklangleveler::dsp

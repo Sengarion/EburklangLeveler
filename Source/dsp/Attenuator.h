@@ -19,7 +19,7 @@
 
 #include "Lanes.h"
 
-namespace orlumeleveler::dsp
+namespace eburklangleveler::dsp
 {
 enum class Mode
 {
@@ -113,4 +113,4 @@ private:
     double between = 0.0;
     double darkAudio = 1.0;
 };
-} // namespace orlumeleveler::dsp
+} // namespace eburklangleveler::dsp

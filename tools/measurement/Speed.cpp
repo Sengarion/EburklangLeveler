@@ -13,7 +13,7 @@
 #include <random>
 #include <vector>
 
-using namespace orlumeleveler::dsp;
+using namespace eburklangleveler::dsp;
 
 namespace
 {

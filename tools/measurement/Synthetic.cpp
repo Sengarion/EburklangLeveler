@@ -20,7 +20,7 @@
 #include <sstream>
 #include <thread>
 
-using namespace orlumeleveler::dsp;
+using namespace eburklangleveler::dsp;
 
 namespace
 {

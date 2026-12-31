@@ -10,7 +10,7 @@
 #include <cmath>
 #include <numbers>
 
-using orlumeleveler::dsp::SlidingDelay;
+using eburklangleveler::dsp::SlidingDelay;
 
 TEST_CASE("A whole-sample delay is exact, down to none at all", "[delay]")
 {

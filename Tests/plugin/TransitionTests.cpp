@@ -23,7 +23,7 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-namespace params = orlumeleveler::params;
+namespace params = eburklangleveler::params;
 
 namespace
 {
@@ -65,7 +65,7 @@ struct Host
 
             out.insert(out.end(), buffer.getReadPointer(0), buffer.getReadPointer(0) + block);
 
-            if ((sinceTick += block) >= rate / OrlumeLevelerProcessor::ticksPerSecond)
+            if ((sinceTick += block) >= rate / EburklangLevelerProcessor::ticksPerSecond)
             {
                 sinceTick = 0;
                 p.updateFromMessageThread();
@@ -73,8 +73,8 @@ struct Host
         }
     }
 
-    orlumeleveler::test::TestPlayHead transport;
-    OrlumeLevelerProcessor p;
+    eburklangleveler::test::TestPlayHead transport;
+    EburklangLevelerProcessor p;
     double rate;
     int block, made = 0, sinceTick = 0;
     bool bypassed = false;
@@ -158,7 +158,7 @@ TEST_CASE("Live sound keeps its level through every oversampling change while th
     host.run(0.6);
     checkSteady(host, start, level);
     CHECK_FALSE(host.p.isOversamplingPending());
-    CHECK(host.p.getActiveEngine() == OrlumeLevelerProcessor::engineFor(rate, to));
+    CHECK(host.p.getActiveEngine() == EburklangLevelerProcessor::engineFor(rate, to));
 }
 
 TEST_CASE("The gain reduction and the sound carry on: after a change it is as if the new factor had always run", "[transition]")

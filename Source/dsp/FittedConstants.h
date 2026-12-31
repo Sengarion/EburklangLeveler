@@ -14,7 +14,7 @@
 
 #include <array>
 
-namespace orlumeleveler::dsp
+namespace eburklangleveler::dsp
 {
 struct FittedConstants
 {
@@ -69,4 +69,4 @@ struct FittedConstants
     /** MEASURED at Peak Reduction 0, not fitted. */
     static constexpr OutputResponseParams output() { return {4.0, 0.27, 1.24}; }
 };
-} // namespace orlumeleveler::dsp
+} // namespace eburklangleveler::dsp

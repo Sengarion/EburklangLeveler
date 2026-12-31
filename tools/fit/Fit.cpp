@@ -62,7 +62,7 @@
 #include <thread>
 #include <vector>
 
-namespace dsp = orlumeleveler::dsp;
+namespace dsp = eburklangleveler::dsp;
 
 namespace
 {

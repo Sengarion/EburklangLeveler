@@ -21,7 +21,7 @@
 #include <iostream>
 #include <thread>
 
-using namespace orlumeleveler::dsp;
+using namespace eburklangleveler::dsp;
 
 namespace
 {

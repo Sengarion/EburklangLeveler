@@ -31,11 +31,11 @@
     is reported from the message thread.
 
     Only the audio thread touches the engines after prepareToPlay(), so neither side ever waits. */
-class OrlumeLevelerProcessor : public juce::AudioProcessor, private juce::Timer
+class EburklangLevelerProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
-    OrlumeLevelerProcessor();
-    ~OrlumeLevelerProcessor() override;
+    EburklangLevelerProcessor();
+    ~EburklangLevelerProcessor() override;
 
     void prepareToPlay(double sampleRate, int maximumBlockSize) override;
     void releaseResources() override;
@@ -120,8 +120,8 @@ public:
     static constexpr int ticksPerSecond = 20;
 
 private:
-    using Pair = orlumeleveler::dsp::Pair;
-    using Engine = orlumeleveler::dsp::StereoReferenceLeveler;
+    using Pair = eburklangleveler::dsp::Pair;
+    using Engine = eburklangleveler::dsp::StereoReferenceLeveler;
 
     static constexpr std::size_t maxChunk = static_cast<std::size_t>(maxChunkSize);
     using Block = std::array<std::array<float, maxChunk>, 2>;
@@ -185,10 +185,10 @@ private:
     float lastPeakReduction = -1.0f; ///< the dial position controls.sidechainGain was worked out for
     bool firstBlock = true;
 
-    std::array<orlumeleveler::dsp::BlockDelay, 2> dryDelay;
-    std::array<orlumeleveler::dsp::SlidingDelay, 2> presentSlide, nextSlide;
+    std::array<eburklangleveler::dsp::BlockDelay, 2> dryDelay;
+    std::array<eburklangleveler::dsp::SlidingDelay, 2> presentSlide, nextSlide;
     Block dry{}, gains{}, other{};
-    std::array<orlumeleveler::dsp::VUMeterBallistics, 2> gainNeedle, outputNeedle;
+    std::array<eburklangleveler::dsp::VUMeterBallistics, 2> gainNeedle, outputNeedle;
 
     std::atomic<float> gainReductionDb{0.0f}, gainReading{0.0f}, outputReading{-120.0f};
 
@@ -211,8 +211,8 @@ private:
     juce::uint32 lastProcessCalls = 0;
     int idleTicks = 0, restartRequestedFor = -1;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OrlumeLevelerProcessor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EburklangLevelerProcessor)
 };
 
 // With less alignment a Pair crashes on Windows.
-static_assert(alignof(OrlumeLevelerProcessor) >= alignof(orlumeleveler::dsp::Pair));
+static_assert(alignof(EburklangLevelerProcessor) >= alignof(eburklangleveler::dsp::Pair));

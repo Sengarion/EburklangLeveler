@@ -14,7 +14,7 @@
 #include <random>
 #include <vector>
 
-using namespace orlumeleveler::dsp;
+using namespace eburklangleveler::dsp;
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
 

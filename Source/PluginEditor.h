@@ -29,7 +29,7 @@ public:
 class VuMeter : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    explicit VuMeter(OrlumeLevelerProcessor&);
+    explicit VuMeter(EburklangLevelerProcessor&);
 
     void paint(juce::Graphics&) override;
 
@@ -42,7 +42,7 @@ public:
     float getVu() const noexcept { return vu; }
 
 private:
-    OrlumeLevelerProcessor& processor;
+    EburklangLevelerProcessor& processor;
     std::atomic<float>& which;
     float vu = -100.0f;
     bool showsOutput = false;
@@ -62,18 +62,18 @@ private:
     std::unique_ptr<juce::ParameterAttachment> attachment;
 };
 
-class OrlumeLevelerEditor : public juce::AudioProcessorEditor, private juce::Timer
+class EburklangLevelerEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    explicit OrlumeLevelerEditor(OrlumeLevelerProcessor&);
-    ~OrlumeLevelerEditor() override;
+    explicit EburklangLevelerEditor(EburklangLevelerProcessor&);
+    ~EburklangLevelerEditor() override;
 
     void paint(juce::Graphics&) override;
     void resized() override;
 
     /** Two short lines: what runs and what it waits for, and what the sample rate allows. Empty when the
         chosen factor is running. */
-    static juce::String describe(const OrlumeLevelerProcessor::OversamplingStatus&);
+    static juce::String describe(const EburklangLevelerProcessor::OversamplingStatus&);
 
     static constexpr int baseWidth = 720, baseHeight = 364;
 
@@ -83,7 +83,7 @@ private:
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
 
-    OrlumeLevelerProcessor& plugin;
+    EburklangLevelerProcessor& plugin;
     LevelerLook look;
     juce::Component content; ///< laid out at the base size, then scaled as a whole
     juce::Slider peakReduction, gain;
@@ -93,5 +93,5 @@ private:
     SliderAttachment peakReductionAttachment, gainAttachment;
     juce::TooltipWindow tooltips{this, 700};
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OrlumeLevelerEditor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EburklangLevelerEditor)
 };

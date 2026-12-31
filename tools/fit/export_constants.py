@@ -34,7 +34,7 @@ print(f"""// SPDX-FileCopyrightText: 2026 Holtackers
 
 #include <array>
 
-namespace orlumeleveler::dsp
+namespace eburklangleveler::dsp
 {{
 struct FittedConstants
 {{
@@ -75,4 +75,4 @@ struct FittedConstants
     /** MEASURED at Peak Reduction 0, not fitted. */
     static constexpr OutputResponseParams output() {{ return {{{n('coupling')}, {n('rise10')}, {n('rise20')}}}; }}
 }};
-}} // namespace orlumeleveler::dsp""")
+}} // namespace eburklangleveler::dsp""")

@@ -16,7 +16,7 @@
 #include <cstdio>
 #include <numbers>
 
-using namespace orlumeleveler::dsp;
+using namespace eburklangleveler::dsp;
 using C = OutputAmplifierConstants;
 
 struct Variant

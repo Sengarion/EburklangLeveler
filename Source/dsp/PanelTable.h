@@ -17,7 +17,7 @@
 #include <cstdint>
 #include <limits>
 
-namespace orlumeleveler::dsp
+namespace eburklangleveler::dsp
 {
 constexpr double powerOfTwo(int n) noexcept
 {
@@ -87,4 +87,4 @@ private:
 
     std::array<std::array<double, 4>, static_cast<std::size_t>(size)> segments{};
 };
-} // namespace orlumeleveler::dsp
+} // namespace eburklangleveler::dsp

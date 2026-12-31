@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace params = orlumeleveler::params;
+namespace params = eburklangleveler::params;
 
 const juce::Colour LevelerLook::panel{0xff20352f}, LevelerLook::panelEdge{0xff16251f},
     LevelerLook::ink{0xfff1ead8}, LevelerLook::faintInk{0xffa9b5a6}, LevelerLook::brass{0xffd9a441},
@@ -132,7 +132,7 @@ void LevelerLook::drawButtonText(juce::Graphics& g, juce::TextButton& button, bo
 }
 
 //==============================================================================
-VuMeter::VuMeter(OrlumeLevelerProcessor& p)
+VuMeter::VuMeter(EburklangLevelerProcessor& p)
     : processor(p), which(*p.getValueTreeState().getRawParameterValue(params::meter))
 {
     setTitle("Meter");
@@ -259,7 +259,7 @@ void ChoiceButtons::resized()
 }
 
 //==============================================================================
-OrlumeLevelerEditor::OrlumeLevelerEditor(OrlumeLevelerProcessor& p)
+EburklangLevelerEditor::EburklangLevelerEditor(EburklangLevelerProcessor& p)
     : AudioProcessorEditor(p), plugin(p), meter(p),
       mode(*p.getValueTreeState().getParameter(params::mode), {"COMPRESS", "LIMIT"},
            {"The gentler curve.", "Flattens the curve at heavy settings: up to a few dB more reduction."}),
@@ -328,15 +328,15 @@ OrlumeLevelerEditor::OrlumeLevelerEditor(OrlumeLevelerProcessor& p)
     startTimerHz(30);
 }
 
-void OrlumeLevelerEditor::update()
+void EburklangLevelerEditor::update()
 {
     meter.update();
     oversamplingStatus.setText(describe(plugin.getOversamplingStatus()), juce::dontSendNotification);
 }
 
-juce::String OrlumeLevelerEditor::describe(const OrlumeLevelerProcessor::OversamplingStatus& status)
+juce::String EburklangLevelerEditor::describe(const EburklangLevelerProcessor::OversamplingStatus& status)
 {
-    using Waiting = OrlumeLevelerProcessor::OversamplingStatus::Waiting;
+    using Waiting = EburklangLevelerProcessor::OversamplingStatus::Waiting;
 
     if (status.sampleRate <= 0.0 || (status.running == status.requested && status.waiting == Waiting::Nothing))
         return {};
@@ -364,13 +364,13 @@ juce::String OrlumeLevelerEditor::describe(const OrlumeLevelerProcessor::Oversam
                            : running + ", " + later + "\n" + times(status.allowed) + " is the most at " + rate;
 }
 
-OrlumeLevelerEditor::~OrlumeLevelerEditor()
+EburklangLevelerEditor::~EburklangLevelerEditor()
 {
     stopTimer();
     setLookAndFeel(nullptr);
 }
 
-void OrlumeLevelerEditor::paint(juce::Graphics& g)
+void EburklangLevelerEditor::paint(juce::Graphics& g)
 {
     const float scale = static_cast<float>(getWidth()) / baseWidth;
     g.fillAll(LevelerLook::panel);
@@ -379,16 +379,16 @@ void OrlumeLevelerEditor::paint(juce::Graphics& g)
     g.fillRect(0, 0, baseWidth, 40);
     g.setColour(LevelerLook::ink);
     g.setFont(font(19.0f, true).withExtraKerningFactor(0.06f));
-    g.drawText("ORLUME LEVELER", 20, 0, 320, 40, juce::Justification::centredLeft, false);
+    g.drawText("EBURKLANG LEVELER", 20, 0, 320, 40, juce::Justification::centredLeft, false);
 }
 
-void OrlumeLevelerEditor::resized()
+void EburklangLevelerEditor::resized()
 {
     content.setBounds(0, 0, baseWidth, baseHeight);
     content.setTransform(juce::AffineTransform::scale(static_cast<float>(getWidth()) / baseWidth));
 
-    oversamplingStatus.setBounds(190, 4, 246, 32);
-    oversamplingTitle.setBounds(434, 8, 116, 24);
+    oversamplingStatus.setBounds(204, 4, 246, 32);
+    oversamplingTitle.setBounds(450, 8, 100, 24);
     oversampling.setBounds(550, 8, 150, 24);
 
     gainTitle.setBounds(20, 58, 180, 22);

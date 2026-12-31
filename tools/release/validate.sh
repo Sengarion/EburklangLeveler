@@ -10,7 +10,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 package=$(cd "$2" && pwd)
 cd "$1"
-for file in validator.zip pluginval.zip "$package"/OrlumeLeveler-*.zip "$package"/OrlumeLeveler-*.tar.gz; do
+for file in validator.zip pluginval.zip "$package"/EburklangLeveler-*.zip "$package"/EburklangLeveler-*.tar.gz; do
     if [ -f "$file" ]; then cmake -E tar xf "$file"; fi
 done
 # clap-validator's zips for macOS and Linux hold another archive.
@@ -27,7 +27,7 @@ tool() {
 }
 clap=$(tool clap-validator)
 vst3=$(tool pluginval)
-plugins=$(echo "$PWD"/OrlumeLeveler-*/)
+plugins=$(echo "$PWD"/EburklangLeveler-*/)
 display=()
 case $(uname -s) in
     Linux) display=(xvfb-run -a) ;;
@@ -45,6 +45,6 @@ check() {
     fi
 }
 failed=0
-check clap-validator "$clap" validate "${plugins}Orlume Leveler.clap" || failed=1
-check pluginval "$vst3" --strictness-level 10 --validate-in-process --validate "${plugins}Orlume Leveler.vst3" || failed=1
+check clap-validator "$clap" validate "${plugins}Eburklang Leveler.clap" || failed=1
+check pluginval "$vst3" --strictness-level 10 --validate-in-process --validate "${plugins}Eburklang Leveler.vst3" || failed=1
 exit $failed

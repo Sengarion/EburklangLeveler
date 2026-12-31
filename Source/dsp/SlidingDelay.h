@@ -10,7 +10,7 @@
 #include <array>
 #include <cstddef>
 
-namespace orlumeleveler::dsp
+namespace eburklangleveler::dsp
 {
 class SlidingDelay
 {
@@ -40,4 +40,4 @@ private:
     std::array<float, 64> line{};
     std::size_t at = 0;
 };
-} // namespace orlumeleveler::dsp
+} // namespace eburklangleveler::dsp

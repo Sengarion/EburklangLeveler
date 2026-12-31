@@ -14,7 +14,7 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-namespace params = orlumeleveler::params;
+namespace params = eburklangleveler::params;
 
 namespace
 {
@@ -38,7 +38,7 @@ std::vector<Type*> all(juce::Component& root)
 TEST_CASE("The interface moves the parameters and follows them", "[editor]")
 {
     const juce::ScopedJuceInitialiser_GUI gui;
-    OrlumeLevelerProcessor p;
+    EburklangLevelerProcessor p;
     const std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditor());
     auto& state = p.getValueTreeState();
 
@@ -77,9 +77,9 @@ TEST_CASE("The needle: 0 dB of reduction on 0, half the voltage at half the way"
 
 TEST_CASE("The oversampling that runs, waits or is held back by the sample rate is told apart", "[editor]")
 {
-    using Status = OrlumeLevelerProcessor::OversamplingStatus;
+    using Status = EburklangLevelerProcessor::OversamplingStatus;
     const auto say = [](int requested, int allowed, int running, double rate, Status::Waiting waiting)
-    { return OrlumeLevelerEditor::describe({requested, allowed, running, rate, waiting}); };
+    { return EburklangLevelerEditor::describe({requested, allowed, running, rate, waiting}); };
 
     CHECK(say(4, 4, 4, 48000.0, Status::Waiting::Nothing).isEmpty());
     CHECK(say(8, 4, 4, 96000.0, Status::Waiting::Nothing) == "Running at 4x\nthe most at 96 kHz");
@@ -92,9 +92,9 @@ TEST_CASE("The oversampling that runs, waits or is held back by the sample rate 
 
 TEST_CASE("The processor knows what its oversampling waits for", "[editor]")
 {
-    using Waiting = OrlumeLevelerProcessor::OversamplingStatus::Waiting;
-    orlumeleveler::test::TestPlayHead transport;
-    OrlumeLevelerProcessor p;
+    using Waiting = EburklangLevelerProcessor::OversamplingStatus::Waiting;
+    eburklangleveler::test::TestPlayHead transport;
+    EburklangLevelerProcessor p;
     p.setPlayHead(&transport);
     p.prepareToPlay(96000.0, 256);
     juce::AudioBuffer<float> buffer(2, 256);
@@ -127,14 +127,14 @@ TEST_CASE("The processor knows what its oversampling waits for", "[editor]")
     CHECK((status.running == 2 && status.waiting == Waiting::Nothing));
 }
 
-// ORLUMELEVELER_SNAPSHOT=<file.png> OrlumeLevelerPluginTests "[snapshot]"
+// EBURKLANGLEVELER_SNAPSHOT=<file.png> EburklangLevelerPluginTests "[snapshot]"
 TEST_CASE("Snapshot of the interface (hidden)", "[.][snapshot]")
 {
-    const char* path = std::getenv("ORLUMELEVELER_SNAPSHOT");
+    const char* path = std::getenv("EBURKLANGLEVELER_SNAPSHOT");
     REQUIRE(path != nullptr);
     const juce::ScopedJuceInitialiser_GUI gui;
-    OrlumeLevelerProcessor p;
-    const char* rate = std::getenv("ORLUMELEVELER_SNAPSHOT_RATE"); // 96000 shows the longest status text
+    EburklangLevelerProcessor p;
+    const char* rate = std::getenv("EBURKLANGLEVELER_SNAPSHOT_RATE"); // 96000 shows the longest status text
     p.prepareToPlay(rate != nullptr ? std::atof(rate) : 48000.0, 512);
 
     if (rate != nullptr)

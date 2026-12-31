@@ -15,7 +15,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace orlumeleveler::dsp
+namespace eburklangleveler::dsp
 {
 /** The parallel value of 68k, 100k and 100k: what the photocell sees in Compress. */
 inline constexpr double referenceOhms = 1.0 / (1.0 / 68.0e3 + 1.0 / 100.0e3 + 1.0 / 100.0e3);
@@ -57,9 +57,9 @@ struct SingleStateCell
 };
 
 //==============================================================================
-/** Model B: Orlume Opto's two-stage opto release (TwoStageOpto in its ControlPath.h, at 36898f5),
+/** Model B: Eburklang Opto's two-stage opto release (TwoStageOpto in its ControlPath.h, at 36898f5),
     without the separate fast peak branch its Fix/2A mode adds. It works on gain reduction in dB.
-    The defaults are Orlume Opto's design values. */
+    The defaults are Eburklang Opto's design values. */
 template <typename T = double>
 struct TwoStageCell
 {
@@ -414,4 +414,4 @@ struct TrappingCell
     T capacity[traps]{}, escape[traps]{}, take[traps]{};
     T mobile{}, free{}, slope{}, extra{}, quick{}, ladder[traps]{};
 };
-} // namespace orlumeleveler::dsp
+} // namespace eburklangleveler::dsp

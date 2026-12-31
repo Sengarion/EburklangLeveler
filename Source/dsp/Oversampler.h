@@ -17,7 +17,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace orlumeleveler::dsp
+namespace eburklangleveler::dsp
 {
 /** The part of a half-band filter that takes work: its odd taps, as many as halfLength. T is double,
     or Pair for both channels at once. */
@@ -187,4 +187,4 @@ private:
     int factor;
     std::vector<Stage> stages;
 };
-} // namespace orlumeleveler::dsp
+} // namespace eburklangleveler::dsp

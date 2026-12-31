@@ -14,7 +14,7 @@
 
 TEST_CASE("States saved by Lustre Leveler load whole", "[state][legacy]")
 {
-    const auto files = juce::File(ORLUMELEVELER_LEGACY_STATES).findChildFiles(juce::File::findFiles, false, "*.xml");
+    const auto files = juce::File(EBURKLANGLEVELER_LEGACY_STATES).findChildFiles(juce::File::findFiles, false, "*.xml");
     REQUIRE(files.size() == 5);
 
     for (const auto& file : files)
@@ -25,7 +25,7 @@ TEST_CASE("States saved by Lustre Leveler load whole", "[state][legacy]")
         juce::MemoryBlock data;
         juce::AudioProcessor::copyXmlToBinary(*saved, data);
 
-        OrlumeLevelerProcessor processor;
+        EburklangLevelerProcessor processor;
         REQUIRE(processor.restoreState(data.getData(), static_cast<int>(data.getSize())));
 
         int parameters = 0;

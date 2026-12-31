@@ -10,7 +10,7 @@
 #include <complex>
 #include <numbers>
 
-using namespace orlumeleveler::dsp;
+using namespace eburklangleveler::dsp;
 using Catch::Matchers::WithinAbs;
 
 namespace
