@@ -51,8 +51,9 @@ wrong.
 | The same model, compared above 15 Hz | 0.334 | 0.232 | 0.442 |
 | With change 7, compared above 15 Hz | 0.329 | 0.221 | 0.422 |
 | With change 8, compared above 15 Hz | 0.298 | 0.206 | 0.324 |
-| **Model E as it is now** (change 9), compared above 15 Hz | **0.297** | **0.207** | **0.332** |
-| The same, everything compared | 0.353 | - | - |
+| With change 9, compared above 15 Hz | 0.297 | 0.207 | 0.332 |
+| **Model E as it is now** (change 10), compared above 15 Hz | **0.296** | **0.206** | **0.330** |
+| The same, everything compared | 0.352 | - | - |
 
 ## Final score (once, scored version of model E)
 
@@ -69,7 +70,7 @@ wrong.
 
 ## Changed after the final score
 
-Nine changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
+Ten changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
 version before them. Their effect was judged on the choice sets only (last row of the table before).
 
 1. The sidechain's low-pass keeps its shape near the top of the band, so high frequencies are reduced alike at every sample rate.
@@ -87,6 +88,8 @@ version before them. Their effect was judged on the choice sets only (last row o
    grows with the field, another exponent, a leak faster than a second. The harmonics' weight went from 0.01 to 0.02.
 9. The panel's current is larger one way than the other; the driver valve's asymmetry is gone. It leaves the levels as they were and brings the second harmonic from
    11 to 14 dB off to 3 to 4 dB at Peak Reduction 8 to 10.
+10. The photocell's voltage effect follows the cube root of its conductance instead of the square root. Levels as before; third harmonic at positions 2 and 3 from 6.4
+   and 4.1 dB off to 3.3 and 1.7.
 
 ## Repeat it
 

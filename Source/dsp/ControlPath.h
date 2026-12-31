@@ -53,7 +53,7 @@ struct SidechainParams
     T asymmetry = splat<T>(1.0);
 
     /** The photocell isn't a pure resistor: it conducts better the more voltage lies across it. Its
-        conductance u grows by nonOhmic sqrt(u) |v|, v being the voltage across it in units of the
+        conductance u grows by nonOhmic cbrt(u) |v|, v being the voltage across it in units of the
         input's full scale. Read straight from the recordings' waveforms (docs/OPTICAL_MODEL.md). */
     T nonOhmic{};
 
@@ -124,7 +124,7 @@ public:
         conductance = cell.process(sidechain.asInModelsAToD ? lightInModelsAToD(drive) : light(drive));
         advance(v, drive);
         const T gain = nodes.audio * inverseDark;
-        bending = sidechain.nonOhmic * squareRoot(conductance) * gain; // the gain moves far slower than x
+        bending = sidechain.nonOhmic * look(cubeRoot, conductance) * gain; // the gain moves far slower than x
         return gain;
     }
 
@@ -163,12 +163,26 @@ private:
         if constexpr (!tabulated)
             return limitedFormula(drive);
         else
+            return drive * look(limit, drive);
+    }
+
+    /** The table at every lane of x. */
+    template <typename Table>
+    static T look(const Table& table, T x) noexcept
+    {
+        if constexpr (std::is_same_v<T, Lanes>)
         {
-            if constexpr (Vector<T>)
-                return drive * T{limit.at(drive[0]), limit.at(drive[1])};
-            else
-                return drive * limit.at(drive);
+            T y{};
+
+            for (std::size_t i = 0; i < sizeof(T) / sizeof(double); ++i)
+                y[i] = table.at(x[i]);
+
+            return y;
         }
+        else if constexpr (Vector<T>)
+            return T{table.at(x[0]), table.at(x[1])};
+        else
+            return table.at(x);
     }
 
     T luminescence(T field) const noexcept
@@ -179,12 +193,12 @@ private:
         else
         {
             // Without a branch: the sign changes too often to be guessed.
-            const auto look = [this](double f) { return glow[std::signbit(f) ? 1 : 0].at(f); };
+            const auto bright = [this](double f) { return glow[std::signbit(f) ? 1 : 0].at(f); };
 
             if constexpr (Vector<T>)
-                return T{look(field[0]), look(field[1])};
+                return T{bright(field[0]), bright(field[1])};
             else
-                return look(field);
+                return bright(field);
         }
     }
 
@@ -202,6 +216,8 @@ private:
     /** Both lanes of a Pair share their constants. */
     void fillTables() noexcept
     {
+        cubeRoot.prepare([](double u) { return std::cbrt(u) - std::cbrt(powerOfTwo(-30)); }); // 0 at 0
+
         if constexpr (tabulated)
         {
             const auto first = [](T v)
@@ -213,7 +229,7 @@ private:
             };
             limit.prepare([&](double d) { return first(limitedFormula(splat<T>(d))) / d; });
             // Less the 1e-20 or so at the table's foot, so that silence is really dark.
-            const double foot = first(luminescenceFormula(splat<T>(PanelTable::least)));
+            const double foot = first(luminescenceFormula(splat<T>(PanelTable<>::least)));
             const double more = first(sidechain.asymmetry);
             glow[0].prepare([&](double d) { return (first(luminescenceFormula(splat<T>(d))) - foot) * more; });
             glow[1].prepare([&](double d) { return (first(luminescenceFormula(splat<T>(d))) - foot) / more; });
@@ -238,7 +254,8 @@ private:
     };
 
     SidechainParams<T> sidechain;
-    using Table = std::conditional_t<tabulated, PanelTable, Nothing>;
+    using Table = std::conditional_t<tabulated, PanelTable<>, Nothing>;
+    PanelTable<-30, 10> cubeRoot; ///< of a conductance
     Table limit;
     std::array<Table, 2> glow; ///< field up, field down
     T between{}, inverseDark = splat<T>(1.0 / Attenuator().darkAudioGain());

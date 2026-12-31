@@ -3,8 +3,8 @@
 
 #pragma once
 
-// A smooth function of a positive number as a table, for the driver valve's limit and the panel's
-// brightness: roots, divisions and an exponential that the light loop would otherwise wait for at every
+// A smooth function of a positive number as a table, for the driver valve's limit, the panel's
+// brightness and the photocell's cube root: roots, divisions and an exponential that the light loop would otherwise wait for at every
 // sample. ControlPath.h has the formulas; its tests compare the two. No JUCE in Source/dsp/.
 
 #include "Lanes.h"
@@ -19,10 +19,25 @@
 
 namespace lustreleveler::dsp
 {
+constexpr double powerOfTwo(int n) noexcept
+{
+    double v = 1.0;
+
+    for (; n > 0; --n)
+        v *= 2.0;
+
+    for (; n < 0; ++n)
+        v *= 0.5;
+
+    return v;
+}
+
+/** From 2^lowest to 2^highest. The defaults suit the drive and the field. */
+template <int lowest = -5, int highest = 21>
 class PanelTable
 {
 public:
-    static constexpr double least = 0.03125, most = 2097151.0;
+    static constexpr double least = powerOfTwo(lowest), most = powerOfTwo(highest);
 
     /** The table runs evenly through the octaves, from far below any light to more drive than the
         loudest input makes. The function stays level outside it. */
@@ -40,7 +55,8 @@ public:
         segments.back() = {f(most), 0.0, 0.0, 0.0};
     }
 
-    /** For x of either sign: the function of its size. */
+    /** For x of either sign: the function of its size, up to 1e150. (The path holds its input, so that
+        nothing comes near that.) */
     double at(double x) const noexcept
     {
         // The exponent and the first bits of the fraction are the segment. Held inside the table as a
@@ -65,7 +81,7 @@ private:
     }
 
     static constexpr int stepBits = 5, steps = 1 << stepBits, shift = 52 - stepBits;
-    static constexpr int lowest = -5, highest = 21, size = (highest - lowest) * steps;
+    static constexpr int size = (highest - lowest) * steps;
     static constexpr std::int64_t first = static_cast<std::int64_t>(1023 + lowest) << stepBits;
     static constexpr std::int64_t signBit = std::numeric_limits<std::int64_t>::min();
 

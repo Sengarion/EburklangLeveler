@@ -8,11 +8,11 @@ Working title. A free, open-source model of a classic American tube optical leve
   (median 0.13 dB); with a few constants of its own a [second unit](docs/DEEP_REDUCTION.md) is matched within 0.21 dB. These
   positions did help to choose between versions, so the numbers are somewhat optimistic.
   [Accuracy and limits](docs/ACCURACY_AND_LIMITS.md) says what that does and doesn't show.
-- **Distortion** compared with recorded sweeps, in size and phase: from medium settings up the third harmonic is within about
-  4 dB, at heavy settings the second one too.
+- **Distortion** compared with recorded sweeps, in size and phase: the third harmonic is within about 3 dB, the second one
+  within about 4 dB at heavy settings.
 - **Frequency response** measured from the recordings: without compression the waveform is within -54 dB of the unit's.
 - **Attenuator and output amplifier** calculated from the published schematic.
-- **Light on the processor:** stereo at 4x oversampling takes about 0.9 % of one core of a recent Mac.
+- **Light on the processor:** stereo at 4x oversampling takes about 1 % of one core of a recent Mac.
 - **Five photocell models** compared on the same recordings: [Measurements](docs/MEASUREMENTS.md).
 
 ## Build and test

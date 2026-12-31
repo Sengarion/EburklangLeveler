@@ -9,12 +9,12 @@ What may be said about the model, and what may not.
 - "With a few constants of its own, the same model follows a second set of recordings within 0.21 dB at positions not used for
   fitting, compared above 15 Hz."
 - "Without compression the model's waveform is within -54 dB of the recorded unit's, up to 20 kHz."
-- "The third harmonic follows the recorded sweeps of the first unit within about 4 dB from Peak Reduction 3 up, the second harmonic within about 4 dB
+- "The third harmonic follows the recorded sweeps of the first unit within about 3 dB from Peak Reduction 2 up, the second harmonic within about 4 dB
   from 8 up."
 - "The attenuator and the output amplifier's valve stages are calculated from the published schematic."
 
 **What these numbers leave out.** The positions weren't fitted, but they were used again and again to choose between versions of the model, so the numbers
-are somewhat optimistic. Only the dial's gain was matched there; with a gain interpolated from the neighbouring positions the first one is 0.66 dB (everything
+are somewhat optimistic. Only the dial's gain was matched there; with a gain interpolated from the neighbouring positions the first one is 0.69 dB (everything
 compared). The model as it is now has had no test on recordings that played no part in making it. The last such score, of an earlier version, was
 0.37 dB.
 
@@ -36,8 +36,8 @@ compared). The model as it is now has had no test on recordings that played no p
 4. **Bass from 40 to 110 Hz**, loud, from position 8: up to 1 dB too little reduction.
 5. **Unit differences.** The first unit's photocell conducts better under voltage; the second one shows no trace of it. The reference model follows the
    first unit.
-6. **Third harmonic at light settings:** 4 dB too weak at position 3, 6 to 7 dB at 2, where it is small.
-7. **R7** has to be about 0.75k (0.45k for the second unit) where both schematics say 2.7k (docs/CIRCUIT.md).
+6. **Third harmonic:** 3 dB off at positions 2 and 6, 1 to 2 dB elsewhere.
+7. **R7** has to be about 0.74k (0.45k for the second unit) where both schematics say 2.7k (docs/CIRCUIT.md).
 8. **The slow swing below 10 Hz** that the recorded units add under heavy reduction (docs/MEASUREMENTS.md) is left out on purpose.
 9. **Amplifier.** Its second harmonic matches the recordings at every level, but only by taking digital full scale as +11.4 dBu, a fitted number.
    Feedback comes out at 14 dB; the manual says about 20. The follower valve is a fixed gain. The transformers' and coupling capacitors' effect on tone is included as measured, their own

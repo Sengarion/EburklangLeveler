@@ -19,24 +19,24 @@ namespace lustreleveler::dsp
 struct FittedConstants
 {
     /** R7 as the recordings want it. The schematic says 2700: an open question (docs/CIRCUIT.md). */
-    static constexpr double limitOhms = 753.673;
+    static constexpr double limitOhms = 743.457;
 
     /** Sidechain gain at Peak Reduction 2 to 10. Positions 0 and 1 showed no compression. */
-    static constexpr std::array<double, 9> peakReductionGain{3.03665, 7.29277, 13.5677, 23.5151, 37.2581, 68.318, 110.792, 216.008, 310.458};
+    static constexpr std::array<double, 9> peakReductionGain{2.55196, 6.86109, 12.7554, 22.1083, 34.9405, 63.9496, 103.596, 201.673, 289.557};
 
     template <typename T = double>
     static SidechainParams<T> sidechain()
     {
         SidechainParams<T> s;
-        s.scale = splat<T>(75285.6);
-        s.driverLimit = splat<T>(1.14629);
-        s.asymmetry = splat<T>(1.60697);
-        s.chargeRate = splat<T>(2.43439e+06);
-        s.nonOhmic = splat<T>(0.64052);
-        s.highpassHz = splat<T>(16.6514);
-        s.shelfHz = splat<T>(193.962);
-        s.shelfGain = splat<T>(0.725453);
-        s.lowpassHz = splat<T>(16916.0);
+        s.scale = splat<T>(114727.0);
+        s.driverLimit = splat<T>(1.04389);
+        s.asymmetry = splat<T>(1.70244);
+        s.chargeRate = splat<T>(3.16787e+06);
+        s.nonOhmic = splat<T>(0.518253);
+        s.highpassHz = splat<T>(21.126);
+        s.shelfHz = splat<T>(185.839);
+        s.shelfGain = splat<T>(0.716992);
+        s.lowpassHz = splat<T>(17066.8);
         return s;
     }
 
@@ -47,19 +47,19 @@ struct FittedConstants
     static typename Cell<T>::Params cell()
     {
         typename Cell<T>::Params c;
-        c.decaySeconds = splat<T>(0.0189647);
-        c.density = splat<T>(55.6818);
-        c.sensitisation = splat<T>(0.269131);
-        c.sensitisationSeconds = splat<T>(0.256454);
-        c.ladderDensity = splat<T>(7.40437);
+        c.decaySeconds = splat<T>(0.0179843);
+        c.density = splat<T>(74.7919);
+        c.sensitisation = splat<T>(0.266285);
+        c.sensitisationSeconds = splat<T>(0.259004);
+        c.ladderDensity = splat<T>(8.43909);
         c.ladderSlope = splat<T>(1.0);
-        c.ladderSeconds = splat<T>(0.0917605);
-        c.capture = splat<T>(3.26477);
-        c.fastDensity = splat<T>(3.51901);
-        c.fastCapture = splat<T>(1342.55);
-        c.fastSeconds = splat<T>(0.00291246);
-        c.quick = splat<T>(0.0033555);
-        c.quickSeconds = splat<T>(0.000459337);
+        c.ladderSeconds = splat<T>(0.0910891);
+        c.capture = splat<T>(2.5723);
+        c.fastDensity = splat<T>(3.83927);
+        c.fastCapture = splat<T>(1328.93);
+        c.fastSeconds = splat<T>(0.00244009);
+        c.quick = splat<T>(0.00281899);
+        c.quickSeconds = splat<T>(0.00042287);
         return c;
     }
 

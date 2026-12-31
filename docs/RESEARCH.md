@@ -34,7 +34,7 @@ Not readable from here: GroupDIY threads, the Library of Congress manual, the pu
 4. **Recovery beyond 2 s,** and whether long exposure lengthens it. Needs a recording: 10 s loud, then 20 s of a quiet steady tone.
 5. **Distortion under compression.** The second harmonic at heavy settings comes from the panel's two sides, it seems. What is missing at positions 3 to 7? Is a cell that conducts
    better under voltage common, a matter of age, or one unit's fault?
-6. **Bass.** The high-pass at 17 and 26 Hz: which capacitor is it?
+6. **Bass.** The high-pass at 21 and 26 Hz: which capacitor is it?
 7. **Amplifier.** Why 14 dB of feedback instead of 20? Check the drawing's faint values, the valve constants, and the follower's gain.
 8. **R37.** Was the recorded unit's sidechain set flat?
 9. **Dial law.** A smooth curve for Peak Reduction, for in-between positions.

@@ -214,3 +214,20 @@ TEST_CASE("The panel's asymmetry: the light flickers at the tone's own frequency
     CHECK(atTheTone(1.0) < 1.0e-3);
     CHECK(atTheTone(1.7) > 1.0e-2);
 }
+
+TEST_CASE("The table gives a function to nine digits, whatever the sign, and stays inside itself", "[control]")
+{
+    PanelTable<-30, 10> table;
+    table.prepare([](double u) { return std::cbrt(u); });
+    double worst = 0.0;
+
+    for (double u = 1.0e-8; u < 1000.0; u *= 1.0137)
+    {
+        worst = std::max(worst, std::abs(table.at(u) / std::cbrt(u) - 1.0));
+        CHECK(table.at(-u) == table.at(u));
+    }
+
+    CHECK(worst < 1.0e-8);
+    CHECK(table.at(0.0) == std::cbrt(PanelTable<-30, 10>::least));
+    CHECK(table.at(1.0e100) == std::cbrt(PanelTable<-30, 10>::most));
+}
