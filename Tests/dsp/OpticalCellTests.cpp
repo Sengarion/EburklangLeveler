@@ -362,3 +362,53 @@ TEST_CASE("TrappingCell: bound electrons hold back the first milliseconds from d
     CHECK_THAT(after(3.0, 60.0, 48000.0), WithinRel(5.0, 1.0e-3));
     CHECK_THAT(after(3.0, 0.004, 48000.0), WithinRel(after(3.0, 0.004, 192000.0), 0.02));
 }
+
+TEST_CASE("TrappingCell: a deep trap slows the way out of long darkness and does nothing once it is full", "[cell]")
+{
+    using Deep = TrappingCell<double, true>;
+    TrappingCell<>::Params without;
+    Deep::Params with;
+    with.deepDensity = 40.0;
+    with.deepCapture = 3.0;
+    with.deepSeconds = 1.0e9;
+    TrappingCell<> plain;
+    Deep dark, played;
+    plain.prepare(without, 48000.0);
+    dark.prepare(with, 48000.0);
+    played.prepare(with, 48000.0);
+    played.fillDeepTrap();
+    double difference = 0.0, a = 0.0, b = 0.0;
+
+    for (int n = 0; n < samples(0.1, 48000.0); ++n)
+    {
+        a = plain.process(5.0);
+        b = dark.process(5.0);
+        difference = std::max(difference, std::abs(played.process(5.0) - a));
+    }
+
+    CHECK(b < 0.8 * a);
+    CHECK(difference < 1.0e-6);
+
+    for (int n = 0; n < samples(60.0, 48000.0); ++n)
+    {
+        a = plain.process(5.0);
+        b = dark.process(5.0);
+    }
+
+    CHECK_THAT(b, WithinRel(a, 1.0e-3));
+
+    // Half a minute of silence doesn't empty it.
+    for (int n = 0; n < samples(30.0, 48000.0); ++n)
+    {
+        plain.process(0.0);
+        dark.process(0.0);
+    }
+
+    for (int n = 0; n < samples(0.1, 48000.0); ++n)
+    {
+        a = plain.process(5.0);
+        b = dark.process(5.0);
+    }
+
+    CHECK_THAT(b, WithinRel(a, 1.0e-3));
+}

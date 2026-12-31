@@ -138,6 +138,13 @@ public:
         them is the same thing. The two valves' own output resistances are taken as equal. */
     void setLink(double amount) noexcept { link = 0.5 * amount; }
 
+    /** For cells with a deep trap: as after minutes of music instead of minutes of darkness. */
+    void fillDeepTrap() noexcept
+        requires requires(Cell& c) { c.fillDeepTrap(); }
+    {
+        cell.fillDeepTrap();
+    }
+
     void reset() noexcept
     {
         cell.reset();

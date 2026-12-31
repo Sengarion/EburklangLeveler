@@ -26,6 +26,7 @@
 //   --harmonics WEIGHT      fit the harmonics of harmonics.py too; --second WEIGHT adds the second one
 //   --above HZ              compare levels above this frequency only [0 = everything]. The recorded units
 //                           add a slow wobble below 10 Hz under heavy reduction (docs/MEASUREMENTS.md)
+//   --from-start            score the first second too: the photocell comes out of long darkness there
 //   --fine                  run the light loop at twice the sample rate, as good as the finished model in
 //                           the treble too; takes twice as long
 //   --recorded FILE         as --gains, for the recording
@@ -154,6 +155,9 @@ Parameters makeParameters(char model, const std::array<int, 2>& knobs)
                                {"middledensity", 1e-9, 1e-9, 1e3, true},
                                {"middlecapture", 3.6, 1e-2, 1e6, true},
                                {"middleseconds", 0.04, 1e-3, 10.0, true},
+                               {"deepdensity", 1e-9, 1e-9, 1e5, true},
+                               {"deepcapture", 0.03, 1e-6, 1e3, true},
+                               {"deepseconds", 1e4, 1.0, 1e5, true},
                                {"bound", 1e-9, 1e-9, 1e3, true},
                                {"boundhalf", 0.3, 1e-4, 1e3, true},
                                {"quick", 1e-9, 1e-9, 10.0, true},
@@ -240,6 +244,7 @@ double secondHarmonic = 0.0; ///< weight of the second harmonic's error against 
 
 using Lanes = dsp::Lanes;
 constexpr std::size_t lanes = dsp::laneCount;
+using FittedCell = dsp::TrappingCell<Lanes, true>;
 
 /** Eight parameter sets as one: value(name)[k] is set k's. Missing sets repeat the last one. */
 struct Bundle
@@ -269,6 +274,7 @@ double db(double power)
     return 10.0 * std::log10(std::max(power, 1.0e-20));
 }
 
+bool fromStart = false; ///< score the first second too
 bool fineLoop = false; ///< run the light loop at twice the recordings' rate
 
 double scoredAboveHz = 0.0; ///< levels are compared above this frequency; 0 = everything
@@ -320,14 +326,14 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
     s.driverKnee = p("knee");
     s.asymmetry = p("asymmetry");
     s.nonOhmic = p("nonohmic");
-    s.asInModelsAToD = !std::is_same_v<Cell, dsp::TrappingCell<Lanes>>;
+    s.asInModelsAToD = !std::is_same_v<Cell, FittedCell>;
     s.highpassHz = p("highpass");
     s.shelfHz = p("shelfhz");
     s.shelfGain = p("shelfgain");
     s.lowpassHz = p("lowpass");
     s.cathodeLift = p("cathodelift");
 
-    if constexpr (std::is_same_v<Cell, dsp::TrappingCell<Lanes>>)
+    if constexpr (std::is_same_v<Cell, FittedCell>)
         s.chargeRate = p("chargerate");
     else
         s.panelHz = p("panelhz");
@@ -336,6 +342,11 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
     path.prepare(s, cell, row.rate * (fineLoop ? 2.0 : 1.0));
     path.setMode(row.mode, p("limitohms"));
     path.setSidechainGain(p("knob" + std::to_string(row.knob)));
+
+    if constexpr (std::is_same_v<Cell, FittedCell>)
+        if (row.first > 0)
+            path.fillDeepTrap();
+
     dsp::OutputResponse<Lanes> response;
     // Without the part that depends on the gain: it is mostly phase, which levels don't show, and its
     // three taps need a higher sample rate than the recordings' to be right above 14 kHz.
@@ -344,7 +355,7 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
     std::vector<Frames> result(p.count);
     const std::size_t frameSamples = row.frameSamples(), frames = row.count / frameSamples;
     // The first second isn't scored; three when starting in the middle of the programme.
-    const std::size_t settling = row.first > 0 ? 300 : 100;
+    const std::size_t settling = row.first > 0 ? 300 : fromStart ? 0 : 100;
 
     for (auto& f : result)
         f.error.reserve(frames);
@@ -490,7 +501,7 @@ std::vector<Frames> run(char model, const Row& row, const Bundle& p, const Optio
 
     if (model == 'e')
     {
-        dsp::TrappingCell<Lanes>::Params c;
+        FittedCell::Params c;
         c.decaySeconds = p("decay");
         c.sensitisation = p("sensitisation");
         c.sensitisationSeconds = p("sensitisationseconds");
@@ -501,11 +512,14 @@ std::vector<Frames> run(char model, const Row& row, const Bundle& p, const Optio
         c.middleDensity = p("middledensity");
         c.middleCapture = p("middlecapture");
         c.middleSeconds = p("middleseconds");
+        c.deepDensity = p("deepdensity");
+        c.deepCapture = p("deepcapture");
+        c.deepSeconds = p("deepseconds");
         c.bound = p("bound");
         c.boundHalf = p("boundhalf");
         c.quick = p("quick");
         c.quickSeconds = p("quickseconds");
-        return runCell<dsp::TrappingCell<Lanes>>(row, p, c, o, keep);
+        return runCell<FittedCell>(row, p, c, o, keep);
     }
 
     dsp::PhotoconductiveCell<Lanes>::Params c;
@@ -887,6 +901,12 @@ try
         if (option == "--only-held-out")
         {
             onlyHeldOut = true;
+            continue;
+        }
+
+        if (option == "--from-start")
+        {
+            fromStart = true;
             continue;
         }
 

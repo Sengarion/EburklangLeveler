@@ -264,15 +264,20 @@ struct PhotoconductiveCell
     trap with a time of its own, which the fit made shorter and shorter). It takes nearly all of the
     first ones: a dark cell hardly answers until it is full.
 
+    A deep trap (withDeepTrap) is filled by the first second or so of music and stays full: a cell that
+    was dark for long needs that second to reach heavy reduction. The fitting tool has it, because the
+    recordings start that way. A unit in use has played before, and a full trap does nothing, so the
+    finished model does without.
+
     m is what the cell gains in sensitivity while light lasts (a fit, not derived). q follows the light
     within a millisecond, in proportion to the free electrons already there: they conduct better while
     light falls on them. It makes much of the distortion at heavy gain reduction, and as a cell that was
     dark has none to work on, it leaves the first moment of a sudden sound alone (a fit,
     docs/OPTICAL_MODEL.md). */
-template <typename T = double>
+template <typename T = double, bool withDeepTrap = false>
 struct TrappingCell
 {
-    static constexpr int slowTraps = 3, traps = slowTraps + 1;
+    static constexpr int slowTraps = 3, traps = slowTraps + (withDeepTrap ? 2 : 1);
 
     struct Params
     {
@@ -286,6 +291,9 @@ struct TrappingCell
         T middleDensity = splat<T>(0.0);  ///< the same three for one more trap: slow to fill, quick to empty
         T middleCapture = splat<T>(3.6);
         T middleSeconds = splat<T>(0.04);
+        T deepDensity = splat<T>(0.0);    ///< and for the deep trap, if there is one
+        T deepCapture = splat<T>(0.03);
+        T deepSeconds = splat<T>(1.0e4);
         T bound = splat<T>(0.0);          ///< B
         T boundHalf = splat<T>(0.3);      ///< K
         T quick = splat<T>(0.0);          ///< q per unit of light and of free carriers
@@ -311,6 +319,14 @@ struct TrappingCell
         capacity[slowTraps] = p.middleDensity;
         escape[slowTraps] = onePole(p.middleSeconds, sampleRate);
         take[slowTraps] = p.middleCapture / sampleRate;
+
+        if constexpr (withDeepTrap)
+        {
+            capacity[slowTraps + 1] = p.deepDensity;
+            escape[slowTraps + 1] = onePole(p.deepSeconds, sampleRate);
+            take[slowTraps + 1] = p.deepCapture / sampleRate;
+        }
+
         quickStep = onePole(p.quickSeconds, sampleRate);
         reset();
     }
@@ -369,6 +385,13 @@ struct TrappingCell
         setSlope();
         free = larger(free - slope * caught, T{});
         return answer;
+    }
+
+    /** As after minutes of music: the deep trap is full, everything else is empty. */
+    void fillDeepTrap() noexcept
+        requires withDeepTrap
+    {
+        ladder[traps - 1] = capacity[traps - 1];
     }
 
     /** The state as it would be with n free electrons and the balance to go with them. */

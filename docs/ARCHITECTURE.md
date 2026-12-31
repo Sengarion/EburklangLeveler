@@ -60,7 +60,7 @@ Checks: `ctest`, plus pluginval at strictness 10 and clap-validator on the files
 |---|---|---|---|
 | 1x | -65 / -55 / -52 | 0.22 / 0.48 / 0.54 | 0 |
 | 2x | -92 / -73 / -66 | 0.06 / 0.15 / 0.22 | 96 |
-| 4x | -108 / -101 / -90 | 0.01 / 0.03 / 0.05 | 108 |
+| 4x | -108 / -101 / -89 | 0.01 / 0.03 / 0.05 | 108 |
 | 8x | -108 / -165 / -128 | 0 (the reference) | 114 |
 
 The aliases are at the hardest setting; the second column is at Peak Reduction 7. (An earlier version of this table counted the gain's slow
@@ -70,8 +70,8 @@ settling as aliasing.) Recommendation: 4x as the default, 2x where the processor
 
 | | 2026-12-30 | Now |
 |---|---|---|
-| One channel, 4x | 4.1 % | 0.57 % |
-| Stereo, 4x | 8.2 % (two channels) | **0.85 %** (one pass) |
+| One channel, 4x | 4.1 % | 0.56 % |
+| Stereo, 4x | 8.2 % (two channels) | **0.83 %** (one pass) |
 | Stereo, 2x | - | 0.50 % |
 | The whole plugin, stereo, 4x | - | 0.8 % |
 

@@ -14,7 +14,7 @@ What may be said about the model, and what may not.
 - "The attenuator and the output amplifier's valve stages are calculated from the published schematic."
 
 **What these numbers leave out.** The positions weren't fitted, but they were used again and again to choose between versions of the model, so the numbers
-are somewhat optimistic. Only the dial's gain was matched there; with a gain interpolated from the neighbouring positions the first one is 0.69 dB (everything
+are somewhat optimistic. Only the dial's gain was matched there; with a gain interpolated from the neighbouring positions the first one is 0.71 dB (everything
 compared). The model as it is now has had no test on recordings that played no part in making it. The last such score, of an earlier version, was
 0.37 dB.
 
@@ -34,7 +34,7 @@ compared). The model as it is now has had no test on recordings that played no p
    two recordings could be compared (positions 6 and 8), the unit repeated these errors almost exactly, so this is the model's error, not chance.
 2. **Heavy compression:** 0.39 dB at position 9, 0.41 dB at 10 (training). Bass is the weakest material, 0.34 dB.
 3. **Second harmonic under compression** is 4 to 7 dB off up to position 7, 3 to 4 dB above it. Up to position 4 the unit has less of it than the model, from 5 more.
-4. **Loud bass from position 8**, in 0.1 s windows: 0.5 to 0.9 dB too little reduction below 60 Hz, and 0.7 dB too much from 80 to 110 Hz, where single windows are up to 4 dB off.
+4. **Loud bass from position 8**, in 0.1 s windows: 0.5 to 0.9 dB too little reduction below 60 Hz, 0.2 dB or less on average from 60 to 160 Hz.
 5. **Unit differences.** The first unit's photocell conducts better under voltage; the second one shows no trace of it. The reference model follows the
    first unit.
 6. **Third harmonic:** 1 to 2 dB off.
@@ -48,6 +48,9 @@ compared). The model as it is now has had no test on recordings that played no p
     Single tones from 4 to 16 kHz are now within 0.3 dB; sudden treble hits are still reduced too little, by 0.8 to 0.9 dB on average in their first 2 ms.
 11. **At 2x oversampling and high frequencies** the light loop's one sample of delay shows: loud steady tones at Peak Reduction 10 come within -42 to -65 dB of the exact
     solution, at 4x, the default, within -56 to -72 (-6 to +6 dBFS, 1 to 11 kHz).
+
+12. **The first loud second after minutes of silence** is reduced 2.5 to 4 dB more than on the hardware at Peak Reduction 9 and 10, about 1 dB more after 0.3 s at 4 and 5. Left out on purpose: the plugin
+    behaves like a unit that has been playing (docs/DEEP_REDUCTION.md, change 17). The scores leave out the first second.
 
 ## Metrics the material can't give
 

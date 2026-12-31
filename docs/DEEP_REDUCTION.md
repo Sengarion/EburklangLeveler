@@ -57,8 +57,9 @@ wrong.
 | With change 12, compared above 15 Hz | 0.283 | 0.192 | 0.313 |
 | With change 13, compared above 15 Hz | 0.278 | 0.190 | 0.308 |
 | With change 14, compared above 15 Hz | 0.272 | 0.189 | 0.304 |
-| **Model E as it is now** (change 16), compared above 15 Hz | **0.273** | **0.192** | **0.302** |
-| The same, everything compared | 0.336 | - | - |
+| With change 16, compared above 15 Hz | 0.273 | 0.192 | 0.302 |
+| **Model E as it is now** (change 17), compared above 15 Hz | **0.273** | **0.189** | **0.308** |
+| The same, everything compared | 0.337 | - | - |
 
 ## Final score (once, scored version of model E)
 
@@ -75,7 +76,7 @@ wrong.
 
 ## Changed after the final score
 
-Sixteen changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
+Seventeen changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
 version before them. Their effect was judged on the choice sets only (last row of the table before).
 
 1. The sidechain's low-pass keeps its shape near the top of the band, so high frequencies are reduced alike at every sample rate.
@@ -109,6 +110,11 @@ version before them. Their effect was judged on the choice sets only (last row o
 16. The fast trap became a store that is always in balance with the free electrons: its time ran to every lower limit it was given, 1 ms and then 0.1 ms. One constant fewer. Changes 15 and 16
     leave the choice sets where they were (0.273, 0.192, beyond 15 dB 0.302). What they bring is that the finished model is now as good as the fit: 0.239 dB on the training
     recordings against 0.238, where it was 0.249 against 0.240.
+17. A deep trap, in the fitting tool only. The recordings start after long darkness, and both units then need up to a second to reach heavy reduction: at Peak Reduction 9 and 10
+    the model was 2.5 to 4 dB ahead of the first unit for almost a second, and in all 18 recordings of the second unit from 60 up it was ahead for some five seconds. One more trap that fills with the
+    first loud music and then stays full explains part of it. At positions left out of the fit, the first two seconds go from 0.94 to 0.82 dB (first unit) and from 1.57 to 1.16 dB (second). How long it takes
+    to empty can't be read from the recordings: 40 seconds or more all do as well. At Peak Reduction 10 the model is still about 2 dB ahead between 0.4 and 1 s.
+    A unit in use has played before and a full trap does nothing, so the plugin leaves it out. The dial gains are therefore matched once more without it; only position 2 moved by more than half a percent.
 
 **Tried in the same round, without gain (nothing taken over):** the panel's carriers left over from earlier half waves, an afterglow of the phosphor and a shift of the
 driver's bias under overload (each went to zero, or left 0.296 to 0.297 and 0.206 to 0.207); recombination that saturates (0.296, 0.205); the unit's
@@ -126,7 +132,9 @@ driver's bias under overload (each went to zero, or left 0.296 to 0.297 and 0.20
 <python with NumPy> -I tools/dataset/harmonics.py data/converted/train
 ```
 ```bash
-build/leveler-fit data/converted e fit --params tools/fit/params/e.txt --fine --above 15 --harmonics 0.02 --second 0.5 --free limitohms,nonohmic,quick,quickseconds,asymmetry,cathodelift,knee,middledensity,middlecapture,middleseconds,bound,boundhalf,u2.ladder,u2.capture,u2.limitohms --freeze u2.nonohmic,u2.quick,ladderslope --also data/converted/signaltrain,3c,44100,mask_music.npy,0,120 --also data/converted/signaltrain,3c,44100,mask_music.npy,540,60 --also-hold-out 0,1,2,3,4,5,6,7,9,11,13,15,17,19
+build/leveler-fit data/converted e fit --params tools/fit/params/e.txt --set deepdensity=40 --fine --from-start --above 15 --harmonics 0.02 --second 0.5 --free limitohms,nonohmic,quick,quickseconds,asymmetry,cathodelift,knee,middledensity,middlecapture,middleseconds,bound,boundhalf,deepdensity,deepcapture,u2.ladder,u2.capture,u2.limitohms --freeze u2.nonohmic,u2.quick,ladderslope,deepseconds --also data/converted/signaltrain,3c,44100,mask_music.npy,0,120 --also data/converted/signaltrain,3c,44100,mask_music.npy,540,60 --also-hold-out 0,1,2,3,4,5,6,7,9,11,13,15,17,19
 ```
+
+Then once more with `--set deepdensity=1e-9`, without `--from-start`, and with everything but the dial gains (`knob...`) frozen.
 
 `tools/validation/final_check.py` made the final score. Running it now would score the changed model: a second look, to be marked as one.
