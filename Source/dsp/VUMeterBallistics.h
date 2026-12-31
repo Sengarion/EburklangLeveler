@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 #pragma once
-// Taken over from LustreOpto, by the same maker and under the same licence. No JUCE in Source/dsp/.
+// Taken over from Orlume Opto, by the same maker and under the same licence. No JUCE in Source/dsp/.
 
 #include <algorithm>
 #include <array>
@@ -10,7 +10,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace lustreleveler::dsp
+namespace orlumeleveler::dsp
 {
 /** VU meter constants (ANSI C16.5). */
 struct VUConstants
@@ -169,4 +169,4 @@ private:
     double y = 0.0;
     double v = 0.0;
 };
-} // namespace lustreleveler::dsp
+} // namespace orlumeleveler::dsp

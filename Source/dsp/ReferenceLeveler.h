@@ -19,7 +19,7 @@
 #include <cstddef>
 #include <limits>
 
-namespace lustreleveler::dsp
+namespace orlumeleveler::dsp
 {
 struct ReferenceSettings
 {
@@ -177,4 +177,4 @@ private:
 
 using ReferenceLeveler = ReferenceLevelerOf<double>;
 using StereoReferenceLeveler = ReferenceLevelerOf<Pair>;
-} // namespace lustreleveler::dsp
+} // namespace orlumeleveler::dsp

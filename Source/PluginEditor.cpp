@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace params = lustreleveler::params;
+namespace params = orlumeleveler::params;
 
 const juce::Colour LevelerLook::panel{0xff20352f}, LevelerLook::panelEdge{0xff16251f},
     LevelerLook::ink{0xfff1ead8}, LevelerLook::faintInk{0xffa9b5a6}, LevelerLook::brass{0xffd9a441},
@@ -132,7 +132,7 @@ void LevelerLook::drawButtonText(juce::Graphics& g, juce::TextButton& button, bo
 }
 
 //==============================================================================
-VuMeter::VuMeter(LustreLevelerProcessor& p)
+VuMeter::VuMeter(OrlumeLevelerProcessor& p)
     : processor(p), which(*p.getValueTreeState().getRawParameterValue(params::meter))
 {
     setTitle("Meter");
@@ -259,7 +259,7 @@ void ChoiceButtons::resized()
 }
 
 //==============================================================================
-LustreLevelerEditor::LustreLevelerEditor(LustreLevelerProcessor& p)
+OrlumeLevelerEditor::OrlumeLevelerEditor(OrlumeLevelerProcessor& p)
     : AudioProcessorEditor(p), plugin(p), meter(p),
       mode(*p.getValueTreeState().getParameter(params::mode), {"COMPRESS", "LIMIT"},
            {"The gentler curve.", "Flattens the curve at heavy settings: up to a few dB more reduction."}),
@@ -328,15 +328,15 @@ LustreLevelerEditor::LustreLevelerEditor(LustreLevelerProcessor& p)
     startTimerHz(30);
 }
 
-void LustreLevelerEditor::update()
+void OrlumeLevelerEditor::update()
 {
     meter.update();
     oversamplingStatus.setText(describe(plugin.getOversamplingStatus()), juce::dontSendNotification);
 }
 
-juce::String LustreLevelerEditor::describe(const LustreLevelerProcessor::OversamplingStatus& status)
+juce::String OrlumeLevelerEditor::describe(const OrlumeLevelerProcessor::OversamplingStatus& status)
 {
-    using Waiting = LustreLevelerProcessor::OversamplingStatus::Waiting;
+    using Waiting = OrlumeLevelerProcessor::OversamplingStatus::Waiting;
 
     if (status.sampleRate <= 0.0 || (status.running == status.requested && status.waiting == Waiting::Nothing))
         return {};
@@ -364,13 +364,13 @@ juce::String LustreLevelerEditor::describe(const LustreLevelerProcessor::Oversam
                            : running + ", " + later + "\n" + times(status.allowed) + " is the most at " + rate;
 }
 
-LustreLevelerEditor::~LustreLevelerEditor()
+OrlumeLevelerEditor::~OrlumeLevelerEditor()
 {
     stopTimer();
     setLookAndFeel(nullptr);
 }
 
-void LustreLevelerEditor::paint(juce::Graphics& g)
+void OrlumeLevelerEditor::paint(juce::Graphics& g)
 {
     const float scale = static_cast<float>(getWidth()) / baseWidth;
     g.fillAll(LevelerLook::panel);
@@ -379,10 +379,10 @@ void LustreLevelerEditor::paint(juce::Graphics& g)
     g.fillRect(0, 0, baseWidth, 40);
     g.setColour(LevelerLook::ink);
     g.setFont(font(19.0f, true).withExtraKerningFactor(0.06f));
-    g.drawText("LUSTRE LEVELER", 20, 0, 320, 40, juce::Justification::centredLeft, false);
+    g.drawText("ORLUME LEVELER", 20, 0, 320, 40, juce::Justification::centredLeft, false);
 }
 
-void LustreLevelerEditor::resized()
+void OrlumeLevelerEditor::resized()
 {
     content.setBounds(0, 0, baseWidth, baseHeight);
     content.setTransform(juce::AffineTransform::scale(static_cast<float>(getWidth()) / baseWidth));

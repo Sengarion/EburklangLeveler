@@ -77,8 +77,8 @@ void operator delete[](void* p, std::size_t, std::align_val_t a) noexcept { rele
 TEST_CASE("Processing allocates nothing while every control moves", "[realtime]")
 {
     const int blockSize = GENERATE(16, 64, 512, 513, 4096);
-    lustreleveler::test::TestPlayHead transport; // stopped, so the oversampling changes in between
-    LustreLevelerProcessor p;
+    orlumeleveler::test::TestPlayHead transport; // stopped, so the oversampling changes in between
+    OrlumeLevelerProcessor p;
     p.setPlayHead(&transport);
     p.prepareToPlay(48000.0, blockSize);
     juce::AudioBuffer<float> buffer(2, blockSize);

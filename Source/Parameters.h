@@ -14,7 +14,7 @@
 #include <functional>
 #include <memory>
 
-namespace lustreleveler::params
+namespace orlumeleveler::params
 {
 inline constexpr auto peakReduction = "peakReduction";
 inline constexpr auto gain = "gain";
@@ -114,4 +114,4 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     addChoice(oversampling, "Oversampling", oversamplingChoices(), static_cast<int>(Oversampling::x4), false);
     return layout;
 }
-} // namespace lustreleveler::params
+} // namespace orlumeleveler::params

@@ -10,7 +10,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace lustreleveler::dsp
+namespace orlumeleveler::dsp
 {
 class BlockDelay
 {
@@ -46,4 +46,4 @@ private:
     std::size_t past = 0;
     std::ptrdiff_t block = 0;
 };
-} // namespace lustreleveler::dsp
+} // namespace orlumeleveler::dsp

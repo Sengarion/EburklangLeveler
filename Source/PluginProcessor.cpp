@@ -13,8 +13,8 @@
 
 namespace
 {
-namespace params = lustreleveler::params;
-namespace dsp = lustreleveler::dsp;
+namespace params = orlumeleveler::params;
+namespace dsp = orlumeleveler::dsp;
 
 int choiceOf(const std::atomic<float>* value, int count) noexcept
 {
@@ -29,7 +29,7 @@ float zeroIfNotFinite(float x) noexcept
 constexpr int oversamplingChoiceCount = 3;
 } // namespace
 
-LustreLevelerProcessor::LustreLevelerProcessor()
+OrlumeLevelerProcessor::OrlumeLevelerProcessor()
     : AudioProcessor(BusesProperties()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
@@ -43,12 +43,12 @@ LustreLevelerProcessor::LustreLevelerProcessor()
     startTimerHz(ticksPerSecond);
 }
 
-LustreLevelerProcessor::~LustreLevelerProcessor()
+OrlumeLevelerProcessor::~OrlumeLevelerProcessor()
 {
     stopTimer();
 }
 
-int LustreLevelerProcessor::engineFor(double sampleRate, int choice) noexcept
+int OrlumeLevelerProcessor::engineFor(double sampleRate, int choice) noexcept
 {
     int index = std::clamp(choice, 0, oversamplingChoiceCount - 1) + 1;
 
@@ -58,19 +58,19 @@ int LustreLevelerProcessor::engineFor(double sampleRate, int choice) noexcept
     return index;
 }
 
-int LustreLevelerProcessor::getActiveEngine() const noexcept
+int OrlumeLevelerProcessor::getActiveEngine() const noexcept
 {
     const auto note = idleChange.load();
     return note != 0 && (note >> 8) == processCalls.load() ? static_cast<int>(note & 0xff) - 1 : activeEngine.load();
 }
 
-bool LustreLevelerProcessor::isOversamplingPending() const noexcept
+bool OrlumeLevelerProcessor::isOversamplingPending() const noexcept
 {
     const double rate = preparedRate.load();
     return rate > 0.0 && engineFor(rate, choiceOf(oversamplingValue, oversamplingChoiceCount)) != getActiveEngine();
 }
 
-LustreLevelerProcessor::OversamplingStatus LustreLevelerProcessor::getOversamplingStatus() const noexcept
+OrlumeLevelerProcessor::OversamplingStatus OrlumeLevelerProcessor::getOversamplingStatus() const noexcept
 {
     using Waiting = OversamplingStatus::Waiting;
     const int choice = choiceOf(oversamplingValue, oversamplingChoiceCount);
@@ -93,12 +93,12 @@ LustreLevelerProcessor::OversamplingStatus LustreLevelerProcessor::getOversampli
     return status;
 }
 
-int LustreLevelerProcessor::wantedEngine() const noexcept
+int OrlumeLevelerProcessor::wantedEngine() const noexcept
 {
     return engineFor(baseRate, choiceOf(oversamplingValue, oversamplingChoiceCount));
 }
 
-bool LustreLevelerProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
+bool OrlumeLevelerProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
 {
     const auto out = layouts.getMainOutputChannelSet();
     return (out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo()) &&
@@ -106,7 +106,7 @@ bool LustreLevelerProcessor::isBusesLayoutSupported(const BusesLayout& layouts) 
 }
 
 //==============================================================================
-void LustreLevelerProcessor::prepareToPlay(double sampleRate, int maximumBlockSize)
+void OrlumeLevelerProcessor::prepareToPlay(double sampleRate, int maximumBlockSize)
 {
     int latency = 0;
     {
@@ -162,19 +162,19 @@ void LustreLevelerProcessor::prepareToPlay(double sampleRate, int maximumBlockSi
     preparedRate.store(sampleRate);
 }
 
-void LustreLevelerProcessor::releaseResources()
+void OrlumeLevelerProcessor::releaseResources()
 {
     preparedRate.store(0.0);
 }
 
-void LustreLevelerProcessor::reset()
+void OrlumeLevelerProcessor::reset()
 {
     // From any thread: the next block resets before it does anything else.
     resetPending.store(true);
     restMeters();
 }
 
-void LustreLevelerProcessor::resetEverything() noexcept
+void OrlumeLevelerProcessor::resetEverything() noexcept
 {
     resetPending.store(false);
 
@@ -204,14 +204,14 @@ void LustreLevelerProcessor::resetEverything() noexcept
     restMeters();
 }
 
-void LustreLevelerProcessor::restMeters() noexcept
+void OrlumeLevelerProcessor::restMeters() noexcept
 {
     gainReductionDb.store(0.0f, std::memory_order_release);
     gainReading.store(0.0f, std::memory_order_release);
     outputReading.store(static_cast<float>(dsp::VUConstants::floorDbfs), std::memory_order_release);
 }
 
-void LustreLevelerProcessor::startHandoff(int target) noexcept
+void OrlumeLevelerProcessor::startHandoff(int target) noexcept
 {
     if (target == current || !engines[static_cast<std::size_t>(target)].has_value())
         return;
@@ -228,7 +228,7 @@ void LustreLevelerProcessor::startHandoff(int target) noexcept
     handoff.later = engine(target).latency() - engine(current).latency();
 }
 
-void LustreLevelerProcessor::changeAtOnce(int target) noexcept
+void OrlumeLevelerProcessor::changeAtOnce(int target) noexcept
 {
     handoff.next = -1;
 
@@ -242,7 +242,7 @@ void LustreLevelerProcessor::changeAtOnce(int target) noexcept
     activeEngine.store(current);
 }
 
-void LustreLevelerProcessor::advanceHandoff(int numSamples) noexcept
+void OrlumeLevelerProcessor::advanceHandoff(int numSamples) noexcept
 {
     if (!handoff.active())
         return;
@@ -262,14 +262,14 @@ void LustreLevelerProcessor::advanceHandoff(int numSamples) noexcept
 }
 
 //==============================================================================
-int LustreLevelerProcessor::idleTicksToCommit() const noexcept
+int OrlumeLevelerProcessor::idleTicksToCommit() const noexcept
 {
     // The pause may only be a long block, or, while running, a host working ahead in bursts.
     const double patience = lastBlockRunning.load() ? 1.0 : 0.1;
     return static_cast<int>(std::ceil((patience + 2.0 * longestBlockSeconds.load()) * ticksPerSecond));
 }
 
-void LustreLevelerProcessor::updateFromMessageThread()
+void OrlumeLevelerProcessor::updateFromMessageThread()
 {
     const auto calls = processCalls.load(std::memory_order_relaxed);
     const int needed = idleTicksToCommit();
@@ -300,7 +300,7 @@ void LustreLevelerProcessor::updateFromMessageThread()
 }
 
 //==============================================================================
-void LustreLevelerProcessor::setTargets() noexcept
+void OrlumeLevelerProcessor::setTargets() noexcept
 {
     if (const float dial = peakReductionValue->load(std::memory_order_relaxed);
         !juce::exactlyEqual(dial, lastPeakReduction))
@@ -318,7 +318,7 @@ void LustreLevelerProcessor::setTargets() noexcept
     controls.link.setTargetValue(choiceOf(stereoValue, 2) == static_cast<int>(params::Stereo::Linked) ? 1.0 : 0.0);
 }
 
-void LustreLevelerProcessor::applyControls(int index) noexcept
+void OrlumeLevelerProcessor::applyControls(int index) noexcept
 {
     auto& model = engine(index);
     model.setSidechainGain(controls.sidechainGain.getCurrentValue());
@@ -327,17 +327,17 @@ void LustreLevelerProcessor::applyControls(int index) noexcept
     model.setLink(controls.link.getCurrentValue());
 }
 
-void LustreLevelerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void OrlumeLevelerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     process(buffer, false);
 }
 
-void LustreLevelerProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void OrlumeLevelerProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     process(buffer, true);
 }
 
-void LustreLevelerProcessor::process(juce::AudioBuffer<float>& buffer, bool bypassed) noexcept
+void OrlumeLevelerProcessor::process(juce::AudioBuffer<float>& buffer, bool bypassed) noexcept
 {
     const juce::ScopedNoDenormals noDenormals;
     const juce::SpinLock::ScopedTryLockType lock(engineLock);
@@ -424,7 +424,7 @@ void LustreLevelerProcessor::process(juce::AudioBuffer<float>& buffer, bool bypa
     }
 }
 
-void LustreLevelerProcessor::render(int index, const float* const* in, float* const* out, int numChannels, int numSamples,
+void OrlumeLevelerProcessor::render(int index, const float* const* in, float* const* out, int numChannels, int numSamples,
                                     Controls& moves, Block* gainsOut) noexcept
 {
     const auto count = static_cast<std::size_t>(numSamples);
@@ -491,7 +491,7 @@ void LustreLevelerProcessor::render(int index, const float* const* in, float* co
         std::copy(dry[ch].begin(), dry[ch].begin() + numSamples, out[ch]);
 }
 
-void LustreLevelerProcessor::processChunk(float* const* channels, int numChannels, int numSamples) noexcept
+void OrlumeLevelerProcessor::processChunk(float* const* channels, int numChannels, int numSamples) noexcept
 {
     setTargets();
     const auto count = static_cast<std::size_t>(numSamples);
@@ -568,18 +568,18 @@ void LustreLevelerProcessor::processChunk(float* const* channels, int numChannel
 }
 
 //==============================================================================
-juce::AudioProcessorEditor* LustreLevelerProcessor::createEditor()
+juce::AudioProcessorEditor* OrlumeLevelerProcessor::createEditor()
 {
-    return new LustreLevelerEditor(*this);
+    return new OrlumeLevelerEditor(*this);
 }
 
-void LustreLevelerProcessor::getStateInformation(juce::MemoryBlock& destination)
+void OrlumeLevelerProcessor::getStateInformation(juce::MemoryBlock& destination)
 {
     if (const auto xml = state.copyState().createXml())
         copyXmlToBinary(*xml, destination);
 }
 
-bool LustreLevelerProcessor::restoreState(const void* data, int size)
+bool OrlumeLevelerProcessor::restoreState(const void* data, int size)
 {
     // JUCE keeps the text's length in the second word, and would read a shorter piece if the data ends early.
     constexpr int headerSize = 8;
@@ -601,5 +601,5 @@ bool LustreLevelerProcessor::restoreState(const void* data, int size)
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
-    return new LustreLevelerProcessor();
+    return new OrlumeLevelerProcessor();
 }

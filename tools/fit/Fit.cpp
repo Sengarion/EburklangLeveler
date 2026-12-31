@@ -62,7 +62,7 @@
 #include <thread>
 #include <vector>
 
-namespace dsp = lustreleveler::dsp;
+namespace dsp = orlumeleveler::dsp;
 
 namespace
 {

@@ -10,7 +10,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
 
-using namespace lustreleveler::dsp;
+using namespace orlumeleveler::dsp;
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
 

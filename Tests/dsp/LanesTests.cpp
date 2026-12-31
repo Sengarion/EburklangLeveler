@@ -11,7 +11,7 @@
 #include <cmath>
 #include <random>
 
-using namespace lustreleveler::dsp;
+using namespace orlumeleveler::dsp;
 using Catch::Matchers::WithinAbs;
 
 TEST_CASE("The lanes' log and exp match the maths library", "[lanes]")

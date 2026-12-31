@@ -20,7 +20,7 @@
 #include <cstddef>
 #include <numbers>
 
-namespace lustreleveler::dsp
+namespace orlumeleveler::dsp
 {
 /** What lies between the sidechain's input and the light, in one set of constants. Panel and
     photocell each have a power law of their own; only their product shows in recordings.
@@ -352,4 +352,4 @@ private:
     T highState{}, shelfState{}, lowState{}, panelState{}, carried{}, bending{};
     T chargeStep{}, chargeKept{}, charge{};
 };
-} // namespace lustreleveler::dsp
+} // namespace orlumeleveler::dsp

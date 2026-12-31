@@ -22,24 +22,24 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-namespace params = lustreleveler::params;
-namespace dsp = lustreleveler::dsp;
+namespace params = orlumeleveler::params;
+namespace dsp = orlumeleveler::dsp;
 
 namespace
 {
-void set(LustreLevelerProcessor& p, const char* id, float value)
+void set(OrlumeLevelerProcessor& p, const char* id, float value)
 {
     auto* parameter = p.getValueTreeState().getParameter(id);
     parameter->setValueNotifyingHost(parameter->convertTo0to1(value));
 }
 
-float get(LustreLevelerProcessor& p, const char* id)
+float get(OrlumeLevelerProcessor& p, const char* id)
 {
     auto* parameter = p.getValueTreeState().getParameter(id);
     return parameter->convertFrom0to1(parameter->getValue());
 }
 
-void setLayout(LustreLevelerProcessor& p, int channels)
+void setLayout(OrlumeLevelerProcessor& p, int channels)
 {
     const auto one = juce::AudioChannelSet::canonicalChannelSet(channels);
     juce::AudioProcessor::BusesLayout layout;
@@ -51,7 +51,7 @@ void setLayout(LustreLevelerProcessor& p, int channels)
 using Signal = std::function<float(int channel, int sample)>;
 
 /** Runs `length` samples through in blocks of `block`; before each block, `moves(first sample)`. */
-std::vector<std::vector<float>> run(LustreLevelerProcessor& p, const Signal& signal, int length, int block,
+std::vector<std::vector<float>> run(OrlumeLevelerProcessor& p, const Signal& signal, int length, int block,
                                     const std::function<void(int)>& moves = {}, bool bypassed = false)
 {
     const int channels = p.getTotalNumInputChannels();
@@ -108,7 +108,7 @@ TEST_CASE("Without reduction the plugin passes a tone at its level, at the laten
     const int choice = GENERATE(0, 1, 2), channels = GENERATE(1, 2);
     CAPTURE(rate, choice, channels);
 
-    LustreLevelerProcessor p;
+    OrlumeLevelerProcessor p;
     setLayout(p, channels);
     set(p, params::oversampling, static_cast<float>(choice));
     p.prepareToPlay(rate, 256);
@@ -134,7 +134,7 @@ TEST_CASE("The plugin is the reference model: same samples, whatever the block s
     const bool limit = GENERATE(false, true);
     CAPTURE(block, limit);
 
-    LustreLevelerProcessor p;
+    OrlumeLevelerProcessor p;
     set(p, params::peakReduction, 60.0f);
     set(p, params::gain, 6.0f);
     set(p, params::mode, limit ? 1.0f : 0.0f);
@@ -167,7 +167,7 @@ TEST_CASE("The plugin is the reference model: same samples, whatever the block s
 
 TEST_CASE("Separate channels don't share their reduction; mono gives what a stereo channel gives", "[plugin]")
 {
-    LustreLevelerProcessor stereo, mono;
+    OrlumeLevelerProcessor stereo, mono;
     setLayout(mono, 1);
 
     for (auto* p : {&stereo, &mono})
@@ -187,7 +187,7 @@ TEST_CASE("Separate channels don't share their reduction; mono gives what a ster
 
 TEST_CASE("Linked channels keep the stereo image", "[plugin]")
 {
-    LustreLevelerProcessor p;
+    OrlumeLevelerProcessor p;
     set(p, params::peakReduction, 70.0f);
     p.prepareToPlay(48000.0, 512);
     const auto left = sine(500.0, 0.5, 48000.0), right = sine(500.0, 0.05, 48000.0);
@@ -199,7 +199,7 @@ TEST_CASE("Linked channels keep the stereo image", "[plugin]")
 
 TEST_CASE("Layouts: mono or stereo, the same in and out", "[plugin]")
 {
-    LustreLevelerProcessor p;
+    OrlumeLevelerProcessor p;
     const auto allowed = [&](juce::AudioChannelSet in, juce::AudioChannelSet out)
     {
         juce::AudioProcessor::BusesLayout layout;
@@ -217,7 +217,7 @@ TEST_CASE("Layouts: mono or stereo, the same in and out", "[plugin]")
 
 TEST_CASE("Bypass is the input itself, late by the reported latency, and fades in and out", "[plugin]")
 {
-    LustreLevelerProcessor p;
+    OrlumeLevelerProcessor p;
     set(p, params::peakReduction, 80.0f);
     p.prepareToPlay(48000.0, 300);
     const auto signal = sine(440.0, 0.4, 48000.0);
@@ -260,7 +260,7 @@ TEST_CASE("Moving any control during a tone makes no click", "[plugin]")
 {
     const auto* id = GENERATE(params::peakReduction, params::gain, params::mode, params::stereo);
     CAPTURE(id);
-    LustreLevelerProcessor p;
+    OrlumeLevelerProcessor p;
     set(p, params::peakReduction, 50.0f);
     p.prepareToPlay(48000.0, 480);
 
@@ -292,7 +292,7 @@ TEST_CASE("Moving any control during a tone makes no click", "[plugin]")
 
 TEST_CASE("Samples that aren't numbers never reach the output and leave nothing behind", "[plugin]")
 {
-    LustreLevelerProcessor p;
+    OrlumeLevelerProcessor p;
     set(p, params::peakReduction, 60.0f);
     p.prepareToPlay(48000.0, 256);
     const auto good = sine(300.0, 0.3, 48000.0);
@@ -318,9 +318,9 @@ TEST_CASE("Samples that aren't numbers never reach the output and leave nothing 
 
 TEST_CASE("Oversampling waits for the transport to stop, and the reduction carries on", "[plugin]")
 {
-    lustreleveler::test::TestPlayHead transport;
+    orlumeleveler::test::TestPlayHead transport;
     transport.playing = true;
-    LustreLevelerProcessor p;
+    OrlumeLevelerProcessor p;
     p.setPlayHead(&transport);
     set(p, params::peakReduction, 60.0f);
     p.prepareToPlay(48000.0, 480);
@@ -346,8 +346,8 @@ TEST_CASE("Oversampling waits for the transport to stop, and the reduction carri
 
 TEST_CASE("Oversampling changes from the message thread once the host has stopped calling", "[plugin]")
 {
-    lustreleveler::test::TestPlayHead transport;
-    LustreLevelerProcessor p;
+    orlumeleveler::test::TestPlayHead transport;
+    OrlumeLevelerProcessor p;
     p.setPlayHead(&transport);
     p.prepareToPlay(48000.0, 480);
     run(p, sine(400.0, 0.1, 48000.0), 480, 480);
@@ -362,15 +362,15 @@ TEST_CASE("Oversampling changes from the message thread once the host has stoppe
 
 TEST_CASE("The processing rate stays within 384 kHz", "[plugin]")
 {
-    CHECK(LustreLevelerProcessor::engineFor(48000.0, 2) == 3);
-    CHECK(LustreLevelerProcessor::engineFor(96000.0, 2) == 2);
-    CHECK(LustreLevelerProcessor::engineFor(192000.0, 1) == 1);
-    CHECK(LustreLevelerProcessor::engineFor(384000.0, 1) == 0);
+    CHECK(OrlumeLevelerProcessor::engineFor(48000.0, 2) == 3);
+    CHECK(OrlumeLevelerProcessor::engineFor(96000.0, 2) == 2);
+    CHECK(OrlumeLevelerProcessor::engineFor(192000.0, 1) == 1);
+    CHECK(OrlumeLevelerProcessor::engineFor(384000.0, 1) == 0);
 }
 
 TEST_CASE("Meter: the output reads its RMS in dBFS, the reduction what the model takes away", "[plugin]")
 {
-    LustreLevelerProcessor p;
+    OrlumeLevelerProcessor p;
     p.prepareToPlay(48000.0, 512);
     const double level = std::sqrt(2.0) * std::pow(10.0, -18.0 / 20.0);
     run(p, sine(1000.0, level, 48000.0), 96000, 512);
@@ -387,7 +387,7 @@ TEST_CASE("Meter: the output reads its RMS in dBFS, the reduction what the model
 //==============================================================================
 TEST_CASE("Parameters: these six, with their ranges, defaults and texts", "[parameters]")
 {
-    LustreLevelerProcessor p;
+    OrlumeLevelerProcessor p;
     REQUIRE(p.getParameters().size() == static_cast<int>(std::size(params::allIds)));
 
     for (const auto* id : params::allIds)
@@ -406,7 +406,7 @@ TEST_CASE("Parameters: these six, with their ranges, defaults and texts", "[para
 
 TEST_CASE("Value to text to value to text is stable for every parameter", "[parameters]")
 {
-    LustreLevelerProcessor p;
+    OrlumeLevelerProcessor p;
 
     for (auto* parameter : p.getParameters())
         for (int i = 0; i <= 1000; ++i)
@@ -418,7 +418,7 @@ TEST_CASE("Value to text to value to text is stable for every parameter", "[para
 
 TEST_CASE("State comes back whole; data that isn't a state changes nothing", "[state]")
 {
-    LustreLevelerProcessor source, target;
+    OrlumeLevelerProcessor source, target;
     set(source, params::peakReduction, 43.2f);
     set(source, params::gain, -7.5f);
     set(source, params::mode, 1.0f);
@@ -444,19 +444,19 @@ TEST_CASE("State comes back whole; data that isn't a state changes nothing", "[s
 
     // What a state doesn't mention goes to its default.
     juce::MemoryBlock empty;
-    juce::AudioProcessor::copyXmlToBinary(juce::XmlElement(LustreLevelerProcessor::stateType), empty);
+    juce::AudioProcessor::copyXmlToBinary(juce::XmlElement(OrlumeLevelerProcessor::stateType), empty);
     REQUIRE(target.restoreState(empty.getData(), static_cast<int>(empty.getSize())));
     CHECK_THAT(get(target, params::gain), WithinAbs(0.0, 1e-5));
     CHECK_THAT(get(target, params::oversampling), WithinAbs(1.0, 0.0));
 }
 
-// LustreLevelerPluginTests "[speed]": what a stereo instance costs on one core.
+// OrlumeLevelerPluginTests "[speed]": what a stereo instance costs on one core.
 TEST_CASE("Speed of the whole plugin (hidden)", "[.][speed]")
 {
     for (const int block : {32, 512})
         for (const int choice : {0, 1, 2})
         {
-            LustreLevelerProcessor p;
+            OrlumeLevelerProcessor p;
             set(p, params::peakReduction, 70.0f);
             set(p, params::oversampling, static_cast<float>(choice));
             p.prepareToPlay(48000.0, block);

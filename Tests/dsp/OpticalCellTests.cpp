@@ -14,7 +14,7 @@
 #include <random>
 #include <vector>
 
-using namespace lustreleveler::dsp;
+using namespace orlumeleveler::dsp;
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
 

@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace lustreleveler::dsp
+namespace orlumeleveler::dsp
 {
 /** Koren's model with his 12AX7 values (docs/CIRCUIT.md, sources). */
 struct Koren12AX7
@@ -85,4 +85,4 @@ private:
         return 0.5 * (lo + hi);
     }
 };
-} // namespace lustreleveler::dsp
+} // namespace orlumeleveler::dsp

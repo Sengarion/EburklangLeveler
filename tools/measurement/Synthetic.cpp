@@ -20,7 +20,7 @@
 #include <sstream>
 #include <thread>
 
-using namespace lustreleveler::dsp;
+using namespace orlumeleveler::dsp;
 
 namespace
 {

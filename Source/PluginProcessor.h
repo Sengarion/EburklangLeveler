@@ -31,11 +31,11 @@
     is reported from the message thread.
 
     Only the audio thread touches the engines after prepareToPlay(), so neither side ever waits. */
-class LustreLevelerProcessor : public juce::AudioProcessor, private juce::Timer
+class OrlumeLevelerProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
-    LustreLevelerProcessor();
-    ~LustreLevelerProcessor() override;
+    OrlumeLevelerProcessor();
+    ~OrlumeLevelerProcessor() override;
 
     void prepareToPlay(double sampleRate, int maximumBlockSize) override;
     void releaseResources() override;
@@ -85,6 +85,7 @@ public:
     static constexpr int numEngines = 4; ///< 1x (only at base rates of 352.8 kHz and up), 2x, 4x, 8x
 
     /** Root tag of the saved state. */
+    // The plugin's former name, FINAL: every saved project has it (docs/BRAND_MIGRATION.md).
     static constexpr auto stateType = "LustreLevelerState";
 
     /** The engine (0...3: factor 1, 2, 4, 8) for an oversampling choice at a base rate. */
@@ -119,8 +120,8 @@ public:
     static constexpr int ticksPerSecond = 20;
 
 private:
-    using Pair = lustreleveler::dsp::Pair;
-    using Engine = lustreleveler::dsp::StereoReferenceLeveler;
+    using Pair = orlumeleveler::dsp::Pair;
+    using Engine = orlumeleveler::dsp::StereoReferenceLeveler;
 
     static constexpr std::size_t maxChunk = static_cast<std::size_t>(maxChunkSize);
     using Block = std::array<std::array<float, maxChunk>, 2>;
@@ -184,10 +185,10 @@ private:
     float lastPeakReduction = -1.0f; ///< the dial position controls.sidechainGain was worked out for
     bool firstBlock = true;
 
-    std::array<lustreleveler::dsp::BlockDelay, 2> dryDelay;
-    std::array<lustreleveler::dsp::SlidingDelay, 2> presentSlide, nextSlide;
+    std::array<orlumeleveler::dsp::BlockDelay, 2> dryDelay;
+    std::array<orlumeleveler::dsp::SlidingDelay, 2> presentSlide, nextSlide;
     Block dry{}, gains{}, other{};
-    std::array<lustreleveler::dsp::VUMeterBallistics, 2> gainNeedle, outputNeedle;
+    std::array<orlumeleveler::dsp::VUMeterBallistics, 2> gainNeedle, outputNeedle;
 
     std::atomic<float> gainReductionDb{0.0f}, gainReading{0.0f}, outputReading{-120.0f};
 
@@ -210,8 +211,8 @@ private:
     juce::uint32 lastProcessCalls = 0;
     int idleTicks = 0, restartRequestedFor = -1;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LustreLevelerProcessor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OrlumeLevelerProcessor)
 };
 
 // With less alignment a Pair crashes on Windows.
-static_assert(alignof(LustreLevelerProcessor) >= alignof(lustreleveler::dsp::Pair));
+static_assert(alignof(OrlumeLevelerProcessor) >= alignof(orlumeleveler::dsp::Pair));

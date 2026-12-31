@@ -29,7 +29,7 @@ public:
 class VuMeter : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    explicit VuMeter(LustreLevelerProcessor&);
+    explicit VuMeter(OrlumeLevelerProcessor&);
 
     void paint(juce::Graphics&) override;
 
@@ -42,7 +42,7 @@ public:
     float getVu() const noexcept { return vu; }
 
 private:
-    LustreLevelerProcessor& processor;
+    OrlumeLevelerProcessor& processor;
     std::atomic<float>& which;
     float vu = -100.0f;
     bool showsOutput = false;
@@ -62,18 +62,18 @@ private:
     std::unique_ptr<juce::ParameterAttachment> attachment;
 };
 
-class LustreLevelerEditor : public juce::AudioProcessorEditor, private juce::Timer
+class OrlumeLevelerEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    explicit LustreLevelerEditor(LustreLevelerProcessor&);
-    ~LustreLevelerEditor() override;
+    explicit OrlumeLevelerEditor(OrlumeLevelerProcessor&);
+    ~OrlumeLevelerEditor() override;
 
     void paint(juce::Graphics&) override;
     void resized() override;
 
     /** Two short lines: what runs and what it waits for, and what the sample rate allows. Empty when the
         chosen factor is running. */
-    static juce::String describe(const LustreLevelerProcessor::OversamplingStatus&);
+    static juce::String describe(const OrlumeLevelerProcessor::OversamplingStatus&);
 
     static constexpr int baseWidth = 720, baseHeight = 364;
 
@@ -83,7 +83,7 @@ private:
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
 
-    LustreLevelerProcessor& plugin;
+    OrlumeLevelerProcessor& plugin;
     LevelerLook look;
     juce::Component content; ///< laid out at the base size, then scaled as a whole
     juce::Slider peakReduction, gain;
@@ -93,5 +93,5 @@ private:
     SliderAttachment peakReductionAttachment, gainAttachment;
     juce::TooltipWindow tooltips{this, 700};
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LustreLevelerEditor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OrlumeLevelerEditor)
 };

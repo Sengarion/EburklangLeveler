@@ -23,7 +23,7 @@
 #include <numbers>
 #include <vector>
 
-using namespace lustreleveler::dsp;
+using namespace orlumeleveler::dsp;
 using Catch::Matchers::WithinAbs;
 
 namespace
