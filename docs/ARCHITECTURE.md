@@ -34,10 +34,10 @@ data/                  recordings, converted arrays, results: never in version c
 
 | Factor | Aliases of a sine at 5 / 11 / 15 kHz, dB | Gain reduction off at 10 / 15 / 18 kHz, dB | Latency, samples |
 |---|---|---|---|
-| 1x | -64 / -56 / -56 | 0.24 / 0.46 / 0.50 | 0 |
-| 2x | -95 / -72 / -62 | 0.07 / 0.16 / 0.23 | 96 |
-| 4x | -108 / -105 / -93 | 0.01 / 0.03 / 0.05 | 108 |
-| 8x | -108 / -165 / -123 | 0 (the reference) | 114 |
+| 1x | -63 / -55 / -55 | 0.24 / 0.46 / 0.50 | 0 |
+| 2x | -95 / -71 / -62 | 0.07 / 0.16 / 0.23 | 96 |
+| 4x | -107 / -106 / -92 | 0.01 / 0.03 / 0.05 | 108 |
+| 8x | -107 / -164 / -123 | 0 (the reference) | 114 |
 
 The aliases are at the hardest setting; the second column is at Peak Reduction 7. (An earlier version of this table counted the gain's slow
 settling as aliasing.) Recommendation: 4x as the default, 2x where the processor is short.

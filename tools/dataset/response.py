@@ -6,6 +6,8 @@
 1. Peak Reduction 0: level and phase from input to output, one constant delay taken out.
 2. Other positions: the phase the unit gains with reduction, along the louder rising sweep. A low-pass R C that the
    photocell shunts gives a lead of 2 pi f tau (1 - gain): tau should come out the same everywhere.
+3. Below 10 Hz: what the unit adds that wasn't in the input. Its level per position, and its beat after the sweep's first
+   loud bass at position 8.
 
 Usage:  <python with NumPy> -I tools/dataset/response.py data/converted/train
 """
@@ -36,6 +38,13 @@ def fundamental(v, u):
     return np.sum(b[s] * a[s].conj()) / np.sum(abs(a[s]) ** 2), c * FS / len(u)
 
 
+def below(a, hz):
+    """Only what lies below hz, without phase shift."""
+    size = 1 << int(np.ceil(np.log2(len(a) + 2 * FS)))
+    r = (np.fft.rfftfreq(size, 1 / FS) / hz) ** 8
+    return np.fft.irfft(np.fft.rfft(np.asarray(a, np.float64), size) / (1 + r), size)[: len(a)]
+
+
 def main():
     root = pathlib.Path(sys.argv[1])
     x, y, z = np.load(root / "x.npy", mmap_mode="r"), np.load(root / "y.npy", mmap_mode="r"), np.load(root / "z.npy")
@@ -63,6 +72,20 @@ def main():
             q = now / open_
             out.append(f"{hz / 1000:.1f} kHz {np.angle(q) / (2 * np.pi * hz) * 1e6 / (1 - abs(q)):.2f}")
         print(f"  {knob:2d}: " + "  ".join(out))
+    print("Below 10 Hz over the programme from 2 to 19 s, Compress, dBFS RMS: what the input holds times the gain, and the output")
+    passage = slice(2 * FS, 19 * FS)
+    level = lambda v: 10 * np.log10(np.mean(np.asarray(v[passage], np.float64) ** 2))
+    for knob in range(11):
+        i = row[(knob, 0)]
+        a, b = below(x[i], 10.0), below(y[i], 10.0)
+        gain = level(y[i]) - level(x[i])
+        print(f"  {knob:2d}: expected {level(a) + gain:6.1f}   output {level(b):6.1f}   the whole output {level(y[i]):6.1f}")
+        if knob == 8:
+            part = b[round(36.3 * FS) : round(38.3 * FS)]
+            up = np.flatnonzero((part[:-1] < 0) & (part[1:] >= 0)) / FS
+            peaks = [1000 * np.max(abs(part[round(t * FS) : round((t + 0.5) * FS)])) for t in (0, 0.5, 1.0, 1.5)]
+            beat = f"at 8, from 36.3 s: upward crossings {np.round(up + 36.3, 2)} s, largest swing per half second {np.round(peaks, 1)} thousandths of full scale"
+    print("  " + beat)
 
 
 if __name__ == "__main__":

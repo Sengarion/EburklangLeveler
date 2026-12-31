@@ -4,8 +4,8 @@ Working title. A free, open-source model of a classic American tube optical leve
 
 **There is no plugin yet.** This is the reference model with its tests, fitting tools and documents. A VST3 and CLAP plugin is planned.
 
-- **Gain reduction fitted to recordings of a real unit.** At dial positions that weren't used for fitting, the level is within 0.38 dB RMS
-  (median 0.14 dB); with a few constants of its own a [second unit](docs/DEEP_REDUCTION.md) is matched within 0.26 dB.
+- **Gain reduction fitted to recordings of a real unit.** At dial positions that weren't used for fitting, the level is within 0.33 dB RMS
+  (median 0.14 dB); with a few constants of its own a [second unit](docs/DEEP_REDUCTION.md) is matched within 0.22 dB.
   [Accuracy and limits](docs/ACCURACY_AND_LIMITS.md) says what that does and doesn't show.
 - **Distortion** compared with recorded sweeps, in size and phase: the third harmonic is within about 4 dB.
 - **Frequency response** measured from the recordings: without compression the waveform is within -54 dB of the unit's.

@@ -23,6 +23,10 @@
 //   --render FILE           write the model's output as .npy, all rows of the split in their order
 //   --rate HZ               sample rate of the recordings, a multiple of 100 [48000]
 //   --mask NAME             mask file in the split's folder, one row or one per recording [mask.npy]
+//   --harmonics WEIGHT      fit the harmonics of harmonics.py too; --second WEIGHT adds the second one
+//   --above HZ              compare levels above this frequency only [0 = everything]. The recorded units
+//                           add a slow wobble below 10 Hz under heavy reduction (docs/MEASUREMENTS.md)
+//   --recorded FILE         as --gains, for the recording
 //   --gains FILE            write the model's gain per 10 ms frame in dB as .npy, rows as run
 //   --also ROOT,SPLIT,HZ,MASK,FROM,SECONDS   add recordings of a second unit to the fit; may be given
 //                           again for another passage of the same recordings (same ROOT and SPLIT).
@@ -259,6 +263,44 @@ double db(double power)
     return 10.0 * std::log10(std::max(power, 1.0e-20));
 }
 
+double scoredAboveHz = 0.0; ///< levels are compared above this frequency; 0 = everything
+
+/** Fourth-order Butterworth high-pass, for the recording and the model alike. */
+template <typename T>
+class ScoringHighpass
+{
+public:
+    ScoringHighpass(double hz, double rate)
+    {
+        const double k = std::tan(std::numbers::pi * hz / rate);
+
+        for (int i = 0; i < 2; ++i)
+        {
+            const double damping = 2.0 * std::cos(std::numbers::pi * (2 * i + 1) / 8.0), a0 = 1.0 + damping * k + k * k;
+            b[i] = 1.0 / a0;
+            a1[i] = 2.0 * (k * k - 1.0) / a0;
+            a2[i] = (1.0 - damping * k + k * k) / a0;
+        }
+    }
+
+    T operator()(T x)
+    {
+        for (int i = 0; i < 2; ++i)
+        {
+            const T y = b[i] * x + s1[i];
+            s1[i] = -2.0 * b[i] * x - a1[i] * y + s2[i];
+            s2[i] = b[i] * x - a2[i] * y;
+            x = y;
+        }
+
+        return x;
+    }
+
+private:
+    double b[2]{}, a1[2]{}, a2[2]{};
+    T s1[2]{}, s2[2]{};
+};
+
 /** Runs up to eight parameter sets over one row. */
 template <typename Cell>
 std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell::Params& cell,
@@ -294,6 +336,8 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
     for (auto& f : result)
         f.error.reserve(frames);
 
+    ScoringHighpass<Lanes> scoredOut(scoredAboveHz, row.rate);
+    ScoringHighpass<double> scoredRecording(scoredAboveHz, row.rate);
     std::vector<Lanes> kept; // the output from the first window on
     const std::size_t keepFrom = row.windowCount > 0 ? static_cast<std::size_t>(row.windows[0]) : 0;
 
@@ -315,8 +359,19 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
                 result[0].audio.push_back(static_cast<float>(out[0] * reference[0]));
 
             in += x * x;
-            predicted += out * out;
-            recorded += y * y;
+
+            if (scoredAboveHz > 0.0)
+            {
+                const Lanes a = scoredOut(out);
+                const double b = scoredRecording(y);
+                predicted += a * a;
+                recorded += b * b;
+            }
+            else
+            {
+                predicted += out * out;
+                recorded += y * y;
+            }
         }
 
         const double inputDb = db(in / static_cast<double>(frameSamples));
@@ -773,7 +828,7 @@ try
     const std::string root = argv[1];
     const char model = argv[2][0];
     const bool fitting = std::string(argv[3]) == "fit";
-    std::string split = "train", save, trace, renderPath, gainsPath, maskName = "mask.npy", which = "all";
+    std::string split = "train", save, trace, renderPath, gainsPath, recordedPath, maskName = "mask.npy", which = "all";
     double from = 0.0, seconds = 0.0, limitValue = 1.0;
     int iterations = 25, threads = 14;
     bool onlyHeldOut = false, interpolate = false;
@@ -827,6 +882,8 @@ try
         else if (option == "--trace") trace = value;
         else if (option == "--render") renderPath = value;
         else if (option == "--gains") gainsPath = value;
+        else if (option == "--recorded") recordedPath = value;
+        else if (option == "--above") scoredAboveHz = std::stod(value);
         else if (option == "--mask") maskName = value;
         else if (option == "--rate")
         {
@@ -1086,15 +1143,21 @@ try
         writeNpy(renderPath, audio);
     }
 
-    if (!gainsPath.empty())
+    const auto writeLevels = [&](const std::string& path, std::vector<double> Frames::* what)
     {
-        std::vector<std::vector<float>> gains;
+        std::vector<std::vector<float>> levels;
 
         for (const auto& f : frames)
-            gains.emplace_back(f.modelDb.begin(), f.modelDb.end());
+            levels.emplace_back((f.*what).begin(), (f.*what).end());
 
-        writeNpy(gainsPath, gains);
-    }
+        writeNpy(path, levels);
+    };
+
+    if (!gainsPath.empty())
+        writeLevels(gainsPath, &Frames::modelDb);
+
+    if (!recordedPath.empty())
+        writeLevels(recordedPath, &Frames::recordedDb);
 
     Score total, byMode[2];
 

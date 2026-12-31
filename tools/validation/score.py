@@ -14,7 +14,10 @@ pairs; nobody measured the photocell. Reported per mode, per Peak Reduction posi
   residual   energy of (model - recording) over energy of the recording, in dB, with one constant delay per
              model taken out: the one that fits best at Peak Reduction 0, a fraction of a sample
 
-Usage:  <python with NumPy> -I tools/validation/score.py data/converted/train out.json name=model.npy [name=model.npy ...] [--knobs 3,6,9]
+Usage:  <python with NumPy> -I tools/validation/score.py data/converted/train out.json name=model.npy [name=model.npy ...] [--knobs 3,6,9] [--above 15]
+
+--above HZ takes everything below that frequency out of recording and model alike, without shifting phase. The recorded units
+add a slow wobble below 10 Hz under heavy reduction; nobody hears it, but it moves the level of 10 ms frames.
 """
 
 import json
@@ -26,6 +29,15 @@ import numpy as np
 FS = 48000
 KINDS = {"train": {"sweeps": (28.0, 43.0), "programme": (43.0, 95.0), "bass": (108.0, 122.0)}, "test": {}}
 DROPS = {"train": (101.05, 105.26), "test": ()}
+
+
+def highpass(a, hz):
+    """Eighth order in level, no phase shift."""
+    if not hz:
+        return a
+    size = 1 << int(np.ceil(np.log2(len(a) + 2 * FS)))
+    r = (np.fft.rfftfreq(size, 1 / FS) / hz) ** 8
+    return np.fft.irfft(np.fft.rfft(np.asarray(a, np.float64), size) * (r / (1 + r)), size)[: len(a)]
 
 
 def db(power):
@@ -81,13 +93,15 @@ def delay_at_zero(model, recording):
 def main():
     root = pathlib.Path(sys.argv[1])
     split = root.name
-    knobs = None
+    knobs, above = None, 0.0
     names = {}
     args = sys.argv[3:]
     while args:
         a = args.pop(0)
         if a == "--knobs":
             knobs = {int(k) for k in args.pop(0).split(",")}
+        elif a == "--above":
+            above = float(args.pop(0))
         else:
             k, v = a.split("=", 1)
             names[k] = np.load(v, mmap_mode="r")
@@ -109,7 +123,7 @@ def main():
             if knobs is not None and knob not in knobs:
                 continue
             n = min(model.shape[1], x.shape[1]) // 480 * 480
-            a, b, c = x[i, :n], y[i, :n], model[i, :n]
+            a, b, c = x[i, :n], highpass(y[i, :n], above), highpass(model[i, :n], above)
             fx, fy, fm = frames(a, 480), frames(b, 480), frames(c, 480)
             ok = (fx > -50) & mask[: len(fx)]
             ok[:100] = False

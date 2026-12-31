@@ -45,7 +45,9 @@ wrong.
 | Model D as it was (its fit had seen 3 / 6 / 9) | 0.457 | 0.515 | 1.343 |
 | Model D refitted, second unit with its own tone | 0.458 | 0.340 | 0.621 |
 | **Model E, scored version** | 0.414 | 0.312 | 0.496 |
-| **Model E as it is now** (see below) | **0.384** | **0.257** | **0.483** |
+| Model E with changes 1 to 6 (see below) | 0.384 | 0.257 | 0.483 |
+| The same model, compared above 15 Hz | 0.334 | 0.232 | 0.442 |
+| **Model E as it is now**, compared above 15 Hz | **0.329** | **0.221** | **0.422** |
 
 ## Final score (once, scored version of model E)
 
@@ -62,7 +64,7 @@ wrong.
 
 ## Changed after the final score
 
-Six changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
+Seven changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
 version before them. Their effect was judged on the choice sets only (last row of the table before).
 
 1. The sidechain's low-pass keeps its shape near the top of the band, so high frequencies are reduced alike at every sample rate.
@@ -72,6 +74,9 @@ version before them. Their effect was judged on the choice sets only (last row o
 5. The second unit has its own slow traps (how much, how fast) and R7: 0.392 and 0.269. Its own density, decay, sensitisation, fast trap or
    falling light brought nothing, so those stay shared.
 6. The units' own frequency response, measured without compression: 0.384 and 0.257.
+7. Recording and model are compared above 15 Hz only, and the model is fitted that way: the units add a slow swing below 10 Hz that had pulled at the
+   fit (docs/MEASUREMENTS.md). Most of this step is a fairer comparison, not a better model: 0.384 to 0.334 without touching the model, then to 0.329 by
+   refitting; 0.257 to 0.232, then to 0.221.
 
 ## Repeat it
 
@@ -79,7 +84,7 @@ version before them. Their effect was judged on the choice sets only (last row o
 <python with NumPy> -I tools/dataset/harmonics.py data/converted/train
 ```
 ```bash
-build/leveler-fit data/converted e fit --params tools/fit/params/e.txt --harmonics 0.01 --second 0.5 --free limitohms,falling,nonohmic,quick,quickseconds,asymmetry,fastdensity,fastcapture,fastseconds,u2.ladder,u2.capture,u2.limitohms --freeze u2.nonohmic,u2.quick,ladderslope,highpass --also data/converted/signaltrain,3c,44100,mask_music.npy,0,120 --also data/converted/signaltrain,3c,44100,mask_music.npy,540,60 --also-hold-out 0,1,2,3,4,5,6,7,9,11,13,15,17,19
+build/leveler-fit data/converted e fit --params tools/fit/params/e.txt --above 15 --harmonics 0.01 --second 0.5 --free limitohms,falling,nonohmic,quick,quickseconds,asymmetry,fastdensity,fastcapture,fastseconds,u2.ladder,u2.capture,u2.limitohms --freeze u2.nonohmic,u2.quick,ladderslope,highpass --also data/converted/signaltrain,3c,44100,mask_music.npy,0,120 --also data/converted/signaltrain,3c,44100,mask_music.npy,540,60 --also-hold-out 0,1,2,3,4,5,6,7,9,11,13,15,17,19
 ```
 
 `tools/validation/final_check.py` made the final score. Running it now would score the changed model: a second look, to be marked as one.
