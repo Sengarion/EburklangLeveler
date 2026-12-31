@@ -76,10 +76,12 @@ public:
         response.reset();
     }
 
-    /** One sample, latency() samples late. A sample that isn't a number counts as silence. */
+    /** One sample, latency() samples late. A sample that isn't a number counts as silence, and nothing
+        is louder than 60 dB above full scale: far more would overflow inside. */
     T process(T x) noexcept
     {
         x = pick(magnitude(x) <= splat<T>(std::numeric_limits<double>::max()), x, T{});
+        x = larger(smaller(x, splat<T>(loudest)), splat<T>(-loudest));
 
         return oversampler.process(x,
                                    [this](T v)
@@ -101,6 +103,8 @@ public:
     }
 
 private:
+    static constexpr double loudest = 1000.0;
+
     /** Its table takes a while to solve and is the same for every instance. */
     static const OutputAmplifier& sharedAmplifier()
     {

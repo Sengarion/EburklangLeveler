@@ -40,8 +40,9 @@ public:
 
     Value at(double drive) const noexcept
     {
+        // Written so that a drive that isn't a number reads the first segment, not some other memory.
         // The exponent and the first bits of the fraction are the segment, the rest is the place in it.
-        const auto bits = std::bit_cast<std::int64_t>(pick(drive < least, least, pick(drive > most, most, drive)));
+        const auto bits = std::bit_cast<std::int64_t>(pick(drive > least, pick(drive < most, drive, most), least));
         const auto& s = segments[static_cast<std::size_t>((bits >> shift) - first)];
         const double t = std::bit_cast<double>(((bits & rest) << stepBits) | one) - 1.0, t2 = t * t;
         return {(s.shrink[0] + t * s.shrink[1]) + t2 * (s.shrink[2] + t * s.shrink[3]),

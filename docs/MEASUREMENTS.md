@@ -77,7 +77,7 @@ settled levels and 0.824 on onsets. E is also fitted on a part of the second dat
 | Score | A | B | C | D | **E** |
 |---|---|---|---|---|---|
 | Training, all positions, RMS | 0.574 | 0.542 | 0.484 | 0.413 | **0.339** |
-| Held-out positions 3, 6, 9: dial gain interpolated | 0.891 | 0.859 | 0.825 | **0.784** | not run |
+| Held-out positions 3, 6, 9: dial gain interpolated | 0.891 | 0.859 | 0.825 | 0.784 | **0.710** |
 | Held-out positions 3, 6, 9: only the dial gain refitted | 0.636 | 0.591 | 0.538 | 0.466 | **0.384** |
 | **Test recordings, RMS** | 0.825 | 0.581 | 0.598 | 0.419 | **0.368** |
 | Test, median | 0.358 | 0.201 | 0.196 | 0.148 | **0.116** |

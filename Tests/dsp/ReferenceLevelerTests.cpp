@@ -168,3 +168,26 @@ TEST_CASE("Silence, overload and samples that aren't numbers leave the model hea
 
     CHECK(worst == 0.0); // reset() leaves nothing behind
 }
+
+TEST_CASE("Absurdly loud samples neither crash the model nor stay in it", "[reference]")
+{
+    for (const double huge : {1.0e6, 1.0e30, 1.0e160, 1.0e308})
+    {
+        CAPTURE(huge);
+        ReferenceSettings s;
+        s.peakReduction = 10.0;
+        ReferenceLeveler model(s, 48000.0);
+
+        for (int n = 0; n < 200; ++n)
+            model.process(n % 3 == 0 ? huge : -huge);
+
+        double last = 0.0;
+
+        for (int n = 0; n < 5 * 48000; ++n)
+            last = model.process(0.01 * sine(1000.0, 48000.0, n));
+
+        CHECK(std::isfinite(last));
+        CHECK(std::abs(last) < 0.1);
+        CHECK(std::isfinite(model.getGainReductionDb()));
+    }
+}

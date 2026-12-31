@@ -29,8 +29,9 @@ What may be said about the model, and what may not.
 3. **Second harmonic under compression** is 10 to 12 dB too weak from position 7 upwards. The recorded one comes and goes with frequency;
    one asymmetry constant can't follow that.
 4. **Loud deep bass.** Below 150 Hz the recorded gain moves by 1 to 2 dB within each cycle, lowest at the voltage's peak; the model's hardly moves. So its
-   third harmonic is 6 to 11 dB too weak there from position 8, far more at 6, and below 60 Hz it reduces 1 to 2 dB too little from position 7. Two
-   explanations were tried and refuted: light in step with the voltage, and dimming that acts on the panel's voltage.
+   third harmonic is 6 to 11 dB too weak there from position 8, far more at 6, and below 60 Hz it reduces 1 to 2 dB too little from position 7. Three
+   explanations were tried and refuted by the held-out positions: light in step with the voltage, dimming that acts on the panel's voltage, and
+   both together.
 5. **Unit differences.** The first unit's photocell conducts better under voltage; the second one shows no trace of it. The reference model follows the
    first unit, in bass too.
 6. **Falling light.** The panel has to shine five to six times brighter while its voltage falls than while it rises. Found by fitting; no

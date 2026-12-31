@@ -58,6 +58,9 @@ Where it came from, with the output unchanged for the same model (largest differ
   the photocell needs one division instead of two: 54 to 35 ns;
 - both channels share one pass, two numbers to a register, for a quarter more than one channel. Each keeps its own light loop.
 
+The tests also pass as an Intel build and with address and undefined-behaviour checks. Speeds on Intel haven't been measured. The plugin has to switch
+denormal numbers off, as JUCE's `ScopedNoDenormals` does: after long silence the filters run into them.
+
 What is left is the loop itself: every sample has to wait for the one before.
 
 ## Reused from the sister projects

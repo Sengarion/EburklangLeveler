@@ -74,7 +74,9 @@ public:
         enough that the table adds no harmonics of its own. */
     double process(double volts) const noexcept
     {
-        const double at = std::clamp((volts + range) / step, 1.0, static_cast<double>(size - 3));
+        // Written so that an input that isn't a number stays inside the table.
+        const double place = (volts + range) / step, last = static_cast<double>(size - 3);
+        const double at = place > 1.0 ? (place < last ? place : last) : 1.0;
         const auto i = static_cast<std::size_t>(at);
         const double t = at - static_cast<double>(i);
         const double a = table[i - 1], b = table[i], c = table[i + 1], d = table[i + 2];
