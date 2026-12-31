@@ -36,8 +36,8 @@ data/                  recordings, converted arrays, results: never in version c
 | Factor | Aliases of a sine at 5 / 11 / 15 kHz, dB | Gain reduction off at 10 / 15 / 18 kHz, dB | Latency, samples |
 |---|---|---|---|
 | 1x | -64 / -58 / -57 | 0.24 / 0.46 / 0.51 | 0 |
-| 2x | -92 / -76 / -65 | 0.07 / 0.16 / 0.24 | 96 |
-| 4x | -111 / -104 / -91 | 0.01 / 0.03 / 0.05 | 108 |
+| 2x | -94 / -76 / -65 | 0.07 / 0.16 / 0.24 | 96 |
+| 4x | -111 / -106 / -91 | 0.01 / 0.03 / 0.05 | 108 |
 | 8x | -111 / -167 / -124 | 0 (the reference) | 114 |
 
 The aliases are at the hardest setting; the second column is at Peak Reduction 7. (An earlier version of this table counted the gain's slow
@@ -47,9 +47,9 @@ settling as aliasing.) Recommendation: 4x as the default, 2x where the processor
 
 | | 2026-12-30 | Now |
 |---|---|---|
-| One channel, 4x | 4.1 % | 0.82 % |
-| Stereo, 4x | 8.2 % (two channels) | **1.0 %** (one pass) |
-| Stereo, 2x | - | 0.58 % |
+| One channel, 4x | 4.1 % | 0.75 % |
+| Stereo, 4x | 8.2 % (two channels) | **0.91 %** (one pass) |
+| Stereo, 2x | - | 0.54 % |
 
 Where it came from, with the output unchanged for the same model (less than 0.0001 dB in the gain, from the tables):
 
@@ -57,7 +57,7 @@ Where it came from, with the output unchanged for the same model (less than 0.00
 - the light loop adds up in advance what the next sample owes to the past, and needs fewer divisions: 81 to 54 ns;
 - the driver's limit and the panel's light come from tables (`PanelTable.h`, 80 kB) instead of three roots, two divisions and an exponential, and
   the photocell needs one division instead of two: 54 to 35 ns. The panel's charge,
-  added later, costs about 5 ns;
+  added later, costs 2 to 5 ns;
 - both channels share one pass, two numbers to a register, for a quarter more than one channel. Each keeps its own light loop.
 
 The tests also pass as an Intel build and with address and undefined-behaviour checks. Speeds on Intel haven't been measured. The plugin has to switch

@@ -50,8 +50,9 @@ wrong.
 | Model E with changes 1 to 6 (see below) | 0.384 | 0.257 | 0.483 |
 | The same model, compared above 15 Hz | 0.334 | 0.232 | 0.442 |
 | With change 7, compared above 15 Hz | 0.329 | 0.221 | 0.422 |
-| **Model E as it is now** (change 8), compared above 15 Hz | **0.298** | **0.206** | **0.324** |
-| The same, everything compared | 0.355 | - | - |
+| With change 8, compared above 15 Hz | 0.298 | 0.206 | 0.324 |
+| **Model E as it is now** (change 9), compared above 15 Hz | **0.297** | **0.207** | **0.332** |
+| The same, everything compared | 0.353 | - | - |
 
 ## Final score (once, scored version of model E)
 
@@ -68,7 +69,7 @@ wrong.
 
 ## Changed after the final score
 
-Eight changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
+Nine changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
 version before them. Their effect was judged on the choice sets only (last row of the table before).
 
 1. The sidechain's low-pass keeps its shape near the top of the band, so high frequencies are reduced alike at every sample rate.
@@ -84,6 +85,8 @@ version before them. Their effect was judged on the choice sets only (last row o
 8. A panel that stores charge (docs/OPTICAL_MODEL.md) instead of a dimming filter and the "falling light" factor: 0.329 to 0.298 and 0.221 to 0.206; beyond 15 dB 0.422 to
    0.324. The comparison that includes the slow swing improves as well, 0.385 to 0.355. Tried around it without gain: only part of the charge counting, light that also
    grows with the field, another exponent, a leak faster than a second. The harmonics' weight went from 0.01 to 0.02.
+9. The panel's current is larger one way than the other; the driver valve's asymmetry is gone. It leaves the levels as they were and brings the second harmonic from
+   11 to 14 dB off to 3 to 4 dB at Peak Reduction 8 to 10.
 
 ## Repeat it
 

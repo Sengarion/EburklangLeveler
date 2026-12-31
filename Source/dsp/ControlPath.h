@@ -26,7 +26,7 @@ namespace lustreleveler::dsp
     the drive after a soft limit at driverLimit, the driver valve's largest swing.
 
     The light is the current of that charge, so the charge grows by chargeRate exp(-steepness / sqrt(f))
-    per second. It holds the field back within one half wave and adds to it in the next, when the
+    per second (times asymmetry, below). It holds the field back within one half wave and adds to it in the next, when the
     voltage has turned. From this follow, without constants of their own:
     - bass makes less light than treble, as the 1966 manual says (page 4): once the charge has caught
       up with the voltage the panel goes dark until the voltage changes;
@@ -48,8 +48,8 @@ struct SidechainParams
         sample rate. Only for repeating their results. */
     bool asInModelsAToD = false;
 
-    /** The driver's room upwards, relative to downwards: a single-ended valve isn't symmetrical. The
-        two limits are driverLimit times and divided by the root of this. */
+    /** The field's current is this many times larger one way and as many times smaller the other way:
+        the phosphor's two sides aren't alike. Light and charge both follow. */
     T asymmetry = splat<T>(1.0);
 
     /** The photocell isn't a pure resistor: it conducts better the more voltage lies across it. Its
@@ -74,8 +74,7 @@ public:
     {
         constexpr double period = 0.5 / std::numbers::pi;
         sidechain = newSidechain;
-        inverseUpper = 1.0 / (sidechain.driverLimit * squareRoot(sidechain.asymmetry));
-        inverseLower = squareRoot(sidechain.asymmetry) / sidechain.driverLimit;
+        inverseLimit = 1.0 / sidechain.driverLimit;
         cell.prepare(cellParams, sampleRate);
         high = onePole<T>(period / sidechain.highpassHz, sampleRate);
         shelf = onePole<T>(period / sidechain.shelfHz, sampleRate);
@@ -144,7 +143,7 @@ private:
     T light(T drive) noexcept
     {
         const T field = limited(drive) - charge, size = magnitude(field);
-        const T current = luminescence(size);
+        const T current = luminescence(field);
         const T moved = smaller(chargeStep * current, 0.5 * size); // never past the voltage
         charge = chargeKept * charge + pick(field > splat<T>(0.0), moved, -moved);
         return sidechain.scale * current;
@@ -152,7 +151,7 @@ private:
 
     T lightInModelsAToD(T drive) noexcept
     {
-        const T ratio = drive * inverseUpper, room = squareRoot(1.0 + ratio * ratio);
+        const T ratio = drive * inverseLimit, room = squareRoot(1.0 + ratio * ratio);
         const T changing = (1.0 - panel) * (drive - panelState);
         panelState += panel * (drive - panelState);
         return sidechain.scale * luminescenceFormula(magnitude(drive) / room) * magnitude(changing) / (magnitude(drive) + 1.0e-9);
@@ -165,28 +164,33 @@ private:
             return limitedFormula(drive);
         else
         {
-            const auto shrink = [this](double d) { return d > 0.0 ? up.at(d) : down.at(-d); };
-
             if constexpr (Vector<T>)
-                return drive * T{shrink(drive[0]), shrink(drive[1])};
+                return drive * T{limit.at(drive[0]), limit.at(drive[1])};
             else
-                return drive * shrink(drive);
+                return drive * limit.at(drive);
         }
     }
 
     T luminescence(T field) const noexcept
     {
         if constexpr (!tabulated)
-            return luminescenceFormula(field);
-        else if constexpr (Vector<T>)
-            return T{glow.at(field[0]), glow.at(field[1])};
+            return luminescenceFormula(magnitude(field)) *
+                   pick(field > splat<T>(0.0), sidechain.asymmetry, 1.0 / sidechain.asymmetry);
         else
-            return glow.at(field);
+        {
+            // Without a branch: the sign changes too often to be guessed.
+            const auto look = [this](double f) { return glow[std::signbit(f) ? 1 : 0].at(f); };
+
+            if constexpr (Vector<T>)
+                return T{look(field[0]), look(field[1])};
+            else
+                return look(field);
+        }
     }
 
     T limitedFormula(T drive) const noexcept
     {
-        const T ratio = drive * pick(drive > splat<T>(0.0), inverseUpper, inverseLower), square = ratio * ratio;
+        const T ratio = drive * inverseLimit, square = ratio * ratio;
         return drive / squareRoot(squareRoot(1.0 + square * square));
     }
 
@@ -207,11 +211,12 @@ private:
                 else
                     return v;
             };
-            up.prepare([&](double d) { return first(limitedFormula(splat<T>(d))) / d; });
-            down.prepare([&](double d) { return first(limitedFormula(splat<T>(-d))) / -d; });
+            limit.prepare([&](double d) { return first(limitedFormula(splat<T>(d))) / d; });
             // Less the 1e-20 or so at the table's foot, so that silence is really dark.
             const double foot = first(luminescenceFormula(splat<T>(PanelTable::least)));
-            glow.prepare([&](double d) { return first(luminescenceFormula(splat<T>(d))) - foot; });
+            const double more = first(sidechain.asymmetry);
+            glow[0].prepare([&](double d) { return (first(luminescenceFormula(splat<T>(d))) - foot) * more; });
+            glow[1].prepare([&](double d) { return (first(luminescenceFormula(splat<T>(d))) - foot) / more; });
         }
     }
 
@@ -233,9 +238,11 @@ private:
     };
 
     SidechainParams<T> sidechain;
-    std::conditional_t<tabulated, PanelTable, Nothing> up, down, glow;
+    using Table = std::conditional_t<tabulated, PanelTable, Nothing>;
+    Table limit;
+    std::array<Table, 2> glow; ///< field up, field down
     T between{}, inverseDark = splat<T>(1.0 / Attenuator().darkAudioGain());
-    T sidechainGain{}, conductance{}, inverseUpper{}, inverseLower{};
+    T sidechainGain{}, conductance{}, inverseLimit{};
     T high{}, shelf{}, low{}, panel{};
     T now{}, before{}, shelfIn{}, fromShelf{}, fromInput{};
     T highState{}, shelfState{}, lowState{}, panelState{}, carried{}, bending{};

@@ -181,3 +181,36 @@ TEST_CASE("The panel's charge: later half waves give twice the light of the firs
     CHECK_THAT(given[3] / given[2], WithinAbs(1.0, 0.05));
     CHECK(before - late < 0.15 * given[3]);
 }
+
+TEST_CASE("The panel's asymmetry: the light flickers at the tone's own frequency too", "[control]")
+{
+    // With equal half waves it flickers at twice the tone and its multiples only.
+    const auto atTheTone = [](double asymmetry)
+    {
+        ControlPath<SingleStateCell<>> path;
+        SidechainParams<double> s = FittedConstants::sidechain<>();
+        s.asymmetry = asymmetry;
+        s.nonOhmic = 0.0;
+        path.prepare(s, {0.001, 0.01}, rate);
+        path.setSidechainGain(20.0);
+        std::complex<double> tone;
+        double size = 0.0;
+
+        for (int n = 0; n < 48000; ++n)
+        {
+            const double angle = 2.0 * std::numbers::pi * 200.0 * n / rate;
+            path.process(0.25 * std::sin(angle));
+
+            if (n >= 24000)
+            {
+                tone += std::polar(path.getConductance(), -angle);
+                size += path.getConductance();
+            }
+        }
+
+        return 2.0 * std::abs(tone) / size;
+    };
+
+    CHECK(atTheTone(1.0) < 1.0e-3);
+    CHECK(atTheTone(1.7) > 1.0e-2);
+}
