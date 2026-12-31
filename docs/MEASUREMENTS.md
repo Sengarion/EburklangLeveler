@@ -90,27 +90,27 @@ With positions 3, 6 and 9 left out of an earlier fit (before the middle trap) th
 Level error in dB over 10 ms frames. Same circuit, light law, freedoms and frames for each.
 
 The training figures for E are for the model as it is now; its test column is the version scored on 2026-12-31, before the last changes
-(docs/DEEP_REDUCTION.md). They come from the fitting tool, without oversampling or amplifier; the finished model at 4x gives 0.256 overall, 0.177 on
+(docs/DEEP_REDUCTION.md). They come from the fitting tool, without oversampling or amplifier; the finished model at 4x gives 0.247 overall, 0.167 on
 settled levels and 0.757 on onsets. **Rows marked "above 15 Hz" leave out the slow swing described above, for every model alike**; A to D were fitted
 with it, E without. The other rows compare everything, as they did when the test recordings were scored. E is also fitted on a part of the second dataset, A to D aren't.
 
 | Score | A | B | C | D | **E** |
 |---|---|---|---|---|---|
-| Training, all positions, RMS, above 15 Hz | 0.543 | 0.511 | 0.445 | 0.376 | **0.255** |
-| Held-out positions 3, 6, 9: dial gain interpolated | 0.891 | 0.859 | 0.825 | 0.784 | **0.686** |
-| Held-out positions 3, 6, 9: only the dial gain refitted | 0.636 | 0.591 | 0.538 | 0.466 | **0.350** |
-| The same, above 15 Hz | - | - | - | - | **0.291** |
+| Training, all positions, RMS, above 15 Hz | 0.543 | 0.511 | 0.445 | 0.376 | **0.245** |
+| Held-out positions 3, 6, 9: dial gain interpolated | 0.891 | 0.859 | 0.825 | 0.784 | **0.692** |
+| Held-out positions 3, 6, 9: only the dial gain refitted | 0.636 | 0.591 | 0.538 | 0.466 | **0.341** |
+| The same, above 15 Hz | - | - | - | - | **0.278** |
 | **Test recordings, RMS** | 0.825 | 0.581 | 0.598 | 0.419 | **0.368** |
 | Test, median | 0.358 | 0.201 | 0.196 | 0.148 | **0.116** |
 | Test, 95th percentile | 1.845 | 1.132 | 1.212 | **0.735** | 0.760 |
 | Test, largest | **6.75** | 7.84 | 10.90 | 10.54 | 6.86 |
 | Test, mean (bias) | +0.005 | -0.172 | -0.006 | -0.075 | -0.082 |
 | Test, first 30 ms after onsets, RMS | 0.987 | 1.281 | 1.114 | 1.052 | **0.791** |
-| Training, first 30 ms after onsets, RMS, above 15 Hz | 1.142 | 1.346 | 1.449 | 1.305 | **0.775** |
-| Training, settled levels, RMS, above 15 Hz | 0.265 | 0.321 | 0.187 | 0.175 | **0.172** |
-| Training, gain reduction left after 1 s, RMS error, above 15 Hz | 0.47 | 0.56 | 0.30 | 0.19 | **0.16** |
-| Training, gain reduction left after 2 s, RMS error, above 15 Hz | 0.44 | 0.62 | 0.43 | 0.20 | **0.14** |
-| Training, waveform difference, median, above 15 Hz | -22.6 | -22.1 | -23.0 | -23.7 | **-27.5** (finished model) |
+| Training, first 30 ms after onsets, RMS, above 15 Hz | 1.142 | 1.346 | 1.449 | 1.305 | **0.772** |
+| Training, settled levels, RMS, above 15 Hz | 0.265 | 0.321 | 0.187 | 0.175 | **0.169** |
+| Training, gain reduction left after 1 s, RMS error, above 15 Hz | 0.47 | 0.56 | 0.30 | 0.19 | **0.14** |
+| Training, gain reduction left after 2 s, RMS error, above 15 Hz | 0.44 | 0.62 | 0.43 | 0.20 | **0.11** |
+| Training, waveform difference, median, above 15 Hz | -22.6 | -22.1 | -23.0 | -23.7 | **-28.0** (finished model) |
 
 - **Order of events:** A, B and C were frozen and scored on the test recordings once. B and C came out level. The slow tail missing from
   C was seen in the *training* recordings; D was built for it, chosen on the held-out positions, frozen, and then scored on the test
@@ -126,7 +126,7 @@ On the test recordings, RMS dB per position:
 | D | 0.08 | 0.08 | 0.09 | 0.18 | 0.26 | 0.28 | 0.32 | 0.41 | 0.50 | 0.67 | 0.89 | 0.38 | 0.46 |
 | **E** | 0.08 | 0.08 | 0.08 | 0.17 | 0.23 | 0.27 | 0.30 | 0.36 | 0.44 | 0.58 | 0.77 | 0.35 | 0.39 |
 
-By material (training, E as it is now): programme 0.18, sweeps 0.26, bass 0.37. At Peak Reduction 0 and 1: 0.02.
+By material (training, E as it is now): programme 0.18, sweeps 0.27, bass 0.34. At Peak Reduction 0 and 1: 0.02.
 
 **Waveform difference** (E with amplifier and response at 4x, programme part, Compress), dB below the recording: 55 at Peak Reduction 0, 40 at 2, 32 at 4,
 28 at 6, 26 at 8, 26 at 10. Before the unit's own response was added it was 35 at Peak Reduction 0.
@@ -139,12 +139,12 @@ LustreOpto's 0.82 dB belongs to another unit, another dataset half and another s
 
 From `leveler-synthetic`, 1 kHz.
 
-- **Local ratio**, Compress: rises to about 4.5 to 1. Limit: to between 7 and 12 to 1. Both fall again at very high drive, where the driver limit
+- **Local ratio**, Compress: rises to about 4.5 to 1. Limit: to between 7 and 14 to 1. Both fall again at very high drive, where the driver limit
   takes over.
-- **Bursts** at Peak Reduction 7, -15 dBFS: 1.3 dB of reduction after 1 ms, 5.9 after 3 ms, 11.7 after 10 ms, 13.4 after 100 ms. Half
-  recovery 15 to 20 ms after 3 and 10 ms bursts, 40 to 55 ms after 0.1 s or more. Left after 1 / 3 / 5 / 10 s: 1.2 / 0.4 / 0.2 / 0.1 dB.
-- **Bass:** a steady 20 Hz tone gets 6.6 dB where 200 Hz gets 10.5 (Peak Reduction 6, -18 dBFS); 10 kHz gets 7.7.
-- **Intermodulation** at Peak Reduction 10, -15 dBFS: 60 Hz and 7 kHz -23 dB; 14 and 15 kHz, third order -37 dB.
+- **Bursts** at Peak Reduction 7, -15 dBFS: 1.2 dB of reduction after 1 ms, 5.3 after 3 ms, 11.5 after 10 ms, 13.4 after 100 ms. Half
+  recovery 15 to 20 ms after 3 and 10 ms bursts, 35 to 65 ms after 0.1 s or more. Left after 1 / 3 / 5 / 10 s: 1.0 / 0.3 / 0.2 / 0.1 dB.
+- **Bass:** a steady 20 Hz tone gets 7.0 dB where 200 Hz gets 10.5 (Peak Reduction 6, -18 dBFS); 10 kHz gets 7.7.
+- **Intermodulation** at Peak Reduction 10, -15 dBFS: 60 Hz and 7 kHz -24 dB; 14 and 15 kHz, third order -37 dB.
 
 ![Curves](figures/predicted_curves_compress.svg)
 

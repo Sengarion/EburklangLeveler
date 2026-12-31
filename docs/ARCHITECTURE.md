@@ -38,9 +38,9 @@ data/                  recordings, converted arrays, results: never in version c
 ## The plugin
 
 - **Signal path:** exactly `StereoReferenceLeveler`; a test compares the two sample by sample at five block sizes. Mono runs the same code with both halves alike.
-- **Stereo is two units side by side.** Each channel has its own reduction, so a loud left channel can move the image. The original's stereo
-  link is a separate piece of work; nothing about it has been measured.
-- **Controls:** Peak Reduction 0 to 100 (the dial's numbers; the model counts 0 to 10), Gain -20 to +40 dB, Compress or Limit, meter,
+- **Stereo is two units with the same settings.** Linked (default), both hear the mean of the two channels, as the original's link does it
+  (docs/CIRCUIT.md): the image stays, and what cancels between the channels isn't heard. Separate, each has its own reduction.
+- **Controls:** Peak Reduction 0 to 100 (the dial's numbers; the model counts 0 to 10), Gain -20 to +40 dB, Compress or Limit, stereo, meter,
   oversampling 2x, 4x (default) or 8x. No "off": the loop needs 2x. The processing rate stays within 384 kHz, so high session rates get less.
 - **Moving controls** ramp over 20 ms. Limit is a resistance of 0 or R7, so the switch ramps too.
 - **Oversampling** changes only while no audio is running, as in LustreOpto; the gain reduction carries over and the host is told the new latency from the message
@@ -57,10 +57,10 @@ Checks: `ctest`, plus pluginval at strictness 10 and clap-validator on the files
 
 | Factor | Aliases of a sine at 5 / 11 / 15 kHz, dB | Gain reduction off at 10 / 15 / 18 kHz, dB | Latency, samples |
 |---|---|---|---|
-| 1x | -64 / -57 / -56 | 0.24 / 0.46 / 0.51 | 0 |
-| 2x | -93 / -77 / -65 | 0.07 / 0.16 / 0.24 | 96 |
-| 4x | -109 / -106 / -91 | 0.01 / 0.03 / 0.05 | 108 |
-| 8x | -110 / -167 / -130 | 0 (the reference) | 114 |
+| 1x | -60 / -53 / -52 | 0.20 / 0.47 / 0.52 | 0 |
+| 2x | -101 / -81 / -70 | 0.05 / 0.15 / 0.22 | 96 |
+| 4x | -105 / -117 / -109 | 0.01 / 0.03 / 0.05 | 108 |
+| 8x | -105 / -169 / -132 | 0 (the reference) | 114 |
 
 The aliases are at the hardest setting; the second column is at Peak Reduction 7. (An earlier version of this table counted the gain's slow
 settling as aliasing.) Recommendation: 4x as the default, 2x where the processor is short.
@@ -69,7 +69,7 @@ settling as aliasing.) Recommendation: 4x as the default, 2x where the processor
 
 | | 2026-12-30 | Now |
 |---|---|---|
-| One channel, 4x | 4.1 % | 0.78 % |
+| One channel, 4x | 4.1 % | 0.77 % |
 | Stereo, 4x | 8.2 % (two channels) | **0.97 %** (one pass) |
 | Stereo, 2x | - | 0.56 % |
 

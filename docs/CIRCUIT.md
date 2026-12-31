@@ -35,7 +35,7 @@ input -- T1 -- x --+-- R6 68k --+-- R7 2.7k --+-- Gain R1 100k -- V1A -- V1B -- 
 | Photocell, half of T4A | no resistance data found | - | `OpticalCell.h` (fit) |
 | Gain R1 / Peak Reduction R2 | 100k / 100k | schematic | `Attenuator.h`; the dials' tapers are fitted or left out |
 | R37 1M with C12 0.001 uF | before V3 in 1966, after V3 in the reissue | schematic | Taken as set flat, as the reissue manual says it leaves the factory. The recorded unit's setting is unknown |
-| V3 12AX7 (parallel), V4 6AQ5 | R31 1k, C8 0.03 uF, R33 220k; R34 22k 2 W, R36 1k | schematic | One soft limit and first-order filters (fit), not a valve model |
+| V3 12AX7 (parallel), V4 6AQ5 | R31 1k, C8 0.03 uF, R33 220k; R34 22k 2 W, R36 1k | schematic | One soft limit and first-order filters (fit), not a valve model. C8 with R31 is in it by itself: `SidechainParams::cathodeLift` |
 | Coupling to the panel | C11 0.01 uF (1966); 0.1 uF plus 0.0047 uF in series (reissue) | schematic | Inside the fitted filters |
 | V1A, V1B 12AX7 | R9 220k, R10 1.5k; R13 220k, R14 2.7k; 205 V | schematic | `OutputAmplifier.h`, solved from these values |
 | V2 12BH7A | R17 10k, R18 1k, R20 1k | schematic | Fixed gain 0.93 (assumed) |
@@ -54,6 +54,20 @@ input -- T1 -- x --+-- R6 68k --+-- R7 2.7k --+-- Gain R1 100k -- V1A -- V1B -- 
 5. **The panel's brightness depends on frequency** as well as voltage (1966 manual, page 4). *Fit:* adding this to the light, not to
    the drive, cut the error from 0.75 to 0.57 dB. Model E gets it from the charge the panel stores (docs/OPTICAL_MODEL.md).
 
+## Stereo link
+
+Terminal 6 of the output strip, "stereo parallel" (schematic, 1966), is the point behind V3 and C9, where C6 with R30 and the stereo adjustment R3 also begin.
+Two units are linked by joining their terminals 6 and 7 (1966 manual, page 6 of the scan); the reduction is then
+the same in both, whichever channel causes it. Both V3 stages then feed one point through equal resistances, so **both drivers and both panels get the mean of the two
+signals** (theory, from the drawing). Consequences:
+
+- A sound in the middle is reduced as in one unit; a sound on one side only reaches the panels at half its voltage.
+- Signals of opposite sign cancel in the sidechain. The manual asks for both units to be connected in phase.
+- The two photocells are still two: with equal light they follow each other but for the voltage effect of docs/OPTICAL_MODEL.md.
+
+`ControlPath::setLink` does this. No linked pair was ever recorded for this project, so it follows from the drawing and isn't checked by measurement.
+The model assumes two equal units; the real adjustment R3 exists because they aren't.
+
 ## Input loading (a check on the attenuator)
 
 The recorded **input** gets up to 2.2 dB quieter as gain reduction grows. The attenuator explains it: a lit photocell lowers the load
@@ -64,7 +78,7 @@ simple source model hides it. The input's own third harmonic rises with compress
 ## Open: R7
 
 With the schematic's 2.7k the model under-compresses in Compress and over-compresses in Limit by about 0.25 dB each. Left free, R7
-settles near **0.9 to 1.1k in models A to D** and in model E at 0.73k for the first recorded unit and 0.44k for the second. The settled levels alone say the same, without any timing model: at Peak Reduction
+settles near **0.9 to 1.1k in models A to D** and in model E at 0.74k for the first recorded unit and 0.44k for the second. The settled levels alone say the same, without any timing model: at Peak Reduction
 10, Limit reduces by about 2 dB more than Compress, and 2.7k would need far more. Possible reasons: a different resistor in
 that unit, a switch that doesn't fully bypass R7 in Compress, or something else in the loop that this number absorbs. Needs a
 photograph or a resistance reading of a real unit.

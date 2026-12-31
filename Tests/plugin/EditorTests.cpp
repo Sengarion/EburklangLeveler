@@ -51,7 +51,7 @@ TEST_CASE("The interface moves the parameters and follows them", "[editor]")
     }
 
     const auto buttons = all<juce::TextButton>(*editor);
-    REQUIRE(buttons.size() == 7);
+    REQUIRE(buttons.size() == 9);
 
     for (auto* button : buttons)
     {

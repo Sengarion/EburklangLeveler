@@ -85,7 +85,7 @@ void LevelerLook::drawButtonBackground(juce::Graphics& g, juce::Button& button, 
 {
     const auto area = button.getLocalBounds().toFloat().reduced(1.0f);
     const bool lit = button.getToggleState();
-    g.setColour(lit ? brass : panelEdge.brighter(over || down ? 0.15f : 0.0f));
+    g.setColour((lit ? brass : panelEdge.brighter(over || down ? 0.15f : 0.0f)).withMultipliedAlpha(button.isEnabled() ? 1.0f : 0.35f));
     g.fillRoundedRectangle(area, 4.0f);
 
     if (button.hasKeyboardFocus(false))
@@ -211,6 +211,7 @@ void ChoiceButtons::resized()
 LustreLevelerEditor::LustreLevelerEditor(LustreLevelerProcessor& p)
     : AudioProcessorEditor(p), meter(p),
       mode(*p.getValueTreeState().getParameter(params::mode), {"COMPRESS", "LIMIT"}),
+      stereo(*p.getValueTreeState().getParameter(params::stereo), {"LINKED", "SEPARATE"}),
       meterChoice(*p.getValueTreeState().getParameter(params::meter), {"REDUCTION", "OUTPUT"}),
       oversampling(*p.getValueTreeState().getParameter(params::oversampling), params::oversamplingChoices()),
       peakReductionAttachment(p.getValueTreeState(), params::peakReduction, peakReduction),
@@ -246,11 +247,14 @@ LustreLevelerEditor::LustreLevelerEditor(LustreLevelerProcessor& p)
     title(gainTitle, "GAIN", 16.0f);
     title(peakReductionTitle, "PEAK REDUCTION", 16.0f);
     title(modeTitle, "MODE", 12.0f);
+    title(stereoTitle, "STEREO", 12.0f);
     title(meterTitle, "METER", 12.0f);
     title(oversamplingTitle, "OVERSAMPLING", 12.0f);
 
-    for (auto* one : std::initializer_list<juce::Component*>{&meter, &mode, &meterChoice, &oversampling})
+    for (auto* one : std::initializer_list<juce::Component*>{&meter, &mode, &stereo, &meterChoice, &oversampling})
         content.addAndMakeVisible(one);
+
+    stereo.setEnabled(p.getMainBusNumInputChannels() > 1); // nothing to link on a mono track
 
     setResizable(true, true);
     setResizeLimits(baseWidth * 3 / 4, baseHeight * 3 / 4, baseWidth * 5 / 2, baseHeight * 5 / 2);
@@ -286,13 +290,15 @@ void LustreLevelerEditor::resized()
     oversampling.setBounds(550, 8, 150, 24);
 
     gainTitle.setBounds(20, 58, 180, 22);
-    gain.setBounds(20, 84, 180, 220);
+    gain.setBounds(20, 92, 180, 228);
     peakReductionTitle.setBounds(520, 58, 180, 22);
-    peakReduction.setBounds(520, 84, 180, 220);
+    peakReduction.setBounds(520, 92, 180, 228);
 
     meter.setBounds(220, 58, 280, 164);
     modeTitle.setBounds(220, 236, 60, 28);
     mode.setBounds(284, 236, 216, 28);
-    meterTitle.setBounds(220, 274, 60, 28);
-    meterChoice.setBounds(284, 274, 216, 28);
+    stereoTitle.setBounds(220, 272, 60, 28);
+    stereo.setBounds(284, 272, 216, 28);
+    meterTitle.setBounds(220, 308, 60, 28);
+    meterChoice.setBounds(284, 308, 216, 28);
 }

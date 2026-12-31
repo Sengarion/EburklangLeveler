@@ -23,6 +23,7 @@ struct ReferenceSettings
     double gainDb = 0.0;        ///< input to output without gain reduction
     Mode mode = Mode::Compress;
     int oversampling = 4;
+    bool linked = false;        ///< two channels only: see ControlPath::setLink()
     bool response = true;       ///< false: flat without gain reduction
     bool amplifier = true;      ///< false: a linear amplifier, to look at the light loop alone
 
@@ -60,6 +61,8 @@ public:
         control.setMode(settings.mode, splat<T>(FittedConstants::limitOhms));
         control.setSidechainGain(splat<T>(sidechainGain(settings.peakReduction)));
 
+        control.setLink(settings.linked ? 1.0 : 0.0);
+
         // The output transformer steps down 5 to 1 (15k to 600, unverified), so this is the volts at
         // the amplifier's output for digital full scale.
         outputVoltsAtFullScale =
@@ -69,9 +72,10 @@ public:
     }
 
     /** For moving controls, at any sample: the sidechain's gain (sidechainGain() of a dial position), the
-        audio gain, and the resistance that makes Limit (0: Compress, FittedConstants::limitOhms: Limit). */
+        audio gain, the stereo link (0 to 1), and the resistance that makes Limit (0: Compress, FittedConstants::limitOhms: Limit). */
     void setSidechainGain(double newGain) noexcept { control.setSidechainGain(splat<T>(newGain)); }
     void setGain(double newGain) noexcept { gain = newGain; }
+    void setLink(double amount) noexcept { control.setLink(amount); }
     void setLimitResistance(double ohms) noexcept { control.setLimitResistance(splat<T>(ohms)); }
 
     /** Goes on with another one's gain reduction, whatever its oversampling. The filters start from rest. */

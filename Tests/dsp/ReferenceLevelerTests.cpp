@@ -133,6 +133,47 @@ TEST_CASE("Two channels in one pass equal two separate models", "[reference]")
     }
 }
 
+TEST_CASE("Linked channels hear the mean of both, as units joined behind the first sidechain valve do", "[reference]")
+{
+    ReferenceSettings s;
+    s.peakReduction = 7.0;
+    s.oversampling = 2;
+    s.linked = true;
+    ReferenceSettings apart = s;
+    apart.linked = false;
+    // Steady tones; the reduction after a second. b is the right channel's level relative to the left.
+    const auto reduction = [](const ReferenceSettings& settings, double level, double b)
+    {
+        StereoReferenceLeveler model(settings, 48000.0);
+
+        for (int n = 0; n < 48000; ++n)
+        {
+            const double v = level * sine(1000.0, 48000.0, n);
+            model.process(Pair{v, b * v});
+        }
+
+        return std::array{model.getGainReductionDb(0), model.getGainReductionDb(1)};
+    };
+
+    const auto alone = reduction(apart, 0.2, 1.0);
+    REQUIRE(alone[0] < -5.0);
+
+    // The same on both sides: the link changes nothing.
+    const auto same = reduction(s, 0.2, 1.0);
+    CHECK_THAT(same[0], WithinAbs(alone[0], 1.0e-9));
+    CHECK_THAT(same[1], WithinAbs(alone[1], 1.0e-9));
+
+    // One side silent: both are reduced, alike but for the photocell's own effect of the voltage across it, and
+    // less than one unit alone, because its signal is halved.
+    const auto one = reduction(s, 0.2, 0.0);
+    CHECK_THAT(one[1], WithinAbs(one[0], 0.6));
+    CHECK(one[0] > alone[0] + 1.0);
+    CHECK(one[1] < -1.0);
+
+    // Opposite signs cancel, on the hardware as well.
+    CHECK_THAT(reduction(s, 0.2, -1.0)[0], WithinAbs(0.0, 1.0e-6));
+}
+
 TEST_CASE("Silence, overload and samples that aren't numbers leave the model healthy", "[reference]")
 {
     ReferenceSettings s;

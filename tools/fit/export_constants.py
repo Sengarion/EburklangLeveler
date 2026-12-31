@@ -13,7 +13,7 @@ n = lambda k: f"{p[k]:.6g}" if "." in f"{p[k]:.6g}" or "e" in f"{p[k]:.6g}" else
 knobs = ", ".join(n(f"knob{k}") for k in range(2, 11))
 
 cell = "".join(f"        c.{name} = splat<T>({n(key)});\n" for name, key in (
-    ("decaySeconds", "decay"), ("density", "density"), ("sensitisation", "sensitisation"), ("sensitisationSeconds", "sensitisationseconds"),
+    ("decaySeconds", "decay"), ("sensitisation", "sensitisation"), ("sensitisationSeconds", "sensitisationseconds"),
     ("ladderDensity", "ladder"), ("ladderSlope", "ladderslope"), ("ladderSeconds", "ladderseconds"), ("capture", "capture"),
     ("middleDensity", "middledensity"), ("middleCapture", "middlecapture"), ("middleSeconds", "middleseconds"),
     ("fastDensity", "fastdensity"), ("fastCapture", "fastcapture"), ("fastSeconds", "fastseconds"), ("quick", "quick"), ("quickSeconds", "quickseconds")))
@@ -50,6 +50,7 @@ struct FittedConstants
         SidechainParams<T> s;
         s.scale = splat<T>({n('scale')});
         s.driverLimit = splat<T>({n('driver')});
+        s.driverKnee = splat<T>({n('knee')});
         s.asymmetry = splat<T>({n('asymmetry')});
         s.chargeRate = splat<T>({n('chargerate')});
         s.nonOhmic = splat<T>({n('nonohmic')});
@@ -57,6 +58,7 @@ struct FittedConstants
         s.shelfHz = splat<T>({n('shelfhz')});
         s.shelfGain = splat<T>({n('shelfgain')});
         s.lowpassHz = splat<T>({n('lowpass')});
+        s.cathodeLift = splat<T>({n('cathodelift')});
         return s;
     }}
 

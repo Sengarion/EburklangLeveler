@@ -70,7 +70,7 @@ public:
     void paint(juce::Graphics&) override;
     void resized() override;
 
-    static constexpr int baseWidth = 720, baseHeight = 330;
+    static constexpr int baseWidth = 720, baseHeight = 364;
 
 private:
     void timerCallback() override { meter.update(); }
@@ -80,9 +80,9 @@ private:
     LevelerLook look;
     juce::Component content; ///< laid out at the base size, then scaled as a whole
     juce::Slider peakReduction, gain;
-    juce::Label peakReductionTitle, gainTitle, modeTitle, meterTitle, oversamplingTitle;
+    juce::Label peakReductionTitle, gainTitle, modeTitle, stereoTitle, meterTitle, oversamplingTitle;
     VuMeter meter;
-    ChoiceButtons mode, meterChoice, oversampling;
+    ChoiceButtons mode, stereo, meterChoice, oversampling;
     SliderAttachment peakReductionAttachment, gainAttachment;
     juce::TooltipWindow tooltips{this, 700};
 

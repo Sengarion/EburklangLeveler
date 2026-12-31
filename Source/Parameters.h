@@ -18,11 +18,12 @@ namespace lustreleveler::params
 inline constexpr auto peakReduction = "peakReduction";
 inline constexpr auto gain = "gain";
 inline constexpr auto mode = "mode";
+inline constexpr auto stereo = "stereo";
 inline constexpr auto meter = "meter";
 inline constexpr auto oversampling = "oversampling";
 
 /** Every ID, in layout order. */
-inline constexpr const char* allIds[] = {peakReduction, gain, mode, meter, oversampling};
+inline constexpr const char* allIds[] = {peakReduction, gain, mode, stereo, meter, oversampling};
 
 inline constexpr int versionHint = 1;
 
@@ -31,6 +32,13 @@ enum class Mode
 {
     Compress = 0,
     Limit
+};
+
+/** Linked: both channels are reduced alike, by the mean of the two (the original's link). */
+enum class Stereo
+{
+    Linked = 0,
+    Separate
 };
 
 enum class Meter
@@ -58,6 +66,7 @@ inline constexpr float gainMaxDb = 40.0f;
 inline constexpr float gainDefaultDb = 0.0f;
 
 inline juce::StringArray modeChoices() { return {"Compress", "Limit"}; }
+inline juce::StringArray stereoChoices() { return {"Linked", "Separate"}; }
 inline juce::StringArray meterChoices() { return {"Gain Reduction", "Output"}; }
 inline juce::StringArray oversamplingChoices() { return {"2x", "4x", "8x"}; }
 
@@ -99,6 +108,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     addFloat(gain, "Gain", gainMinDb, gainMaxDb, gainDefaultDb,
              withText([decimal](float v) { return (v >= 0.05f ? "+" : "") + decimal(v) + " dB"; }));
     addChoice(mode, "Mode", modeChoices(), static_cast<int>(Mode::Compress), true);
+    addChoice(stereo, "Stereo", stereoChoices(), static_cast<int>(Stereo::Linked), true);
     addChoice(meter, "Meter", meterChoices(), static_cast<int>(Meter::GainReduction), false);
     addChoice(oversampling, "Oversampling", oversamplingChoices(), static_cast<int>(Oversampling::x4), false);
     return layout;

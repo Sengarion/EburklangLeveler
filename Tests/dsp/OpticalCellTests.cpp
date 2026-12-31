@@ -215,11 +215,9 @@ TEST_CASE("Ladder traps fill up: bright light leaves hardly more behind than mod
 
 TEST_CASE("Without traps the reference cell rises and falls by the closed form", "[cell]")
 {
-    // dn/dt = (R(L) - R(n)), R(n) = n (1 + n / n0) / tau, so
-    // (L - n) / (L + n0 + n) falls as e^(-(2 L + n0) t / (n0 tau)).
+    // dn/dt = (L - n) / tau
     TrappingCell<>::Params p;
     p.decaySeconds = 0.05;
-    p.density = 4.0;
     p.ladderDensity = 0.0;
     constexpr double rate = 96000.0;
 
@@ -236,9 +234,7 @@ TEST_CASE("Without traps the reference cell rises and falls by the closed form",
             for (; n < samples(t, rate); ++n)
                 u = cell.process(light);
 
-            const double start = (light - from) / (light + p.density + from);
-            const double q = start * std::exp(-(2.0 * light + p.density) * t / (p.density * p.decaySeconds));
-            CHECK_THAT(u, WithinAbs((light - q * (light + p.density)) / (1.0 + q), 2.0e-3));
+            CHECK_THAT(u, WithinAbs(light + (from - light) * std::exp(-t / p.decaySeconds), 2.0e-3));
         }
     }
 }

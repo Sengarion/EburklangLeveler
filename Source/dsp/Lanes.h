@@ -57,6 +57,10 @@ inline bool all(Bits condition) noexcept
     return result;
 }
 
+/** The other channel of each. One channel has only itself. */
+inline double swapped(double a) noexcept { return a; }
+inline Pair swapped(Pair a) noexcept { return Pair{a[1], a[0]}; }
+
 template <typename T>
 inline T larger(T a, T b) noexcept { return pick(a > b, a, b); }
 

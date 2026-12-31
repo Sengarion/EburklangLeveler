@@ -140,6 +140,7 @@ TEST_CASE("The plugin is the reference model: same samples, whatever the block s
     dsp::ReferenceSettings settings;
     settings.peakReduction = 6.0;
     settings.gainDb = 6.0;
+    settings.linked = true;
     settings.mode = limit ? dsp::Mode::Limit : dsp::Mode::Compress;
     dsp::StereoReferenceLeveler model(settings, 48000.0);
 
@@ -161,7 +162,7 @@ TEST_CASE("The plugin is the reference model: same samples, whatever the block s
     CHECK(p.getGainReductionDb() > 3.0f);
 }
 
-TEST_CASE("Stereo channels don't share their reduction; mono gives what a stereo channel gives", "[plugin]")
+TEST_CASE("Separate channels don't share their reduction; mono gives what a stereo channel gives", "[plugin]")
 {
     LustreLevelerProcessor stereo, mono;
     setLayout(mono, 1);
@@ -169,6 +170,7 @@ TEST_CASE("Stereo channels don't share their reduction; mono gives what a stereo
     for (auto* p : {&stereo, &mono})
     {
         set(*p, params::peakReduction, 70.0f);
+        set(*p, params::stereo, 1.0f);
         p->prepareToPlay(48000.0, 512);
     }
 
@@ -178,6 +180,18 @@ TEST_CASE("Stereo channels don't share their reduction; mono gives what a stereo
     CHECK(both[0] == one[0]);
     CHECK_THAT(db(std::abs(tone(both[1], 500.0, 48000.0, 14400, 9600)) / 0.0005), WithinAbs(0.0, 0.1));
     CHECK(db(std::abs(tone(both[0], 500.0, 48000.0, 14400, 9600)) / 0.5) < -6.0);
+}
+
+TEST_CASE("Linked channels keep the stereo image", "[plugin]")
+{
+    LustreLevelerProcessor p;
+    set(p, params::peakReduction, 70.0f);
+    p.prepareToPlay(48000.0, 512);
+    const auto left = sine(500.0, 0.5, 48000.0), right = sine(500.0, 0.05, 48000.0);
+    const auto out = run(p, [&](int ch, int i) { return ch == 0 ? left(0, i) : right(0, i); }, 48000, 512);
+    const double a = std::abs(tone(out[0], 500.0, 48000.0, 38400, 9600)), b = std::abs(tone(out[1], 500.0, 48000.0, 38400, 9600));
+    CHECK(db(a / 0.5) < -3.0);
+    CHECK_THAT(db(a / b), WithinAbs(20.0, 0.6)); // the photocell's own voltage effect is all that is left
 }
 
 TEST_CASE("Layouts: mono or stereo, the same in and out", "[plugin]")
@@ -241,7 +255,7 @@ TEST_CASE("Bypass is the input itself, late by the reported latency, and fades i
 
 TEST_CASE("Moving any control during a tone makes no click", "[plugin]")
 {
-    const auto* id = GENERATE(params::peakReduction, params::gain, params::mode);
+    const auto* id = GENERATE(params::peakReduction, params::gain, params::mode, params::stereo);
     CAPTURE(id);
     LustreLevelerProcessor p;
     set(p, params::peakReduction, 50.0f);
@@ -251,14 +265,14 @@ TEST_CASE("Moving any control during a tone makes no click", "[plugin]")
     const auto roughness = [&](bool moving)
     {
         p.reset();
-        const auto out = run(p, sine(100.0, 0.3, 48000.0), 48000, 480,
+        const auto out = run(p, [tone100 = sine(100.0, 0.3, 48000.0)](int ch, int i) { return ch == 0 ? tone100(0, i) : 0.0f; }, 48000, 480,
                              [&](int start)
                              {
                                  if (!moving || start < 24000)
                                      return;
 
                                  const bool up = (start / 4800) % 2 == 0;
-                                 set(p, id, id == params::mode ? (up ? 1.0f : 0.0f) : id == params::gain ? (up ? 6.0f : 0.0f)
+                                 set(p, id, id == params::mode || id == params::stereo ? (up ? 1.0f : 0.0f) : id == params::gain ? (up ? 6.0f : 0.0f)
                                                                                                     : (up ? 70.0f : 50.0f));
                              })[0];
         double worst = 0.0;
@@ -368,7 +382,7 @@ TEST_CASE("Meter: the output reads its RMS in dBFS, the reduction what the model
 }
 
 //==============================================================================
-TEST_CASE("Parameters: these five, with their ranges, defaults and texts", "[parameters]")
+TEST_CASE("Parameters: these six, with their ranges, defaults and texts", "[parameters]")
 {
     LustreLevelerProcessor p;
     REQUIRE(p.getParameters().size() == static_cast<int>(std::size(params::allIds)));
@@ -405,6 +419,7 @@ TEST_CASE("State comes back whole; data that isn't a state changes nothing", "[s
     set(source, params::peakReduction, 43.2f);
     set(source, params::gain, -7.5f);
     set(source, params::mode, 1.0f);
+    set(source, params::stereo, 1.0f);
     set(source, params::meter, 1.0f);
     set(source, params::oversampling, 2.0f);
     juce::MemoryBlock saved;

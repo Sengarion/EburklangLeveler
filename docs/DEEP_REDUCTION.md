@@ -53,8 +53,10 @@ wrong.
 | With change 8, compared above 15 Hz | 0.298 | 0.206 | 0.324 |
 | With change 9, compared above 15 Hz | 0.297 | 0.207 | 0.332 |
 | With change 10, compared above 15 Hz | 0.296 | 0.206 | 0.330 |
-| **Model E as it is now** (change 11), compared above 15 Hz | **0.291** | **0.201** | **0.315** |
-| The same, everything compared | 0.350 | - | - |
+| With change 11, compared above 15 Hz | 0.291 | 0.201 | 0.315 |
+| With change 12, compared above 15 Hz | 0.283 | 0.192 | 0.313 |
+| **Model E as it is now** (change 13), compared above 15 Hz | **0.278** | **0.190** | **0.308** |
+| The same, everything compared | 0.341 | - | - |
 
 ## Final score (once, scored version of model E)
 
@@ -71,7 +73,7 @@ wrong.
 
 ## Changed after the final score
 
-Eleven changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
+Thirteen changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
 version before them. Their effect was judged on the choice sets only (last row of the table before).
 
 1. The sidechain's low-pass keeps its shape near the top of the band, so high frequencies are reduced alike at every sample rate.
@@ -93,10 +95,16 @@ version before them. Their effect was judged on the choice sets only (last row o
    and 4.1 dB off to 3.3 and 1.7.
 11. One more trap in the photocell, between the fast one and the slow ladder: 0.296 to 0.291, 0.206 to 0.201, beyond 15 dB 0.330 to 0.315. Recovery after 1 and 2 s
     is slightly worse on the training recordings (0.13 to 0.16 and 0.12 to 0.14 dB).
+12. The first sidechain valve's cathode capacitor lifts the treble (docs/OPTICAL_MODEL.md): 0.291 to 0.283, 0.201 to 0.192. Its corner is the schematic's.
+13. The driver's limit sets in more gradually: the knee's exponent is fitted (2.5) instead of set to 4, and the photocell's term for recombination in pairs went to zero
+    and is gone. As many constants as before: 0.283 to 0.278, 0.192 to 0.190, beyond 15 dB 0.313 to 0.308. The largest single error grew, 5.8 to 6.8 dB.
 
 **Tried in the same round, without gain (nothing taken over):** the panel's carriers left over from earlier half waves, an afterglow of the phosphor and a shift of the
 driver's bias under overload (each went to zero, or left 0.296 to 0.297 and 0.206 to 0.207); recombination that saturates (0.296, 0.205); the unit's
 5 Hz resonance before or behind the attenuator (training 0.259 to 0.260 and 0.261; docs/MEASUREMENTS.md).
+
+**Tried with changes 12 and 13, without gain:** a second high-pass in the sidechain (went to 0 Hz), a low-pass behind the driver for the panel's own capacitance (went to
+68 kHz; 0.283, 0.192), a limit of its own for the first sidechain valve and recombination that saturates (both stopped early: the fit itself stood still at 0.234 dB).
 
 ## Repeat it
 
@@ -104,7 +112,7 @@ driver's bias under overload (each went to zero, or left 0.296 to 0.297 and 0.20
 <python with NumPy> -I tools/dataset/harmonics.py data/converted/train
 ```
 ```bash
-build/leveler-fit data/converted e fit --params tools/fit/params/e.txt --above 15 --harmonics 0.02 --second 0.5 --free limitohms,nonohmic,quick,quickseconds,asymmetry,middledensity,middlecapture,middleseconds,fastdensity,fastcapture,fastseconds,u2.ladder,u2.capture,u2.limitohms --freeze u2.nonohmic,u2.quick,ladderslope --also data/converted/signaltrain,3c,44100,mask_music.npy,0,120 --also data/converted/signaltrain,3c,44100,mask_music.npy,540,60 --also-hold-out 0,1,2,3,4,5,6,7,9,11,13,15,17,19
+build/leveler-fit data/converted e fit --params tools/fit/params/e.txt --above 15 --harmonics 0.02 --second 0.5 --free limitohms,nonohmic,quick,quickseconds,asymmetry,cathodelift,knee,middledensity,middlecapture,middleseconds,fastdensity,fastcapture,fastseconds,u2.ladder,u2.capture,u2.limitohms --freeze u2.nonohmic,u2.quick,ladderslope --also data/converted/signaltrain,3c,44100,mask_music.npy,0,120 --also data/converted/signaltrain,3c,44100,mask_music.npy,540,60 --also-hold-out 0,1,2,3,4,5,6,7,9,11,13,15,17,19
 ```
 
 `tools/validation/final_check.py` made the final score. Running it now would score the changed model: a second look, to be marked as one.

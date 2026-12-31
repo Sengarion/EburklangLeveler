@@ -36,6 +36,7 @@ LustreLevelerProcessor::LustreLevelerProcessor()
     peakReductionValue = state.getRawParameterValue(params::peakReduction);
     gainValue = state.getRawParameterValue(params::gain);
     modeValue = state.getRawParameterValue(params::mode);
+    stereoValue = state.getRawParameterValue(params::stereo);
     oversamplingValue = state.getRawParameterValue(params::oversampling);
     startTimerHz(ticksPerSecond);
 }
@@ -106,7 +107,7 @@ void LustreLevelerProcessor::prepareToPlay(double sampleRate, int maximumBlockSi
             delay.setDelay(latency);
         }
 
-        for (auto* ramp : {&sidechainGain, &audioGain, &limitOhms})
+        for (auto* ramp : {&sidechainGain, &audioGain, &limitOhms, &link})
             ramp->reset(sampleRate, rampSeconds);
 
         bypassAmount.reset(sampleRate, rampSeconds);
@@ -150,7 +151,7 @@ void LustreLevelerProcessor::resetEverything() noexcept
 
     setTargets();
 
-    for (auto* ramp : {&sidechainGain, &audioGain, &limitOhms})
+    for (auto* ramp : {&sidechainGain, &audioGain, &limitOhms, &link})
         ramp->setCurrentAndTargetValue(ramp->getTargetValue());
 
     engine().reset();
@@ -246,6 +247,7 @@ void LustreLevelerProcessor::setTargets() noexcept
     limitOhms.setTargetValue(choiceOf(modeValue, 2) == static_cast<int>(params::Mode::Limit)
                                  ? dsp::FittedConstants::limitOhms
                                  : 0.0);
+    link.setTargetValue(choiceOf(stereoValue, 2) == static_cast<int>(params::Stereo::Linked) ? 1.0 : 0.0);
 }
 
 void LustreLevelerProcessor::applyControls() noexcept
@@ -253,6 +255,7 @@ void LustreLevelerProcessor::applyControls() noexcept
     engine().setSidechainGain(sidechainGain.getCurrentValue());
     engine().setGain(audioGain.getCurrentValue());
     engine().setLimitResistance(limitOhms.getCurrentValue());
+    engine().setLink(link.getCurrentValue());
 }
 
 void LustreLevelerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -362,6 +365,9 @@ void LustreLevelerProcessor::processChunk(float* const* channels, int numChannel
 
         if (limitOhms.isSmoothing())
             model.setLimitResistance(limitOhms.getNextValue());
+
+        if (link.isSmoothing())
+            model.setLink(link.getNextValue());
 
         const Pair out = model.process(Pair{static_cast<double>(left[i]), static_cast<double>(right[i])});
         const Pair gain = model.getGain();

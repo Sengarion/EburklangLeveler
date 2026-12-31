@@ -124,17 +124,77 @@ TEST_CASE("A cell that conducts better under voltage flattens the peaks", "[cont
     CHECK(std::abs(twice) > 1.7 * std::abs(with)); // a little less than twice: the network gives way
 }
 
+TEST_CASE("The driver's limit follows its formula", "[control]")
+{
+    // A constant input, no charge and no filter: the settled conductance gives away the voltage at the panel.
+    for (const double knee : {2.0, 2.7, 4.0})
+        for (const double v : {0.3, 1.0, 5.0})
+        {
+            ControlPath<SingleStateCell<>> path;
+            SidechainParams<double> s;
+            s.scale = 1.0e-3; // too little light to change the gain
+            s.steepness = steepness;
+            s.highpassHz = 1.0e-9;
+            s.driverLimit = 1.0;
+            s.driverKnee = knee;
+            path.prepare(s, {0.001, 0.001}, rate);
+            path.setSidechainGain(1.0);
+            const double tap = Attenuator(Mode::Compress).nodes(0.0).detector;
+
+            for (int n = 0; n < 48000; ++n)
+                path.process(v / tap);
+
+            const double field = std::pow(steepness / std::log(s.scale / path.getConductance()), 2.0);
+            CAPTURE(knee, v);
+            CHECK_THAT(field, WithinAbs(v / std::pow(1.0 + std::pow(v, knee), 1.0 / knee), 1.0e-4));
+        }
+}
+
+TEST_CASE("The first valve's cathode capacitor lifts the treble in the sidechain only", "[control]")
+{
+    // The lift must do to a steady tone what a larger sidechain gain does without it.
+    constexpr double fast = 192000.0, lift = 1.5;
+    const auto settled = [](double hz, double more, double gain)
+    {
+        ControlPath<SingleStateCell<>> path;
+        SidechainParams<double> s;
+        s.scale = scale;
+        s.steepness = steepness;
+        s.cathodeLift = more;
+        path.prepare(s, {0.5, 0.5}, fast);
+        path.setSidechainGain(gain);
+        double sum = 0.0;
+
+        for (int n = 0; n < 576000; ++n)
+            if (const double g = path.process(0.5 * std::sin(2.0 * std::numbers::pi * hz * n / fast)); n >= 384000)
+                sum += g;
+
+        return 20.0 * std::log10(sum / 192000.0);
+    };
+
+    for (const double hz : {100.0, 5305.16, 12000.0})
+    {
+        const double r = hz / 5305.16; // the analogue circuit: (1 + j r lift) / (1 + j r)
+        const double expected = std::sqrt((1.0 + r * r * lift * lift) / (1.0 + r * r));
+        CAPTURE(hz, expected);
+        CHECK_THAT(settled(hz, lift, 10.0), WithinAbs(settled(hz, 1.0, 10.0 * expected), 0.01));
+    }
+
+    CHECK(settled(12000.0, lift, 10.0) < settled(12000.0, 1.0, 10.0) - 0.5);
+}
+
 TEST_CASE("The table for the panel's light gives what the formulas give", "[control]")
 {
     // Eight lanes use the formulas, one number uses the table. At the rate the model runs at: at 48 kHz
-    // the loop's one sample of delay is long enough to magnify any difference at extreme levels.
-    constexpr double fast = 4.0 * rate;
+    // the loop's one sample of delay is long enough to magnify any difference at extreme levels. More
+    // sidechain gain than the dial has does the same at this rate, so this is the dial's largest.
+    constexpr double fast = 4.0 * rate, gain = FittedConstants::peakReductionGain.back();
     ControlPath<FittedConstants::Cell<Lanes>, Lanes> formula;
     ControlPath<FittedConstants::Cell<>> table;
     formula.prepare(FittedConstants::sidechain<Lanes>(), FittedConstants::cell<Lanes>(), fast);
     table.prepare(FittedConstants::sidechain<>(), FittedConstants::cell<>(), fast);
-    formula.setSidechainGain(splat<Lanes>(300.0));
-    table.setSidechainGain(300.0);
+    formula.setSidechainGain(splat<Lanes>(gain));
+    table.setSidechainGain(gain);
     double worst = 0.0;
 
     for (int n = 0; n < 384000; ++n)

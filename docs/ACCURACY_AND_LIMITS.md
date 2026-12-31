@@ -4,9 +4,9 @@ What may be said about the model, and what may not.
 
 ## May be said
 
-- "Gain reduction follows recordings of a hardware unit within 0.30 dB RMS (median 0.13 dB) at dial positions not used for fitting, compared above 15 Hz." On
+- "Gain reduction follows recordings of a hardware unit within 0.28 dB RMS (median 0.12 dB) at dial positions not used for fitting, compared above 15 Hz." On
   the test recordings the version before the last changes had 0.37 dB (docs/DEEP_REDUCTION.md).
-- "With a few constants of its own, the same model follows a second set of recordings within 0.21 dB at positions not used for
+- "With a few constants of its own, the same model follows a second set of recordings within 0.20 dB at positions not used for
   fitting, compared above 15 Hz."
 - "Without compression the model's waveform is within -54 dB of the recorded unit's, up to 20 kHz."
 - "The third harmonic follows the recorded sweeps of the first unit within about 3 dB from Peak Reduction 2 up, the second harmonic within about 4 dB
@@ -23,7 +23,7 @@ compared). The model as it is now has had no test on recordings that played no p
 - That it is indistinguishable from the hardware, or matches *every* unit. The two recorded units differ in distortion, in
   how much their slow recovery holds, and a little in treble. Their revisions and ages are unknown.
 - That SignalTrain is an independent test. It was for models A to D; model E is fitted on a part of it.
-- That the plugin's two channels behave like two linked units. They are two separate ones; the original's stereo link isn't modelled.
+- That the stereo link was measured. It follows from the schematic (docs/CIRCUIT.md); two equal units are assumed.
 - That attack times, recovery beyond about 2 s, or stereo behaviour were measured. They weren't.
 - That the photocell was measured, or that the model's traps are the cell's real physics.
 - That the amplifier's distortion is calibrated in volts. See below.
@@ -32,19 +32,22 @@ compared). The model as it is now has had no test on recordings that played no p
 
 1. **First 30 ms after sudden onsets:** 0.8 dB RMS on the training recordings, on average 0.25 dB too much reduction. Where
    two recordings could be compared (positions 6 and 8), the unit repeated these errors almost exactly, so this is the model's error, not chance.
-2. **Heavy compression:** 0.41 dB at position 9, 0.43 dB at 10 (training). Bass is the weakest material, 0.37 dB.
+2. **Heavy compression:** 0.39 dB at position 9, 0.42 dB at 10 (training). Bass is the weakest material, 0.34 dB.
 3. **Second harmonic under compression** is 4 to 7 dB off up to position 7, 3 to 4 dB above it. At 2 the unit has less of it than the model, at 6 more.
 4. **Bass from 40 to 110 Hz**, loud, from position 8: up to 1 dB too little reduction.
 5. **Unit differences.** The first unit's photocell conducts better under voltage; the second one shows no trace of it. The reference model follows the
    first unit.
 6. **Third harmonic:** 3 dB off at position 6, 1 to 2 dB elsewhere.
-7. **R7** has to be about 0.73k (0.44k for the second unit) where both schematics say 2.7k (docs/CIRCUIT.md).
+7. **R7** has to be about 0.74k (0.44k for the second unit) where both schematics say 2.7k (docs/CIRCUIT.md).
 8. **The slow swing below 10 Hz** that the recorded units add under heavy reduction (docs/MEASUREMENTS.md) is left out on purpose. So is the resonance near
    5 Hz that the unit shows without compression.
 9. **Amplifier.** Its second harmonic matches the recordings at every level, but only by taking digital full scale as +11.4 dBu, a fitted number.
    Feedback comes out at 14 dB; the manual says about 20. The follower valve is a fixed gain. The transformers' and coupling capacitors' effect on tone is included as measured, their own
    distortion isn't.
-10. **Above 13 kHz** loud treble is reduced about 1 dB too much.
+10. **Above 16 kHz** loud treble is reduced about 0.4 dB too much (before the valve's treble lift was modelled: 1.4 dB, and 0.8 from 13 kHz).
+    Single tones from 4 to 16 kHz are now within 0.25 dB; sudden treble hits at high Peak Reduction are still reduced up to 0.8 dB too little.
+11. **At 2x oversampling and extreme levels** (0 dBFS and more at Peak Reduction 10, above 1 kHz) the light loop's one sample of delay shows: the output is
+    20 to 35 dB from the exact solution, against 40 to 49 at 4x, the default.
 
 ## Metrics the material can't give
 

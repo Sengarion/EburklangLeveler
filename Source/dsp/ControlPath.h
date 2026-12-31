@@ -39,13 +39,16 @@ struct SidechainParams
     T steepness = splat<T>(8.0);
     T driverLimit = splat<T>(1.0e6);
 
+    /** How suddenly the limit sets in: v / (1 + |v / limit|^knee)^(1 / knee). */
+    T driverKnee = splat<T>(4.0);
+
     /** How fast the field moves charge through the phosphor, per second. 0: no charge moves. */
     T chargeRate{};
 
     /** Models A to D: no charge; the light is multiplied by |w / v|, where v is the drive and w is v
-        after a first-order high-pass at panelHz. The limit's knee is softer (squares instead of fourth
-        powers), and the low-pass bends down too early near the top of the band, so it depends on the
-        sample rate. Only for repeating their results. */
+        after a first-order high-pass at panelHz. The knee is fixed at 2, and the low-pass bends down too
+        early near the top of the band, so it depends on the sample rate. Only for repeating their
+        results. */
     bool asInModelsAToD = false;
 
     /** The field's current is this many times larger one way and as many times smaller the other way:
@@ -62,6 +65,12 @@ struct SidechainParams
     T shelfHz = splat<T>(1000.0);
     T shelfGain = splat<T>(1.0); ///< above shelfHz, relative to below
     T lowpassHz = splat<T>(1.0e6);
+
+    /** The first sidechain valve holds its own gain back through its cathode resistor R31, and C8 across it
+        ends that for treble. So the drive rises by this factor above cathodeHz, which is the schematic's
+        1 / (2 pi 1k 0.03 uF). Left free, the recordings gave 5175 Hz. 1: no lift. */
+    T cathodeLift = splat<T>(1.0);
+    static constexpr double cathodeHz = 5305.16;
     T panelHz = splat<T>(1.0e-3); ///< models A to D only
 };
 
@@ -90,9 +99,16 @@ public:
         now = sidechain.asInModelsAToD ? low : 0.5 * (low + (2.0 - low) * atEdge);
         before = low - now;
 
+        // A first-order shelf, exact at DC, at cathodeHz and far above it.
+        const double k = std::tan(std::numbers::pi * std::min(sidechain.cathodeHz / sampleRate, 0.45));
+        liftNow = (sidechain.cathodeLift + k) / (1.0 + k);
+        liftBefore = (k - sidechain.cathodeLift) / (1.0 + k);
+        liftKept = splat<T>((1.0 - k) / (1.0 + k));
+
         shelfIn = sidechain.shelfGain + (1.0 - sidechain.shelfGain) * shelf;
         fromShelf = now * (1.0 - sidechain.shelfGain) * (1.0 - shelf);
         fromInput = now * shelfIn * (1.0 - high);
+        fromTap = fromInput * liftNow;
         fillTables();
         reset();
     }
@@ -114,10 +130,18 @@ public:
     /** Drive units per unit of input at the transformer's secondary: Peak Reduction. */
     void setSidechainGain(T gain) noexcept { sidechainGain = gain; }
 
+    /** Stereo link, a Pair only: 1 joins the two channels as the original's terminal 6 does (schematic,
+        1966). It ties both units together behind their first sidechain valve, so both drivers and
+        both panels get the mean of the two signals: not the louder one, and nothing where they cancel. 0
+        leaves them apart; in between, a switch can move without a click.
+        The model's filters and gain are linear up to the driver's limit, so taking the mean in front of
+        them is the same thing. The two valves' own output resistances are taken as equal. */
+    void setLink(double amount) noexcept { link = 0.5 * amount; }
+
     void reset() noexcept
     {
         cell.reset();
-        conductance = highState = shelfState = lowState = panelState = charge = carried = bending = T{};
+        conductance = highState = shelfState = lowState = panelState = charge = carried = bending = lifted = T{};
     }
 
     /** One input sample; returns the audio gain relative to no gain reduction. */
@@ -126,8 +150,12 @@ public:
     {
         const T conducting = conductance + bending * magnitude(x);
         const auto nodes = Attenuator::solve<T>(conducting * (1.0 / referenceOhms), between);
-        const T v = sidechainGain * nodes.detector * x;
-        const T drive = carried + fromInput * v;
+        T v = sidechainGain * nodes.detector * x;
+
+        if constexpr (std::is_same_v<T, Pair>)
+            v += link * (swapped(v) - v);
+
+        const T drive = carried + fromTap * v;
         conductance = cell.process(sidechain.asInModelsAToD ? lightInModelsAToD(drive) : light(drive));
         advance(v, drive);
         const T gain = nodes.audio * inverseDark;
@@ -222,8 +250,9 @@ private:
 
     T limitedFormula(T drive) const noexcept
     {
-        const T ratio = drive * inverseLimit, square = ratio * ratio;
-        return drive / squareRoot(squareRoot(1.0 + square * square));
+        const T ratio = magnitude(drive * inverseLimit) + 1.0e-12; // the logarithm wants more than 0
+        const T over = exponential(sidechain.driverKnee * naturalLog(ratio));
+        return drive * exponential(-naturalLog(1.0 + over) / sidechain.driverKnee);
     }
 
     T luminescenceFormula(T field) const noexcept
@@ -254,17 +283,19 @@ private:
         }
     }
 
-    /** The filters: high-pass, shelf, low-pass (the drive). The loop has to
+    /** The filters: cathode lift, high-pass, shelf, low-pass (the drive). The loop has to
         wait for the drive before it can go on, so all that the next drive will owe to earlier
         samples is added up here in advance, beside the light's own sums. */
-    void advance(T v, T drive) noexcept
+    void advance(T tap, T drive) noexcept
     {
+        const T v = lifted + liftNow * tap;
+        lifted = liftBefore * tap + liftKept * v;
         highState += high * (v - highState);
         shelfState += shelf * (v - highState - shelfState);
         const T shelved = shelfState + sidechain.shelfGain * (v - highState - shelfState);
         lowState = drive;
-        carried = (1.0 - low) * lowState + before * shelved + fromShelf * shelfState -
-                  fromInput * highState;
+        carried = (1.0 - low) * lowState + before * shelved + fromShelf * shelfState +
+                  fromInput * (lifted - highState);
     }
 
     struct Nothing
@@ -277,9 +308,11 @@ private:
     Table limit;
     std::array<Table, 2> glow; ///< field up, field down
     T between{}, inverseDark = splat<T>(1.0 / Attenuator().darkAudioGain());
+    double link = 0.0;
     T sidechainGain{}, conductance{}, inverseLimit{};
     T high{}, shelf{}, low{}, panel{};
-    T now{}, before{}, shelfIn{}, fromShelf{}, fromInput{};
+    T now{}, before{}, shelfIn{}, fromShelf{}, fromInput{}, fromTap{};
+    T liftNow = splat<T>(1.0), liftBefore{}, liftKept{}, lifted{};
     T highState{}, shelfState{}, lowState{}, panelState{}, carried{}, bending{};
     T chargeStep{}, chargeKept{}, charge{};
 };

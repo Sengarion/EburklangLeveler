@@ -247,14 +247,14 @@ struct PhotoconductiveCell
 //==============================================================================
 /** Model E, the reference: the traps hold electrons that would otherwise conduct, and give them back.
 
-        dn/dt   = R(light) - R(n) - sum_j (capture n (N_j - s_j) - s_j / tau_j)
+        dn/dt   = (light - n) / tau - sum_j (capture n (N_j - s_j) - s_j / tau_j)
         ds_j/dt = capture n (N_j - s_j) - s_j / tau_j
         dm/dt   = (sensitisation n - m) / sensitisationSeconds,   m never above its target
         dq/dt   = (quick light^2 - q) / quickSeconds
         u       = n + m + q
 
-    R(n) = n (1 + n / n0) / tau is the textbook's: electrons recombine alone or in pairs, and rise and
-    fall obey the same law. N_j and tau_j are the ladder of model D. A trapped electron doesn't
+    Free electrons recombine one by one, and rise and fall obey the same law. (A term for electrons that
+    recombine in pairs fitted itself away once the driver's knee was free.) N_j and tau_j are the ladder of model D. A trapped electron doesn't
     conduct, so the ladder leaves the settled conductance alone and shapes only the way there: after
     darkness the empty traps swallow electrons first and the response is slow; once they are full it
     is fast; after the light they give their electrons back, ever more slowly. m is what the cell
@@ -269,7 +269,6 @@ struct TrappingCell
     struct Params
     {
         T decaySeconds = splat<T>(0.020); ///< tau
-        T density = splat<T>(20.0);       ///< n0
         T sensitisation = splat<T>(0.0);
         T sensitisationSeconds = splat<T>(1.0);
         T ladderDensity = splat<T>(1.0);  ///< N_0
@@ -289,8 +288,11 @@ struct TrappingCell
     void prepare(const Params& newParams, double sampleRate) noexcept
     {
         p = newParams;
-        step = 1.0 / (p.decaySeconds * sampleRate);
-        stepPerDensity = step / p.density;
+        // The step towards the light is 1 - e^-x to second order, and between 0 and 1 for any x.
+        const T x = 1.0 / (p.decaySeconds * sampleRate);
+        const T grow = x * (1.0 + 0.5 * x);
+        kept = 1.0 / (1.0 + grow);
+        taken = grow * kept;
         gain = onePole(p.sensitisationSeconds, sampleRate);
         T density = p.ladderDensity, seconds = p.ladderSeconds;
 
@@ -334,11 +336,6 @@ struct TrappingCell
 
     T process(T light) noexcept
     {
-        // R(light) - R(n) = (light - n) (1 + (light + n) / n0) / tau, exactly. The step towards the
-        // light is 1 - e^-x to second order, and between 0 and 1 for any x.
-        const T x = step + stepPerDensity * (light + free);
-        const T grow = x * (1.0 + 0.5 * x);
-
         // The exchange with the traps is implicit in the free carriers, so they can't go negative,
         // and what leaves them is what the traps gain. Two steps, first towards the light and then
         // the exchange, written as one division.
@@ -350,7 +347,7 @@ struct TrappingCell
             room += take[j] * (capacity[j] - ladder[j]);
         }
 
-        free = (free + light * grow + given * (1.0 + grow)) / ((1.0 + grow) * (1.0 + room));
+        free = (kept * free + taken * light + given) / (1.0 + room);
 
         for (int j = 0; j < traps; ++j)
             ladder[j] += smaller(take[j] * free, splat<T>(0.5)) * (capacity[j] - ladder[j]) - escape[j] * ladder[j];
@@ -362,7 +359,7 @@ struct TrappingCell
     }
 
     Params p;
-    T step{}, stepPerDensity{}, gain{}, quickStep{};
+    T kept{}, taken{}, gain{}, quickStep{};
     T capacity[traps]{}, escape[traps]{}, take[traps]{};
     T free{}, extra{}, quick{}, ladder[traps]{};
 };
