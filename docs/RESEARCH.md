@@ -1,12 +1,13 @@
 # Research: findings and open questions
 
-Status 2026-12-30. Details: CIRCUIT, DATASET_SOURCE, OPTICAL_MODEL, MEASUREMENTS, ACCURACY_AND_LIMITS.
+Status 2026-12-31. Details: CIRCUIT, DATASET_SOURCE, OPTICAL_MODEL, MEASUREMENTS, SECOND_UNIT_CHECK, ACCURACY_AND_LIMITS.
 
 ## In short
 
 - One set of public hardware recordings covers 11 Peak Reduction positions in both modes. It is good enough to fit and test on.
 - A model built on the schematic's attenuator, a light law and a photocell with traps that fill up follows recordings it never saw
   within 0.42 dB RMS.
+- On a second, independent dataset it is again the best of the four, 0.44 dB, but too weak beyond 15 dB of reduction.
 - LustreOpto's two-stage recovery, refitted, reaches 0.58 dB; a single time constant 0.83 dB.
 - The recordings disagree with the schematic about one resistor, R7.
 
@@ -23,7 +24,8 @@ Not readable from here: GroupDIY threads, the Library of Congress manual, the pu
 
 ## Open questions, by priority
 
-1. **Independent check.** Does model D hold on SignalTrain's unit once its dial and level are matched? Needs the 20.7 GB download.
+1. **Deep reduction.** Why does the model fall short beyond 15 dB, most of all with loud input? The second dataset reaches that region;
+   the first hardly does. Light law, driver limit, or the cell's lowest resistance?
 2. **The first 30 ms.** Every model reduces too much there, and the single state does best. Is the panel's light delayed, is the driver
    slower than assumed, or does the cell's attack depend on what came before?
 3. **R7.** What resistance do real units have between the sidechain's tap and the photocell, in both switch positions?
@@ -38,7 +40,8 @@ Not readable from here: GroupDIY threads, the Library of Congress manual, the pu
 
 ## Next steps
 
-1. SignalTrain validation (download started 2026-12-30).
+1. Deep reduction (question 1): fit light law and driver limit on part of SignalTrain, choose on held-out positions, and check that the
+   first dataset doesn't get worse. SignalTrain then no longer counts as independent for those constants.
 2. Onsets and sidechain asymmetry (questions 2 and 5), chosen on held-out positions only.
 3. Gain stage: follower valve, transformers, phase, level calibration.
 4. Plugin shell (JUCE, VST3, CLAP) with Peak Reduction, Gain and Compress/Limit. Extras only after that, marked as extensions.

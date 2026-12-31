@@ -6,7 +6,7 @@
 |---|---|---|---|
 | **Optical Dynamic Range Compressors (LA-2A, CL 1B)**, R. Simionato and S. Fasciani, Kaggle, DOI 10.34740/kaggle/dsv/8968089 | Hardware LA-2A, 48 kHz mono, 11 Peak Reduction positions x 2 modes | CC BY-SA 4.0 | **Used for fitting and testing.** Only the two hardware LA-2A files |
 | Same dataset, other files | CL 1B hardware; LA-2A software emulations | CC BY-SA 4.0 | Not downloaded; emulations are excluded from fitting on principle |
-| **SignalTrain LA2A 1.1**, Zenodo 3824876 | Universal Audio LA-2A (reissue or vintage isn't said), 44.1 kHz, Peak Reduction 0 to 100 in steps of 5, both modes | CC BY 4.0 | **Not downloaded** (one archive, 20.7 GB). Meant for independent validation. The Hugging Face page of that name holds no audio |
+| **SignalTrain LA2A 1.1**, B. Colburn and S. Hawley, Zenodo 3824876 | "Teletronix LA-2A", revision not said, 44.1 kHz, Peak Reduction 0 to 100 in steps of 5, both modes | CC BY 4.0 | **Used for checking only, never for fitting the model.** The Hugging Face page of that name holds no audio |
 | Studio Capture NAM profiles | Machine-learned captures, for sale | Commercial | No copies found on this Mac; not bought |
 
 The two groups may have measured different units. Nothing here assumes otherwise.
@@ -17,8 +17,9 @@ The two groups may have measured different units. Nothing here assumes otherwise
 |---|---|---|
 | `LA2A_analog_train.pickle` | 1,135,833,859 | `ee3507b0fcef0c8383015b898692abfe2c36252c9497b21b23772041326e2abe` |
 | `LA2A_analog_test.pickle` | 513,709,587 | `72c1be99a7cbdb677272cbc242f44e90ad4c145d400e3074158515a6aa83a19f` |
+| `SignalTrain_LA2A_Dataset_1.1.tgz` | 20,698,756,397 | `800ee0de48619a5f5a59577026f8ef7fa626e04e983942de29c45926e6b0c1dc` |
 
-Downloaded 2026-12-30, unchanged since. `data/` is outside version control.
+The SignalTrain archive also matches the MD5 on Zenodo. Downloaded 2026-12-30 and 31, unchanged since. `data/` is outside version control.
 
 ## Safe handling
 
@@ -51,6 +52,14 @@ Run `make_mask.py` for `test` as well.
 - Below about 10 Hz and around edits some frames have no usable gain, even without compression. `make_mask.py` leaves out frames that
   are more than 1 dB off **at Peak Reduction 0**: 4.5 % of train, 1.7 % of test. It never looks at a model or a compressed row.
 - Dynamic range limits: there is no silence or steady carrier long enough to follow recovery beyond about 2.4 s.
+
+## SignalTrain (measured)
+
+- 85 usable pairs: series 3c (20 minutes each) and 2c (15 minutes). 32-bit float, aligned to the sample, same polarity.
+- Within a series every recording holds the same programme. Five of 3c start 8600 samples later in it.
+- 3c is music, with synthetic blocks at about 265 to 334, 643 to 737 and 997 to 1087 s that are mostly 2 to 20 Hz energy. 2c turns
+  synthetic after about 5 minutes, and its input is clipped there in about 6 % of samples; it is clipped in places before that too.
+- Without compression the gain is steady within a few hundredths of a dB in the music. 138 was made at another Gain setting.
 
 ## What the numbers are
 

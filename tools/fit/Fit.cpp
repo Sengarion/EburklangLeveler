@@ -21,6 +21,9 @@
 //   --iterations N [25], --threads N [14], --limit-value V: the z value that means Limit [1]
 //   --trace DIR             write each row's frames as CSV
 //   --render FILE           write the model's output as .npy, all rows of the split in their order
+//   --rate HZ               sample rate of the recordings, a multiple of 100 [48000]
+//   --mask NAME             mask file in the split's folder, one row or one per recording [mask.npy]
+//   --gains FILE            write the model's gain per 10 ms frame in dB as .npy, rows as run
 //   --interpolate-knobs     give the held-out positions the gain their neighbours suggest
 //
 // Eight parameter sets run side by side (dsp::Lanes), so a Jacobian costs about an eighth.
@@ -46,8 +49,8 @@ namespace dsp = lustreleveler::dsp;
 
 namespace
 {
-constexpr double sampleRate = 48000.0;
-constexpr std::size_t frameSamples = 480;
+double sampleRate = 48000.0;    // --rate; set once, before anything runs
+std::size_t frameSamples = 480; // 10 ms
 constexpr double huberDb = 2.0;
 
 struct Parameter
@@ -132,6 +135,7 @@ struct Row
     dsp::Mode mode;
     const float* x;
     const float* y;
+    const float* mask = nullptr; ///< 1 = scored, per 10 ms frame from the start of the recording
 };
 
 struct Frames
@@ -145,7 +149,6 @@ struct Options
 {
     std::size_t first = 0, count = 0;
     bool render = false;
-    const float* mask = nullptr; ///< 1 = scored, per 10 ms frame from the start of the recording
 };
 
 using Lanes = dsp::Lanes;
@@ -217,11 +220,11 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
             recorded += y * y;
         }
 
-        const double inputDb = db(in / frameSamples);
+        const double inputDb = db(in / static_cast<double>(frameSamples));
         const std::size_t frame = o.first / frameSamples + i;
         // A frame that isn't scored keeps its place with a NaN, so traces stay aligned in time.
         const bool scored = i >= 100 && inputDb > -50.0 &&
-                            (o.mask == nullptr || o.mask[frame] > 0.5f);
+                            (row.mask == nullptr || row.mask[frame] > 0.5f);
 
         for (std::size_t k = 0; k < p.count; ++k)
         {
@@ -588,7 +591,7 @@ try
     const std::string root = argv[1];
     const char model = argv[2][0];
     const bool fitting = std::string(argv[3]) == "fit";
-    std::string split = "train", save, trace, renderPath, which = "all";
+    std::string split = "train", save, trace, renderPath, gainsPath, maskName = "mask.npy", which = "all";
     double from = 0.0, seconds = 0.0, limitValue = 1.0;
     int iterations = 25, threads = 14;
     bool onlyHeldOut = false, interpolate = false;
@@ -638,6 +641,16 @@ try
         else if (option == "--save") save = value;
         else if (option == "--trace") trace = value;
         else if (option == "--render") renderPath = value;
+        else if (option == "--gains") gainsPath = value;
+        else if (option == "--mask") maskName = value;
+        else if (option == "--rate")
+        {
+            sampleRate = std::stod(value);
+            frameSamples = static_cast<std::size_t>(sampleRate / 100.0);
+
+            if (frameSamples == 0 || static_cast<double>(frameSamples) * 100.0 != sampleRate)
+                throw std::runtime_error("--rate must be a multiple of 100");
+        }
         else if (option == "--hold-out")
             for (const auto& k : list(value)) heldOut.insert(std::stoi(k));
         else if (option == "--freeze")
@@ -682,7 +695,7 @@ try
             ((fitting || onlyHeldOut) && heldOut.count(knob) != (onlyHeldOut ? 1u : 0u)))
             continue;
 
-        rows.push_back({r, knob, mode, x.row(r), y.row(r)});
+        rows.push_back({r, knob, mode, x.row(r), y.row(r), nullptr});
     }
 
     Options o;
@@ -694,15 +707,18 @@ try
 
     std::unique_ptr<Npy> mask;
 
-    if (std::ifstream(root + "/" + split + "/mask.npy").good())
+    if (const auto path = root + "/" + split + "/" + maskName; std::ifstream(path).good())
     {
-        mask = std::make_unique<Npy>(root + "/" + split + "/mask.npy");
+        mask = std::make_unique<Npy>(path);
 
-        if (mask->columns < x.columns / frameSamples)
-            throw std::runtime_error("mask.npy is shorter than the recording");
+        if (mask->columns < x.columns / frameSamples || (mask->rows != 1 && mask->rows != z.rows))
+            throw std::runtime_error(maskName + " doesn't fit the recordings");
 
-        o.mask = mask->row(0);
+        for (auto& row : rows)
+            row.mask = mask->row(mask->rows == 1 ? 0 : row.index);
     }
+    else if (maskName != "mask.npy")
+        throw std::runtime_error("no " + path);
 
     auto ps = makeParameters(model, static_cast<int>(positions.size()));
 
@@ -795,6 +811,16 @@ try
             audio.push_back(std::move(f.audio));
 
         writeNpy(renderPath, audio);
+    }
+
+    if (!gainsPath.empty())
+    {
+        std::vector<std::vector<float>> gains;
+
+        for (const auto& f : frames)
+            gains.emplace_back(f.modelDb.begin(), f.modelDb.end());
+
+        writeNpy(gainsPath, gains);
     }
 
     Score total, byMode[2];

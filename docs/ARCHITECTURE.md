@@ -13,10 +13,10 @@ Source/dsp/            header-only model, no JUCE
   FittedConstants.h    GENERATED from tools/fit/params
   ReferenceLeveler.h   everything together, one sample in, one out
 Tests/dsp/             Catch2 tests
-tools/dataset/         inspect, unpack, convert, mask, survey
+tools/dataset/         inspect, unpack, convert, mask, survey; signaltrain_*.py for the second dataset
 tools/fit/             leveler-fit, parameter files, export_constants.py
 tools/measurement/     leveler-render (WAV in, WAV out), leveler-synthetic, sweeps.py
-tools/validation/      score.py: the same scoring for every model
+tools/validation/      score.py: the same scoring for every model; second_unit*.py: frozen models on the second dataset
 tools/analysis/        settled curves and loading, figures
 data/                  recordings, converted arrays, results: never in version control
 ```

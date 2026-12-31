@@ -62,7 +62,8 @@ Level error in dB over 10 ms frames. Same circuit, light law, freedoms and frame
 
 - **Order of events:** A, B and C were frozen and scored on the test recordings once. B and C came out level. The slow tail missing from
   C was seen in the *training* recordings; D was built for it, chosen on the held-out positions, frozen, and then scored on the test
-  recordings once. That is a second look at the same set, so an independent dataset should confirm it.
+  recordings once. That is a second look at the same set. An independent dataset has since confirmed the order: model D is the best of
+  the four there too, 0.44 dB (docs/SECOND_UNIT_CHECK.md).
 - **Interpolated dial positions** are off by up to 0.95 dB for every model: hand-set dial positions don't lie exactly between their
   neighbours. That is the unit's dial, not the photocell.
 
@@ -83,7 +84,7 @@ LustreOpto's 0.82 dB belongs to another unit, another dataset half and another s
 From `leveler-synthetic`, 1 kHz.
 
 - **Local ratio**, Compress: rises to about 3.7 to 1. Limit: to about 6 to 1. Both fall again at very high drive, where the driver limit
-  takes over; the recordings hardly reach that region.
+  takes over. These recordings hardly reach that region, and the second dataset shows too little reduction there.
 - **Bursts** at Peak Reduction 7, -15 dBFS: 4.8 dB of reduction after 1 ms, 10.8 after 10 ms, 14.2 after 100 ms. Half recovery 20 ms
   after a 1 ms burst, 40 ms after 0.3 s or more. Left after 1 / 3 / 5 / 10 s: 1.0 / 0.2 / 0.05 / 0.0 dB.
 - **Bass:** a steady 20 Hz tone gets 5.6 dB where 200 Hz gets 10.6 (Peak Reduction 6, -18 dBFS); 10 kHz gets 7.5.

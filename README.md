@@ -5,7 +5,8 @@ Working title. A free, open-source model of a classic American tube optical leve
 **There is no plugin yet.** This is the reference model with its tests, fitting tools and documents. A VST3 and CLAP plugin is planned.
 
 - **Gain reduction fitted to recordings of a real unit.** On recordings that weren't used for fitting, the level is within 0.42 dB RMS
-  (median 0.15 dB). One unit was recorded; [Accuracy and limits](docs/ACCURACY_AND_LIMITS.md) says what that does and doesn't show.
+  (median 0.15 dB). On a [second, independent dataset](docs/SECOND_UNIT_CHECK.md), with only the dial matched, it is within 0.44 dB.
+  [Accuracy and limits](docs/ACCURACY_AND_LIMITS.md) says what that does and doesn't show.
 - **Attenuator and output amplifier** calculated from the published schematic.
 - **Four photocell models** compared on the same recordings: [Measurements](docs/MEASUREMENTS.md).
 
