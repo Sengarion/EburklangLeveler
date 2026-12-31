@@ -20,14 +20,18 @@ namespace lustreleveler::dsp
 /** What lies between the sidechain's input and the light, in one set of constants. Panel and
     photocell each have a power law of their own; only their product shows in recordings.
 
-    Settled conductance = scale exp(-steepness / sqrt(v)): the usual law for an electroluminescent
-    panel's brightness, steep at first and ever flatter. v is the drive after a soft limit at
-    driverLimit, the driver valve's largest swing; the panel sees nothing beyond it.
+    Light = scale exp(-steepness / sqrt(f)): the usual law for an electroluminescent panel, steep at
+    first and ever flatter. It is given as the conductance it would settle at. f is the field inside
+    the phosphor: the voltage across the panel less the charge that has already moved. The voltage is
+    the drive after a soft limit at driverLimit, the driver valve's largest swing.
 
-    The panel also dims at low frequencies (1966 manual, page 4: its light depends on voltage and
-    frequency). It lights while the field across it changes, so the light is multiplied by |w / v|,
-    where w is v after a first-order high-pass at panelHz: proportional to frequency below
-    it, no effect above. This dims the light itself, which no filter in the drive can do. */
+    The light is the current of that charge, so the charge grows by chargeRate exp(-steepness / sqrt(f))
+    per second. It holds the field back within one half wave and adds to it in the next, when the
+    voltage has turned. From this follow, without constants of their own:
+    - bass makes less light than treble, as the 1966 manual says (page 4): once the charge has caught
+      up with the voltage the panel goes dark until the voltage changes;
+    - the first half wave after a pause makes about half the light of the ones after it;
+    - the panel also lights while its voltage falls back. */
 template <typename T>
 struct SidechainParams
 {
@@ -35,19 +39,18 @@ struct SidechainParams
     T steepness = splat<T>(8.0);
     T driverLimit = splat<T>(1.0e6);
 
-    /** Models A to D: |w / v| is taken before the driver's limit instead of after it, the limit's knee
-        is softer (squares instead of fourth powers), and the low-pass bends down too early near the
-        top of the band, so it depends on the sample rate. Only for repeating their results. */
+    /** How fast the field moves charge through the phosphor, per second. 0: no charge moves. */
+    T chargeRate{};
+
+    /** Models A to D: no charge; the light is multiplied by |w / v|, where v is the drive and w is v
+        after a first-order high-pass at panelHz. The limit's knee is softer (squares instead of fourth
+        powers), and the low-pass bends down too early near the top of the band, so it depends on the
+        sample rate. Only for repeating their results. */
     bool asInModelsAToD = false;
 
     /** The driver's room upwards, relative to downwards: a single-ended valve isn't symmetrical. The
         two limits are driverLimit times and divided by the root of this. */
     T asymmetry = splat<T>(1.0);
-
-    /** The light while the panel's voltage falls back towards zero, relative to while it rises. The
-        recordings want far more than 1; what in the panel does this is an open question. Only bass
-        is affected: far above panelHz the light depends on the voltage alone. */
-    T fallingLight = splat<T>(1.0);
 
     /** The photocell isn't a pure resistor: it conducts better the more voltage lies across it. Its
         conductance u grows by nonOhmic sqrt(u) |v|, v being the voltage across it in units of the
@@ -59,7 +62,7 @@ struct SidechainParams
     T shelfHz = splat<T>(1000.0);
     T shelfGain = splat<T>(1.0); ///< above shelfHz, relative to below
     T lowpassHz = splat<T>(1.0e6);
-    T panelHz = splat<T>(1.0e-3); ///< the default is no frequency dependence
+    T panelHz = splat<T>(1.0e-3); ///< models A to D only
 };
 
 template <typename Cell, typename T = double>
@@ -78,6 +81,8 @@ public:
         shelf = onePole<T>(period / sidechain.shelfHz, sampleRate);
         low = onePole<T>(period / sidechain.lowpassHz, sampleRate);
         panel = onePole<T>(period / sidechain.panelHz, sampleRate);
+        chargeStep = sidechain.chargeRate / sampleRate;
+        chargeKept = splat<T>(1.0 - onePole(chargeSeconds, sampleRate));
 
         // The low-pass is keep * old + now * in + before * previous in: the analogue one's pole, and
         // its gain at DC and at half the sample rate.
@@ -106,7 +111,7 @@ public:
     void reset() noexcept
     {
         cell.reset();
-        conductance = highState = shelfState = lowState = panelState = carried = bending = T{};
+        conductance = highState = shelfState = lowState = panelState = charge = carried = bending = T{};
     }
 
     /** One input sample; returns the audio gain relative to no gain reduction. */
@@ -117,62 +122,77 @@ public:
         const auto nodes = Attenuator::solve<T>(conducting * (1.0 / referenceOhms), between);
         const T v = sidechainGain * nodes.detector * x;
         const T drive = carried + fromInput * v;
-        const auto [seen, lightPerVolt] = panelAt(drive);
-        const T changing = (1.0 - panel) * (seen - panelState);
-        conductance = cell.process(lightPerVolt * magnitude(changing) *
-                                   pick(changing * seen > splat<T>(0.0), splat<T>(1.0), sidechain.fallingLight));
+        conductance = cell.process(sidechain.asInModelsAToD ? lightInModelsAToD(drive) : light(drive));
         advance(v, drive);
-        panelState += panel * (seen - panelState);
         const T gain = nodes.audio * inverseDark;
         bending = sidechain.nonOhmic * squareRoot(conductance) * gain; // the gain moves far slower than x
         return gain;
     }
-
-    /** The conductance this drive voltage would settle at, above the panel's own corner. */
-    T settledConductance(T drive) const noexcept { return brightness(drive, headroom(drive)); }
 
     T getConductance() const noexcept { return conductance; }
 
     Cell cell;
 
 private:
-    /** The fitting tool changes the constants all the time, and models A to D have another limit. */
+    /** Charge that no field moves any more leaks away. Set, not fitted: anything above a second does. */
+    static constexpr double chargeSeconds = 3.0;
+
+    /** The fitting tool changes the constants all the time. */
     static constexpr bool tabulated = !std::is_same_v<T, Lanes>;
 
-    struct AtPanel
+    /** The panel's light for this drive; moves the charge. */
+    T light(T drive) noexcept
     {
-        T seen;         ///< the voltage that reaches the panel, in units of the drive
-        T lightPerVolt; ///< its light over that voltage
-    };
-
-    AtPanel panelAt(T drive) const noexcept
-    {
-        if constexpr (tabulated)
-            if (!sidechain.asInModelsAToD)
-            {
-                const auto look = [this](double d) { return d > 0.0 ? up.at(d) : down.at(-d); };
-
-                if constexpr (Vector<T>)
-                {
-                    const auto a = look(drive[0]);
-                    const auto b = look(drive[1]);
-                    return {drive * T{a.shrink, b.shrink}, T{a.light, b.light}};
-                }
-                else
-                {
-                    const auto a = look(drive);
-                    return {drive * a.shrink, a.light};
-                }
-            }
-
-        return panelFormula(drive);
+        const T field = limited(drive) - charge, size = magnitude(field);
+        const T current = luminescence(size);
+        const T moved = smaller(chargeStep * current, 0.5 * size); // never past the voltage
+        charge = chargeKept * charge + pick(field > splat<T>(0.0), moved, -moved);
+        return sidechain.scale * current;
     }
 
-    AtPanel panelFormula(T drive) const noexcept
+    T lightInModelsAToD(T drive) noexcept
     {
-        const T room = headroom(drive);
-        const T seen = sidechain.asInModelsAToD ? drive : drive / room;
-        return {seen, brightness(drive, room) / (magnitude(seen) + 1.0e-9)};
+        const T ratio = drive * inverseUpper, room = squareRoot(1.0 + ratio * ratio);
+        const T changing = (1.0 - panel) * (drive - panelState);
+        panelState += panel * (drive - panelState);
+        return sidechain.scale * luminescenceFormula(magnitude(drive) / room) * magnitude(changing) / (magnitude(drive) + 1.0e-9);
+    }
+
+    /** The drive after the valve's soft limit: the voltage that reaches the panel. */
+    T limited(T drive) const noexcept
+    {
+        if constexpr (!tabulated)
+            return limitedFormula(drive);
+        else
+        {
+            const auto shrink = [this](double d) { return d > 0.0 ? up.at(d) : down.at(-d); };
+
+            if constexpr (Vector<T>)
+                return drive * T{shrink(drive[0]), shrink(drive[1])};
+            else
+                return drive * shrink(drive);
+        }
+    }
+
+    T luminescence(T field) const noexcept
+    {
+        if constexpr (!tabulated)
+            return luminescenceFormula(field);
+        else if constexpr (Vector<T>)
+            return T{glow.at(field[0]), glow.at(field[1])};
+        else
+            return glow.at(field);
+    }
+
+    T limitedFormula(T drive) const noexcept
+    {
+        const T ratio = drive * pick(drive > splat<T>(0.0), inverseUpper, inverseLower), square = ratio * ratio;
+        return drive / squareRoot(squareRoot(1.0 + square * square));
+    }
+
+    T luminescenceFormula(T field) const noexcept
+    {
+        return exponential(-sidechain.steepness * squareRoot(1.0 / (field + 1.0e-12)));
     }
 
     /** Both lanes of a Pair share their constants. */
@@ -180,38 +200,22 @@ private:
     {
         if constexpr (tabulated)
         {
-            const auto fill = [this](PanelTable& table, double sign)
+            const auto first = [](T v)
             {
-                table.prepare([&](double d) { return first(panelFormula(splat<T>(sign * d)).seen) / (sign * d); },
-                              [&](double d) { return first(panelFormula(splat<T>(sign * d)).lightPerVolt); });
+                if constexpr (Vector<T>)
+                    return v[0];
+                else
+                    return v;
             };
-            fill(up, 1.0);
-            fill(down, -1.0);
+            up.prepare([&](double d) { return first(limitedFormula(splat<T>(d))) / d; });
+            down.prepare([&](double d) { return first(limitedFormula(splat<T>(-d))) / -d; });
+            // Less the 1e-20 or so at the table's foot, so that silence is really dark.
+            const double foot = first(luminescenceFormula(splat<T>(PanelTable::least)));
+            glow.prepare([&](double d) { return first(luminescenceFormula(splat<T>(d))) - foot; });
         }
     }
 
-    static double first(T v) noexcept
-    {
-        if constexpr (Vector<T>)
-            return v[0];
-        else
-            return v;
-    }
-
-    /** The soft limit, as what the drive is divided by. */
-    T headroom(T drive) const noexcept
-    {
-        const T ratio = drive * pick(drive > splat<T>(0.0), inverseUpper, inverseLower), square = ratio * ratio;
-        return squareRoot(sidechain.asInModelsAToD ? 1.0 + square : squareRoot(1.0 + square * square));
-    }
-
-    T brightness(T drive, T room) const noexcept
-    {
-        return sidechain.scale *
-               exponential(-sidechain.steepness * squareRoot(room / (magnitude(drive) + 1.0e-12)));
-    }
-
-    /** The filters: high-pass, shelf, low-pass (the drive), then the panel's own. The loop has to
+    /** The filters: high-pass, shelf, low-pass (the drive). The loop has to
         wait for the drive before it can go on, so all that the next drive will owe to earlier
         samples is added up here in advance, beside the light's own sums. */
     void advance(T v, T drive) noexcept
@@ -229,11 +233,12 @@ private:
     };
 
     SidechainParams<T> sidechain;
-    std::conditional_t<tabulated, PanelTable, Nothing> up, down;
+    std::conditional_t<tabulated, PanelTable, Nothing> up, down, glow;
     T between{}, inverseDark = splat<T>(1.0 / Attenuator().darkAudioGain());
     T sidechainGain{}, conductance{}, inverseUpper{}, inverseLower{};
     T high{}, shelf{}, low{}, panel{};
     T now{}, before{}, shelfIn{}, fromShelf{}, fromInput{};
     T highState{}, shelfState{}, lowState{}, panelState{}, carried{}, bending{};
+    T chargeStep{}, chargeKept{}, charge{};
 };
 } // namespace lustreleveler::dsp

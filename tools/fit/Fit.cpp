@@ -99,7 +99,6 @@ Parameters makeParameters(char model, const std::array<int, 2>& knobs)
                   {"scale", 100.0, 0.5, 1.0e8},
                   {"driver", 1000.0, 0.01, 1.0e6},
                   {"asymmetry", 1.0, 0.05, 20.0, true},
-                  {"falling", 1.0, 0.001, 10.0, true},
                   {"nonohmic", 1.0e-6, 1.0e-6, 100.0, true},
                   // The output's own response, measured without gain reduction: never fitted here.
                   {"coupling", 1.0e-4, 1.0e-4, 100.0, true},
@@ -138,8 +137,9 @@ Parameters makeParameters(char model, const std::array<int, 2>& knobs)
         ps = [&]
         {
             auto e = ps;
-            e.erase(e.end() - 10, e.end());
-            e.insert(e.end(), {{"decay", 0.02, 1e-4, 20.0},
+            e.erase(e.end() - 11, e.end()); // model C's cell, and "panelhz"
+            e.insert(e.end(), {{"chargerate", 1.6e6, 1.0, 1.0e12},
+                               {"decay", 0.02, 1e-4, 20.0},
                                {"density", 20.0, 1e-3, 1e6},
                                {"sensitisation", 0.4, 1e-6, 10.0},
                                {"sensitisationseconds", 0.8, 1e-3, 60.0},
@@ -310,14 +310,17 @@ std::vector<Frames> runCell(const Row& row, const Bundle& p, const typename Cell
     s.scale = p("scale");
     s.driverLimit = p("driver");
     s.asymmetry = p("asymmetry");
-    s.fallingLight = p("falling");
     s.nonOhmic = p("nonohmic");
     s.asInModelsAToD = !std::is_same_v<Cell, dsp::TrappingCell<Lanes>>;
     s.highpassHz = p("highpass");
     s.shelfHz = p("shelfhz");
     s.shelfGain = p("shelfgain");
     s.lowpassHz = p("lowpass");
-    s.panelHz = p("panelhz");
+
+    if constexpr (std::is_same_v<Cell, dsp::TrappingCell<Lanes>>)
+        s.chargeRate = p("chargerate");
+    else
+        s.panelHz = p("panelhz");
 
     dsp::ControlPath<Cell, Lanes> path;
     path.prepare(s, cell, row.rate);

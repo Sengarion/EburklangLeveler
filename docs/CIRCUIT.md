@@ -52,7 +52,7 @@ input -- T1 -- x --+-- R6 68k --+-- R7 2.7k --+-- Gain R1 100k -- V1A -- V1B -- 
    part of the input reaches the sidechain unreduced and the curve flattens. *Measured:* switch position 1 in the recordings reduces
    more; fitting with the labels swapped is far worse (1.23 against 0.85 dB in the same short fit). No ratio is written into the model.
 5. **The panel's brightness depends on frequency** as well as voltage (1966 manual, page 4). *Fit:* adding this to the light, not to
-   the drive, cut the error from 0.75 to 0.57 dB.
+   the drive, cut the error from 0.75 to 0.57 dB. Model E gets it from the charge the panel stores (docs/OPTICAL_MODEL.md).
 
 ## Input loading (a check on the attenuator)
 
@@ -64,7 +64,7 @@ simple source model hides it. The input's own third harmonic rises with compress
 ## Open: R7
 
 With the schematic's 2.7k the model under-compresses in Compress and over-compresses in Limit by about 0.25 dB each. Left free, R7
-settles near **0.9 to 1.1k in models A to D** and in model E at 0.80k for the first recorded unit and 0.47k for the second. The settled levels alone say the same, without any timing model: at Peak Reduction
+settles near **0.9 to 1.1k in models A to D** and in model E at 0.76k for the first recorded unit and 0.45k for the second. The settled levels alone say the same, without any timing model: at Peak Reduction
 10, Limit reduces by about 2 dB more than Compress, and 2.7k would need far more. Possible reasons: a different resistor in
 that unit, a switch that doesn't fully bypass R7 in Compress, or something else in the loop that this number absorbs. Needs a
 photograph or a resistance reading of a real unit.
@@ -78,9 +78,9 @@ photograph or a resistance reading of a real unit.
 | Capacitor in series with the panel | none drawn | 0.0047 uF |
 | Release text | "0.06 s for 50 %", complete in 0.5 to 5 s; elsewhere 1 to 15 s | 40 to 80 ms to half, complete in 0.5 to 5 s |
 
-Neither dataset's authors say which revision they recorded. The two recorded units differ in just this area: fitted separately, the first
-one's panel light falls off below about 230 Hz and the second one's below about 125 Hz. That would suit two units with different coupling
-capacitors, but it isn't proof.
+Neither dataset's authors say which revision they recorded. An earlier version of the model found clearly different
+bass in the two recorded units, which would have suited two units with different coupling capacitors. With the better panel model
+(docs/OPTICAL_MODEL.md) that difference is gone: high-pass at 18 and 27 Hz, shelf at 186 and 188 Hz.
 
 ## Amplifier check
 

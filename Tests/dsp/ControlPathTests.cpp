@@ -28,7 +28,6 @@ double settledGainDb(Mode mode, double input)
     s.scale = scale;
     s.steepness = steepness;
     s.highpassHz = 1.0e-9; // DC must pass here
-    s.panelHz = 1.0e-9;
     path.prepare(s, {0.001, 0.001}, rate);
     path.setMode(mode);
     path.setSidechainGain(1.0);
@@ -127,21 +126,58 @@ TEST_CASE("A cell that conducts better under voltage flattens the peaks", "[cont
 
 TEST_CASE("The table for the panel's light gives what the formulas give", "[control]")
 {
-    // Eight lanes use the formulas, one number uses the table.
+    // Eight lanes use the formulas, one number uses the table. At the rate the model runs at: at 48 kHz
+    // the loop's one sample of delay is long enough to magnify any difference at extreme levels.
+    constexpr double fast = 4.0 * rate;
     ControlPath<FittedConstants::Cell<Lanes>, Lanes> formula;
     ControlPath<FittedConstants::Cell<>> table;
-    formula.prepare(FittedConstants::sidechain<Lanes>(), FittedConstants::cell<Lanes>(), rate);
-    table.prepare(FittedConstants::sidechain<>(), FittedConstants::cell<>(), rate);
+    formula.prepare(FittedConstants::sidechain<Lanes>(), FittedConstants::cell<Lanes>(), fast);
+    table.prepare(FittedConstants::sidechain<>(), FittedConstants::cell<>(), fast);
     formula.setSidechainGain(splat<Lanes>(300.0));
     table.setSidechainGain(300.0);
     double worst = 0.0;
 
-    for (int n = 0; n < 96000; ++n)
+    for (int n = 0; n < 384000; ++n)
     {
-        const double x = std::exp2(-(n / 6000)) * std::sin(0.02 * n) * 2.0; // from +6 dBFS down to -84
+        const double x = std::exp2(-(n / 24000)) * std::sin(0.005 * n) * 2.0; // from +6 dBFS down to -84
         const double a = formula.process(x)[0], b = table.process(x);
         worst = std::max(worst, std::abs(20.0 * std::log10(a / b)));
     }
 
     CHECK(worst < 1.0e-4);
+}
+
+TEST_CASE("The panel's charge: later half waves give twice the light of the first, held voltage gives none", "[control]")
+{
+    // Half waves of 5 ms, square. The first moves the charge from the middle to one side, every later
+    // one from side to side. The cell only adds up the light, too little to change the gain.
+    ControlPath<SingleStateCell<>> path;
+    SidechainParams<double> s = FittedConstants::sidechain<>();
+    s.highpassHz = 1.0e-3;
+    s.nonOhmic = 0.0;
+    s.asymmetry = 1.0;
+    s.scale = 1.0e-3;
+    path.prepare(s, {0.5, 1.0e6}, rate);
+    path.setSidechainGain(20.0);
+    double before = 0.0, given[4]{}, late = 0.0;
+
+    for (int half = 0; half < 4; ++half)
+        for (int n = 0; n < 240; ++n)
+        {
+            path.process(half % 2 == 0 ? 0.25 : -0.25);
+
+            if (half == 3 && n == 119)
+                late = path.getConductance();
+
+            if (n == 239)
+            {
+                given[half] = path.getConductance() - before;
+                before = path.getConductance();
+            }
+        }
+
+    CHECK(given[1] / given[0] > 1.6);
+    CHECK(given[1] / given[0] < 2.6);
+    CHECK_THAT(given[3] / given[2], WithinAbs(1.0, 0.05));
+    CHECK(before - late < 0.15 * given[3]);
 }

@@ -53,13 +53,13 @@ same music in each.
   of idle recordings.
 - **The two-stage recovery doesn't.** It beat the single time constant on the first dataset's test recordings and loses to it here.
 - **Deep reduction is too weak.** Beyond 15 dB every model gives 1.3 dB too little on average, and at Peak Reduction 100 with loud input
-  more than 2 dB too little (Limit). All four miss alike, so the likely cause is what they share. *Since found:* mostly the bass response, in which
-  the two units differ (docs/DEEP_REDUCTION.md).
+  more than 2 dB too little (Limit). All four miss alike, so the likely cause is what they share. *Since found:* the panel's behaviour in bass, which
+  the models had wrong (docs/DEEP_REDUCTION.md, docs/OPTICAL_MODEL.md).
 - **Series 2c is poor material.** Some recordings are faulty, mainly Limit at 90 and 100: in one passage the output is 17 dB louder than
   the input in the middle of heavy compression. The rules had no exclusion for that, so these frames count.
 - **The dial matches between the two series** within 0.8 dB from position 50 upwards, relative to position 50.
 - **Not shown here:** that these are two different units. The dataset says "Teletronix LA-2A" and gives no serial number or revision. *Since
-  then:* they differ clearly in bass and in distortion, so they are two units or one in two conditions. Nor how
+  then:* they differ clearly in distortion, so they are two units or one in two conditions. Nor how
   well the model does without matching the dial, or on sudden isolated onsets.
 
 ## Repeat it

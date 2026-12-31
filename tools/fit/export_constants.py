@@ -50,13 +50,12 @@ struct FittedConstants
         s.scale = splat<T>({n('scale')});
         s.driverLimit = splat<T>({n('driver')});
         s.asymmetry = splat<T>({n('asymmetry')});
-        s.fallingLight = splat<T>({n('falling')});
+        s.chargeRate = splat<T>({n('chargerate')});
         s.nonOhmic = splat<T>({n('nonohmic')});
         s.highpassHz = splat<T>({n('highpass')});
         s.shelfHz = splat<T>({n('shelfhz')});
         s.shelfGain = splat<T>({n('shelfgain')});
         s.lowpassHz = splat<T>({n('lowpass')});
-        s.panelHz = splat<T>({n('panelhz')});
         return s;
     }}
 

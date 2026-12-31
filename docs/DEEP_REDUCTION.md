@@ -11,7 +11,9 @@ mainly **bass**. Compress, recorded reduction 16 to 19 dB, mean error (positive 
 
 The output amplifier wasn't the cause: without reduction its gain is flat within 0.07 dB on the loudest passages.
 
-## Cause
+## Cause, as understood at first
+
+*Later the same day:* the panel's law was wrong, not the second unit's bass. With the panel of change 8 below both units want nearly the same bass response.
 
 **The two recorded units differ in how their light responds to bass.** The first unit was already right. Giving the second unit its own
 corner frequencies removed most of the error: 1.34 to 0.62 dB beyond 15 dB of reduction, with the photocell unchanged.
@@ -47,7 +49,9 @@ wrong.
 | **Model E, scored version** | 0.414 | 0.312 | 0.496 |
 | Model E with changes 1 to 6 (see below) | 0.384 | 0.257 | 0.483 |
 | The same model, compared above 15 Hz | 0.334 | 0.232 | 0.442 |
-| **Model E as it is now**, compared above 15 Hz | **0.329** | **0.221** | **0.422** |
+| With change 7, compared above 15 Hz | 0.329 | 0.221 | 0.422 |
+| **Model E as it is now** (change 8), compared above 15 Hz | **0.298** | **0.206** | **0.324** |
+| The same, everything compared | 0.355 | - | - |
 
 ## Final score (once, scored version of model E)
 
@@ -64,7 +68,7 @@ wrong.
 
 ## Changed after the final score
 
-Seven changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
+Eight changes came later. None was prompted by the final score, and the final sets **haven't been scored again**, so the table above belongs to the
 version before them. Their effect was judged on the choice sets only (last row of the table before).
 
 1. The sidechain's low-pass keeps its shape near the top of the band, so high frequencies are reduced alike at every sample rate.
@@ -77,6 +81,9 @@ version before them. Their effect was judged on the choice sets only (last row o
 7. Recording and model are compared above 15 Hz only, and the model is fitted that way: the units add a slow swing below 10 Hz that had pulled at the
    fit (docs/MEASUREMENTS.md). Most of this step is a fairer comparison, not a better model: 0.384 to 0.334 without touching the model, then to 0.329 by
    refitting; 0.257 to 0.232, then to 0.221.
+8. A panel that stores charge (docs/OPTICAL_MODEL.md) instead of a dimming filter and the "falling light" factor: 0.329 to 0.298 and 0.221 to 0.206; beyond 15 dB 0.422 to
+   0.324. The comparison that includes the slow swing improves as well, 0.385 to 0.355. Tried around it without gain: only part of the charge counting, light that also
+   grows with the field, another exponent, a leak faster than a second. The harmonics' weight went from 0.01 to 0.02.
 
 ## Repeat it
 
@@ -84,7 +91,7 @@ version before them. Their effect was judged on the choice sets only (last row o
 <python with NumPy> -I tools/dataset/harmonics.py data/converted/train
 ```
 ```bash
-build/leveler-fit data/converted e fit --params tools/fit/params/e.txt --above 15 --harmonics 0.01 --second 0.5 --free limitohms,falling,nonohmic,quick,quickseconds,asymmetry,fastdensity,fastcapture,fastseconds,u2.ladder,u2.capture,u2.limitohms --freeze u2.nonohmic,u2.quick,ladderslope,highpass --also data/converted/signaltrain,3c,44100,mask_music.npy,0,120 --also data/converted/signaltrain,3c,44100,mask_music.npy,540,60 --also-hold-out 0,1,2,3,4,5,6,7,9,11,13,15,17,19
+build/leveler-fit data/converted e fit --params tools/fit/params/e.txt --above 15 --harmonics 0.02 --second 0.5 --free limitohms,nonohmic,quick,quickseconds,asymmetry,fastdensity,fastcapture,fastseconds,u2.ladder,u2.capture,u2.limitohms --freeze u2.nonohmic,u2.quick,ladderslope --also data/converted/signaltrain,3c,44100,mask_music.npy,0,120 --also data/converted/signaltrain,3c,44100,mask_music.npy,540,60 --also-hold-out 0,1,2,3,4,5,6,7,9,11,13,15,17,19
 ```
 
 `tools/validation/final_check.py` made the final score. Running it now would score the changed model: a second look, to be marked as one.

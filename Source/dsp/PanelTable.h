@@ -3,10 +3,9 @@
 
 #pragma once
 
-// The driver valve's limit and the panel's brightness as a table: three roots, two divisions and an
-// exponential that the light loop would otherwise wait for at every sample. Both are functions of the
-// drive alone as long as the settings stand still. ControlPath.h has the formulas; its tests compare
-// the two. No JUCE in Source/dsp/.
+// A smooth function of a positive number as a table, for the driver valve's limit and the panel's
+// brightness: roots, divisions and an exponential that the light loop would otherwise wait for at every
+// sample. ControlPath.h has the formulas; its tests compare the two. No JUCE in Source/dsp/.
 
 #include "Lanes.h"
 
@@ -18,35 +17,29 @@ namespace lustreleveler::dsp
 class PanelTable
 {
 public:
-    /** For a drive's size: shrink = panel voltage over drive, light = light over panel voltage. The table
-        runs evenly through the octaves. Below it there is no light to speak of (e^-45 of the most
-        there can be), above it lies more drive than the loudest input makes. */
-    template <typename Shrink, typename Light>
-    void prepare(Shrink&& shrink, Light&& light) noexcept
+    static constexpr double least = 0.03125, most = 2097151.0;
+
+    /** The table runs evenly through the octaves, from far below any light to more drive than the
+        loudest input makes. */
+    template <typename F>
+    void prepare(F&& f) noexcept
     {
         for (int i = 0; i < size; ++i)
         {
             const double octave = std::exp2(lowest + i / steps), width = octave / steps;
             const double from = octave * (1.0 + (i % steps) / static_cast<double>(steps));
-            fit(segments[static_cast<std::size_t>(i)].shrink, shrink, from, width);
-            fit(segments[static_cast<std::size_t>(i)].light, light, from, width);
+            fit(segments[static_cast<std::size_t>(i)], f, from, width);
         }
     }
 
-    struct Value
+    double at(double x) const noexcept
     {
-        double shrink, light;
-    };
-
-    Value at(double drive) const noexcept
-    {
-        // Written so that a drive that isn't a number reads the first segment, not some other memory.
+        // Written so that something that isn't a number reads the first segment, not some other memory.
         // The exponent and the first bits of the fraction are the segment, the rest is the place in it.
-        const auto bits = std::bit_cast<std::int64_t>(pick(drive > least, pick(drive < most, drive, most), least));
+        const auto bits = std::bit_cast<std::int64_t>(pick(x > least, pick(x < most, x, most), least));
         const auto& s = segments[static_cast<std::size_t>((bits >> shift) - first)];
-        const double t = std::bit_cast<double>(((bits & rest) << stepBits) | one) - 1.0, t2 = t * t;
-        return {(s.shrink[0] + t * s.shrink[1]) + t2 * (s.shrink[2] + t * s.shrink[3]),
-                (s.light[0] + t * s.light[1]) + t2 * (s.light[2] + t * s.light[3])};
+        const double t = std::bit_cast<double>(((bits & rest) << stepBits) | one) - 1.0;
+        return (s[0] + t * s[1]) + t * t * (s[2] + t * s[3]);
     }
 
 private:
@@ -59,17 +52,11 @@ private:
              -4.5 * a + 13.5 * b - 13.5 * d + 4.5 * e};
     }
 
-    static constexpr int stepBits = 4, steps = 1 << stepBits, shift = 52 - stepBits;
+    static constexpr int stepBits = 5, steps = 1 << stepBits, shift = 52 - stepBits;
     static constexpr int lowest = -5, highest = 21, size = (highest - lowest) * steps;
-    static constexpr double least = 0.03125, most = 2097151.0;
     static constexpr std::int64_t one = 0x3ff0000000000000, rest = (std::int64_t{1} << shift) - 1;
     static constexpr std::int64_t first = static_cast<std::int64_t>(1023 + lowest) << stepBits;
 
-    struct Segment
-    {
-        std::array<double, 4> shrink{}, light{};
-    };
-
-    std::array<Segment, static_cast<std::size_t>(size)> segments{};
+    std::array<std::array<double, 4>, static_cast<std::size_t>(size)> segments{};
 };
 } // namespace lustreleveler::dsp
