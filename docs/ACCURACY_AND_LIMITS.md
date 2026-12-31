@@ -34,6 +34,7 @@ compared). The model as it is now has had no test on recordings that played no p
    two recordings could be compared (positions 6 and 8), the unit repeated these errors almost exactly, so this is the model's error, not chance.
 2. **Heavy compression:** 0.39 dB at position 9, 0.41 dB at 10 (training). Bass is the weakest material, 0.34 dB.
 3. **Second harmonic under compression** is 4 to 7 dB off up to position 7, 3 to 4 dB above it. Up to position 4 the unit has less of it than the model, from 5 more.
+   Where it is furthest off, at 5 to 7, it lies 60 to 75 dB below the tone, 10 to 20 dB below the third.
 4. **Loud bass from position 8**, in 0.1 s windows: 0.5 to 0.9 dB too little reduction below 60 Hz, 0.2 dB or less on average from 60 to 160 Hz.
 5. **Unit differences.** The first unit's photocell conducts better under voltage; the second one shows no trace of it. The reference model follows the
    first unit.
@@ -45,7 +46,8 @@ compared). The model as it is now has had no test on recordings that played no p
    Feedback comes out at 14 dB; the manual says about 20. The follower valve is a fixed gain. The transformers' and coupling capacitors' effect on tone is included as measured, their own
    distortion isn't.
 10. **Above 16 kHz** loud treble is reduced about 0.3 dB too much (before the valve's treble lift was modelled: 1.4 dB, and 0.8 from 13 kHz).
-    Single tones from 4 to 16 kHz are now within 0.3 dB; sudden treble hits are still reduced too little, by 0.8 to 0.9 dB on average in their first 2 ms.
+    Single tones from 4 to 16 kHz are now within 0.3 dB; noisy, peaky treble (above 3 kHz) at -30 to -25 dBFS is reduced 0.6 dB too little on average from
+    position 7, sudden treble hits 0.8 to 0.9 dB in their first 2 ms. Tones at the same frequencies are right, so it isn't the sidechain's frequency response.
 11. **At 2x oversampling and high frequencies** the light loop's one sample of delay shows: loud steady tones at Peak Reduction 10 come within -42 to -65 dB of the exact
     solution, at 4x, the default, within -56 to -72 (-6 to +6 dBFS, 1 to 11 kHz).
 

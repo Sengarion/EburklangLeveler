@@ -8,7 +8,8 @@ Status 2026-12-31. Details: CIRCUIT, DATASET_SOURCE, OPTICAL_MODEL, MEASUREMENTS
 - A model built on the schematic's attenuator, a light law and a photocell with traps follows recordings it never saw within 0.37 dB RMS
   (model E; model D: 0.42).
 - A panel that stores charge fits the recordings best (not measured on a panel). With that, one constant explains the weak light in bass, the weak first pulse of a hit and the light while the voltage falls,
-  and the two recorded units agree on the sidechain. Held-out error now 0.30 and 0.21 dB (compared above 15 Hz).
+  and the two recorded units agree on the sidechain. Held-out error now 0.27 and 0.19 dB (compared above 15 Hz).
+- After long darkness both units need up to a second of loud music to reach heavy reduction (docs/DEEP_REDUCTION.md, change 17). A plugin that is in use shouldn't do that, so it doesn't.
 - The attenuator's source resistance and about 100 pF at the next valve show in both units' phase, in proportion to the gain reduction.
 - The first unit's photocell isn't a pure resistor: it conducts better under voltage. The second unit's shows no sign of that.
 - LustreOpto's two-stage recovery, refitted, reaches 0.58 dB; a single time constant 0.83 dB.

@@ -126,6 +126,9 @@ driver's bias under overload (each went to zero, or left 0.296 to 0.297 and 0.20
 **Tried with change 14, without gain:** the quick part following light squared times the fast trap's filling (0.276, 0.189), a free exponent for the free electrons (came out at 1.3;
 0.272, 0.189), a ceiling on it (stopped early), a quick part of its own for the second unit (0.273, 0.189) and one shared by both (0.274, 0.192, beyond 15 dB 0.317).
 
+**Tried with change 17, without gain:** different thresholds for the panel's two directions, meant to bring the second harmonic that is missing at Peak Reduction 5 to 7. The fit turned the difference
+the other way round, the levels stayed the same (training 0.241 and 0.241) and the harmonic got no closer.
+
 ## Repeat it
 
 ```bash
