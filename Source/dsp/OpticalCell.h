@@ -405,8 +405,8 @@ struct TrappingCell
     /** dn / dM */
     void setSlope() noexcept
     {
-        const T near = 1.0 / (free + p.boundHalf);
-        slope = 1.0 / (1.0 + p.bound * p.boundHalf * near * near);
+        const T inverse = 1.0 / (free + p.boundHalf);
+        slope = 1.0 / (1.0 + p.bound * p.boundHalf * inverse * inverse);
     }
 
     Params p;
