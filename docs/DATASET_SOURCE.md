@@ -68,7 +68,7 @@ measured the photocell or the meter.
 
 ## Licence of the fitted numbers
 
-As in Orlume Opto: the fitted constants (`Source/dsp/FittedConstants.h`, `tools/fit/params/`) come from the CC BY-SA 4.0 recordings.
+As in Eburklang Opto: the fitted constants (`Source/dsp/FittedConstants.h`, `tools/fit/params/`) come from the CC BY-SA 4.0 recordings.
 As far as they are an adaptation of them, they are licensed under GPLv3, which Creative Commons lists as compatible, and combined
 with the AGPLv3 rest under section 13. `CREDITS.md` carries the credit. No recording is distributed. Get advice before any
 closed-source or commercial release.

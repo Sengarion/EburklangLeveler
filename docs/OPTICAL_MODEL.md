@@ -56,7 +56,7 @@ Models A to D use an earlier form of steps 2 to 4 and no step 6 (`asInModelsAToD
 | Model | Idea | Origin |
 |---|---|---|
 | **A** | One state, one attack and one release time | Baseline |
-| **B** | Two-stage release in dB with a memory | Orlume Opto's Fix/2A recovery without its fast peak branch; refitted |
+| **B** | Two-stage release in dB with a memory | Eburklang Opto's Fix/2A recovery without its fast peak branch; refitted |
 | **C** | Recombination that speeds up with carrier density, and two linear traps | *Theory* in shape, *fit* in numbers |
 | **D** | C with the slow trap replaced by four traps that can fill up | *Theory* in shape, *fit* in numbers |
 | **E** | Trapped electrons don't conduct; they are taken from the free ones and given back | *Theory* in shape, *fit* in numbers. **The reference model** |
