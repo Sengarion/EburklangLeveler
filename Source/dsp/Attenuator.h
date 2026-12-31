@@ -1,0 +1,86 @@
+// SPDX-FileCopyrightText: 2026 Holtackers
+// SPDX-License-Identifier: AGPL-3.0-only
+
+#pragma once
+
+// The gain-reduction network between the input transformer and the Gain control, from the 1966
+// schematic (docs/CIRCUIT.md). No JUCE in Source/dsp/.
+//
+//      x -- R6 68k --+-- R7 2.7k --+-- to the Gain control and the amplifier (node B)
+//                    |             |
+//           sidechain input     photocell (conductance g) || Gain control 100k, to ground
+//          (R2 100k, to ground)
+//              (node A)
+//
+// The sidechain hears node A, so it hears the gain reduction it causes: feedback. With R7 in the
+// circuit node A can't fall below about R7's share of x, so at deep gain reduction part of the
+// input reaches the sidechain unattenuated and the curve flattens: Limit. With R7 bypassed nodes A
+// and B are the same point, pure feedback: Compress.
+
+#include "Lanes.h"
+
+namespace lustreleveler::dsp
+{
+enum class Mode
+{
+    Compress,
+    Limit
+};
+
+struct AttenuatorConstants
+{
+    static constexpr double seriesOhms = 68.0e3;        ///< R6
+    static constexpr double limitOhms = 2.7e3;          ///< R7, in circuit in Limit only
+    static constexpr double gainControlOhms = 100.0e3;  ///< R1, across the photocell
+    static constexpr double peakReductionOhms = 100.0e3; ///< R2, the sidechain's input
+};
+
+/** The network for one mode. Both node voltages are relative to the transformer's x. */
+class Attenuator
+{
+public:
+    template <typename T>
+    struct Nodes
+    {
+        T audio;    ///< node B / x
+        T detector; ///< node A / x
+    };
+
+    explicit Attenuator(Mode mode = Mode::Compress) noexcept
+        : between(mode == Mode::Limit ? AttenuatorConstants::limitOhms : 0.0)
+    {
+        darkAudio = nodes<double>(0.0).audio;
+    }
+
+    /** Kirchhoff's current law at both nodes, for a cell conductance in siemens. */
+    template <typename T>
+    Nodes<T> nodes(T cellSiemens) const noexcept
+    {
+        return solve<T>(cellSiemens, splat<T>(between));
+    }
+
+    /** The same for any resistance between the two nodes (the fitting tool varies R7). */
+    template <typename T>
+    static Nodes<T> solve(T cellSiemens, T between) noexcept
+    {
+        using C = AttenuatorConstants;
+        const T b = 1.0 / (cellSiemens + 1.0 / C::gainControlOhms); // node B to ground
+        const T branch = between + b;
+        const T a = branch * C::peakReductionOhms / (branch + C::peakReductionOhms);
+        const T detector = a / (C::seriesOhms + a);
+        return {detector * b / branch, detector};
+    }
+
+    /** The audio gain relative to a dark cell: 1 = no gain reduction. */
+    double relativeGain(double cellSiemens) const noexcept
+    {
+        return nodes<double>(cellSiemens).audio / darkAudio;
+    }
+
+    constexpr double darkAudioGain() const noexcept { return darkAudio; }
+
+private:
+    double between = 0.0;
+    double darkAudio = 1.0;
+};
+} // namespace lustreleveler::dsp

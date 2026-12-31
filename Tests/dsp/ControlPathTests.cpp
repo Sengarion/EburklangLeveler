@@ -1,0 +1,89 @@
+// SPDX-FileCopyrightText: 2026 Holtackers
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// The closed gain-reduction loop: its settled curve against the loop equations solved separately.
+
+#include "dsp/ControlPath.h"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <cmath>
+
+using namespace lustreleveler::dsp;
+using Catch::Matchers::WithinAbs;
+
+namespace
+{
+constexpr double rate = 48000.0;
+
+/** A light law for the tests: steep, then flatter, as the model's. */
+constexpr double scale = 40.0, steepness = 6.0;
+
+/** Settled gain for a constant (DC) input, where the panel's light is constant. */
+double settledGainDb(Mode mode, double input)
+{
+    ControlPath<SingleStateCell<>> path;
+    SidechainParams<double> s;
+    s.scale = scale;
+    s.steepness = steepness;
+    s.highpassHz = 1.0e-9; // DC must pass here
+    s.panelHz = 1.0e-9;
+    path.prepare(s, {0.001, 0.001}, rate);
+    path.setMode(mode);
+    path.setSidechainGain(1.0);
+    double gain = 1.0;
+
+    for (int n = 0; n < 48000; ++n)
+        gain = path.process(input);
+
+    return 20.0 * std::log10(gain);
+}
+
+/** The same point by bisection on the cell's resistance, with the network written out by hand. */
+double solvedGainDb(Mode mode, double input)
+{
+    const double r7 = mode == Mode::Limit ? 2.7e3 : 0.0;
+    const auto parallel = [](double a, double b) { return a * b / (a + b); };
+    double lo = -30.0, hi = 6.0; // log10 of the relative conductance
+    double audio = 0.0;
+
+    for (int i = 0; i < 200; ++i)
+    {
+        const double u = std::pow(10.0, 0.5 * (lo + hi));
+        const double b = parallel(100.0e3, parallel(parallel(68.0e3, 100.0e3), 100.0e3) / u);
+        const double a = parallel(100.0e3, r7 + b);
+        const double detector = input * a / (68.0e3 + a);
+        audio = detector / input * b / (r7 + b);
+        (scale * std::exp(-steepness / std::sqrt(detector)) > u ? lo : hi) = 0.5 * (lo + hi);
+    }
+
+    const double a0 = parallel(100.0e3, r7 + 100.0e3);
+    return 20.0 * std::log10(audio / (a0 / (68.0e3 + a0) * 100.0e3 / (r7 + 100.0e3)));
+}
+} // namespace
+
+TEST_CASE("The loop settles where the circuit equations say", "[control]")
+{
+    for (const Mode mode : {Mode::Compress, Mode::Limit})
+        for (const double input : {0.1, 1.0, 5.0, 20.0, 100.0, 500.0})
+            CHECK_THAT(settledGainDb(mode, input), WithinAbs(solvedGainDb(mode, input), 0.01));
+}
+
+TEST_CASE("Limit reduces the gain more than Compress", "[control]")
+{
+    for (const double input : {20.0, 60.0, 200.0})
+        CHECK(settledGainDb(Mode::Limit, input) < settledGainDb(Mode::Compress, input) - 0.1);
+}
+
+TEST_CASE("No sidechain gain means no gain reduction", "[control]")
+{
+    ControlPath<PhotoconductiveCell<>> path;
+    path.prepare({}, {}, rate);
+    path.setSidechainGain(0.0);
+    bool unity = true;
+
+    for (int n = 0; n < 1000; ++n)
+        unity = unity && std::abs(path.process(1.0) - 1.0) < 1.0e-12;
+
+    CHECK(unity);
+}

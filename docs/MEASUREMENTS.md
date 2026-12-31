@@ -1,0 +1,104 @@
+# Measurements
+
+All from the recordings in docs/DATASET_SOURCE.md, 2026-12-30. Gain reduction is estimated from input/output pairs.
+
+## What the hardware does (measured)
+
+**Settled gain reduction**, input about -21 dBFS RMS, dB:
+
+| Peak Reduction | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Compress | 0 | 0 | 0 | 0.9 | 3.4 | 6.0 | 8.7 | 12.0 | 14.7 | 18.3 | 20.1 |
+| Limit | 0 | 0 | 0 | 1.0 | 3.4 | 6.4 | 8.9 | 12.5 | 15.4 | 19.3 | 21.6 |
+
+Few passages hold still for long enough, so these are 6 frames each at one level. Full input/output curves can't be read from this
+material; the curves in the figures are predictions.
+
+![Compress](figures/settled_compress.svg)
+
+**Recovery** after the programme drops by about 12 dB (it keeps playing quietly, so this isn't a free decay):
+
+- Half the gain reduction is gone after 72 ms (median of 28 cases). The manuals say 60 ms, and 40 to 80 ms.
+- The rest takes seconds and slows down all the time. Compress, Peak Reduction 4: 3.4 dB before, 1.7 after 0.1 s, 0.9 after 0.45 s,
+  0.5 after 1.2 s, 0.3 after 2.4 s.
+- Leftovers after 3, 5 and 10 s: **unavailable**; the programme returns earlier.
+
+![Peak Reduction 4](figures/recovery_pr4.svg)
+
+**Attack:** no clean isolated onset exists in the material, so no attack time is stated. The models are scored on the first 30 ms instead.
+
+**Frequency response** at Peak Reduction 0: flat within 0.1 dB from 30 Hz to 7 kHz. Phase leads at 30 Hz by 7 degrees and lags at 12 kHz
+by 25. Above 12 kHz the programme is too quiet to say.
+
+**Harmonics** on the rising sweep, Compress, relative to the tone:
+
+| | 100 Hz | 1 kHz | 2 kHz |
+|---|---|---|---|
+| Peak Reduction 0, second / third | -68 / -69 | -70 / -83 | -68 / -83 |
+| Peak Reduction 10, second / third | -48 / -31 | -63 / -43 | -64 / -48 |
+| Model D at 10, third | -39 | -46 | -50 |
+
+The interface's own second harmonic is -74 to -87 dB, so the figures at Peak Reduction 0 are partly its own.
+
+## Model comparison
+
+Level error in dB over 10 ms frames. Same circuit, light law, freedoms and frames for each.
+
+| Score | A | B | C | **D** |
+|---|---|---|---|---|
+| Training, all positions, RMS | 0.574 | 0.542 | 0.484 | **0.413** |
+| Held-out positions 3, 6, 9: dial gain interpolated | 0.891 | 0.859 | 0.825 | **0.784** |
+| Held-out positions 3, 6, 9: only the dial gain refitted | 0.636 | 0.591 | 0.538 | **0.466** |
+| **Test recordings, RMS** | 0.825 | 0.581 | 0.598 | **0.419** |
+| Test, median | 0.358 | 0.201 | 0.196 | **0.148** |
+| Test, 95th percentile | 1.845 | 1.132 | 1.212 | **0.735** |
+| Test, largest | **6.75** | 7.84 | 10.90 | 10.54 |
+| Test, mean (bias) | +0.005 | -0.172 | -0.006 | -0.075 |
+| Test, first 30 ms after onsets, RMS | **0.987** | 1.281 | 1.114 | 1.052 |
+| Training, settled levels, RMS | 0.258 | 0.317 | 0.185 | **0.170** |
+| Training, gain reduction left after 1 s, RMS error | 0.47 | 0.56 | 0.30 | **0.19** |
+| Training, gain reduction left after 2 s, RMS error | 0.45 | 0.63 | 0.44 | **0.21** |
+| Test, waveform residual, median | -16.5 | -16.9 | -17.3 | **-17.6** |
+
+- **Order of events:** A, B and C were frozen and scored on the test recordings once. B and C came out level. The slow tail missing from
+  C was seen in the *training* recordings; D was built for it, chosen on the held-out positions, frozen, and then scored on the test
+  recordings once. That is a second look at the same set, so an independent dataset should confirm it.
+- **Interpolated dial positions** are off by up to 0.95 dB for every model: hand-set dial positions don't lie exactly between their
+  neighbours. That is the unit's dial, not the photocell.
+
+Model D on the test recordings, RMS dB per position:
+
+| | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | Compress | Limit |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| D | 0.08 | 0.08 | 0.09 | 0.18 | 0.26 | 0.28 | 0.32 | 0.41 | 0.50 | 0.67 | 0.89 | 0.38 | 0.46 |
+
+By material (training): programme 0.28, sweeps 0.44, bass 0.58.
+
+![Test error](figures/test_error.svg)
+
+LustreOpto's 0.82 dB belongs to another unit, another dataset half and another score. It isn't comparable.
+
+## Model predictions (not measurements)
+
+From `leveler-synthetic`, 1 kHz.
+
+- **Local ratio**, Compress: rises to about 3.7 to 1. Limit: to about 6 to 1. Both fall again at very high drive, where the driver limit
+  takes over; the recordings hardly reach that region.
+- **Bursts** at Peak Reduction 7, -15 dBFS: 4.8 dB of reduction after 1 ms, 10.8 after 10 ms, 14.2 after 100 ms. Half recovery 20 ms
+  after a 1 ms burst, 40 ms after 0.3 s or more. Left after 1 / 3 / 5 / 10 s: 1.0 / 0.2 / 0.05 / 0.0 dB.
+- **Bass:** a steady 20 Hz tone gets 5.6 dB where 200 Hz gets 10.6 (Peak Reduction 6, -18 dBFS); 10 kHz gets 7.5.
+- **Intermodulation** at Peak Reduction 10, -15 dBFS: 60 Hz and 7 kHz -23 dB; 14 and 15 kHz, third order -38 dB.
+
+![Curves](figures/predicted_curves_compress.svg)
+
+## Repeat it
+
+```bash
+build/leveler-fit data/converted d eval --split test --params tools/fit/params/d.txt --render d.npy
+```
+```bash
+<python with NumPy> -I tools/validation/score.py data/converted/test out.json D=d.npy
+```
+```bash
+build/leveler-synthetic out.json
+```

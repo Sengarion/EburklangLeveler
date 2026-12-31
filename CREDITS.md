@@ -1,0 +1,26 @@
+# Credits
+
+## Measurements
+
+The gain-reduction constants were fitted to recordings from:
+
+> **Optical Dynamic Range Compressors (LA-2A, CL 1B)** by Riccardo Simionato and Stefano Fasciani,
+> [Kaggle](https://www.kaggle.com/datasets/riccardosimionato/optical-dynamic-range-compressors-la-2a-cl-1b),
+> DOI 10.34740/kaggle/dsv/8968089, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+Only the two recordings of the LA-2A hardware were used. No audio from the dataset is included here. What was taken from it is a set
+of fitted numbers, in `Source/dsp/FittedConstants.h` and `tools/fit/params/`. As far as those numbers are an adaptation of the
+dataset, they are licensed under the GNU General Public License, version 3, which Creative Commons lists as a
+[compatible licence](https://creativecommons.org/compatiblelicenses) for CC BY-SA 4.0, and combined with the rest under section 13 of
+that licence. The authors of the dataset do not endorse this project.
+
+The recordings are described in: R. Simionato and S. Fasciani, *Modeling Time-Variant Responses of Optical Compressors with Selective
+State Space Models*, [arXiv 2408.12549](https://arxiv.org/abs/2408.12549).
+
+## Libraries
+
+| Library | Used for | Licence |
+|---|---|---|
+| [Catch2](https://github.com/catchorg/Catch2) | Tests only | BSL-1.0 |
+
+LA-2A is a trademark of its owner. This project is independent and not endorsed by them.
