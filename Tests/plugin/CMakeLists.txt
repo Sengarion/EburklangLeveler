@@ -9,6 +9,9 @@ add_executable(LustreLevelerPluginTests ${LUSTRELEVELER_PLUGIN_TEST_SOURCES})
 target_link_libraries(LustreLevelerPluginTests PRIVATE LustreLeveler Catch2::Catch2WithMain)
 target_compile_definitions(LustreLevelerPluginTests PRIVATE $<TARGET_PROPERTY:LustreLeveler,COMPILE_DEFINITIONS>)
 target_include_directories(LustreLevelerPluginTests PRIVATE $<TARGET_PROPERTY:LustreLeveler,INCLUDE_DIRECTORIES>)
+if (WIN32) # models hold 120 kB of tables; tests put several on the stack, which is only 1 MB there
+    target_link_options(LustreLevelerPluginTests PRIVATE /STACK:8388608)
+endif()
 catch_discover_tests(LustreLevelerPluginTests)
 
 # The wrapper must report a state it couldn't load. The validator also exits with 0 on warnings, so ask for
