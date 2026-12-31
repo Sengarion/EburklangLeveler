@@ -50,7 +50,7 @@ data/                  recordings, converted arrays, results: never in version c
 - **Meter:** a VU meter's movement (99 % after 0.3 s), 0 VU = -18 dBFS. The fuller channel shows.
 - **State:** JUCE's parameter tree as XML. Data that isn't a whole state is refused and changes nothing; the CLAP wrapper is adapted at build time so that it says so to the host.
 - **No allocation and no waiting** in processing (tested). Nothing is installed by the build.
-- **IDs, codes and choice orders are provisional** until the first real session. After that they never change.
+- **IDs, codes, parameter IDs and choice orders are final** since version 0.1.0. They never change.
 
 Checks: `ctest`, plus pluginval at strictness 10 and clap-validator on the files in the build folder.
 

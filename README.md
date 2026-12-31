@@ -1,9 +1,11 @@
 # Lustre Leveler
 
-Working title. A free, open-source model of a classic American tube optical levelling amplifier, written in C++20.
+A free, open-source optical levelling amplifier for macOS, Windows and Linux (VST3 and CLAP), modelled on a classic American tube unit.
 
-**Early days:** the reference model with its tests, fitting tools and documents, and a first version of the plugin (VST3 and CLAP) that you build
-yourself. Its name and IDs may still change, so don't use it in sessions you want to keep.
+**[Download](https://github.com/Sengarion/LustreLeveler/releases)** for macOS, Windows and Linux.
+
+**This is an early version.** It passes its tests, but nobody has used it in real projects yet, and its sound may still change between
+versions. Reports are welcome under Issues.
 
 - **Gain reduction fitted to recordings of a real unit.** At dial positions that weren't used for fitting, the level is within 0.27 dB RMS
   (median 0.12 dB); with a few constants of its own a [second unit](docs/DEEP_REDUCTION.md) is matched within 0.20 dB. These
@@ -16,9 +18,26 @@ yourself. Its name and IDs may still change, so don't use it in sessions you wan
 - **Light on the processor:** stereo at 4x oversampling takes less than 1 % of one core of a recent Mac.
 - **Five photocell models** compared on the same recordings: [Measurements](docs/MEASUREMENTS.md).
 
+## Requirements
+
+- **macOS:** 12 or later, Apple Silicon or Intel
+- **Windows:** 64-bit Windows 10 or later
+- **Linux:** x86-64 with glibc 2.35 or later, as in Ubuntu 22.04
+- A host that loads VST3 or CLAP plugins
+
+It is developed on an Apple Silicon Mac. The Windows and Linux versions are built and tested automatically only.
+
+The Mac plugins are signed ad hoc, not notarized by Apple, so macOS may block a downloaded copy until you allow it in System Settings >
+Privacy & Security. INSTALL.txt in the download explains the steps.
+
+## Controls
+
+Peak Reduction, Gain, Compress or Limit, stereo (linked or separate), meter (gain reduction or output) and oversampling (2x, 4x, 8x). A stereo
+track runs through two units, linked as the original's schematic shows it. Turn up Peak Reduction until the meter moves, then set the level with Gain.
+
 ## Build and test
 
-You need CMake 3.22 or later, Ninja and Clang. The first configure downloads Catch2.
+You need CMake 3.22 or later, Ninja and Clang (macOS: Xcode; Windows: Visual Studio with clang-cl). The first configure downloads Catch2.
 
 ```bash
 cmake -S . -B build -G Ninja
@@ -46,8 +65,9 @@ cmake --build build-plugin
 ```
 
 This also downloads JUCE and the CLAP wrapper. The plugins end up in `build-plugin/LustreLeveler_artefacts/Release`; nothing is installed.
-Controls: Peak Reduction, Gain, Compress or Limit, stereo (linked or separate), meter (gain reduction or output) and oversampling (2x, 4x, 8x). A stereo track
-runs through two units, linked as the original's schematic shows it. It has been built and tested on macOS only.
+On Windows, configure in an x64 developer prompt and add `-DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl`. On Linux, add
+`-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++`, after installing the packages listed in
+[.github/workflows/build.yml](.github/workflows/build.yml). The Windows and Linux tests need these options too.
 
 ## Documents
 
@@ -56,4 +76,7 @@ runs through two units, linked as the original's schematic shows it. It has been
 
 ## Licence
 
-[AGPLv3](LICENSE.md). [Credits](CREDITS.md) for the recordings and libraries.
+[AGPLv3](LICENSE.md). [Credits](CREDITS.md) for the recordings and libraries, and the [licences of the libraries](THIRD_PARTY_NOTICES.md).
+
+This is an independent project, not affiliated with or endorsed by any maker of audio equipment or plugins. VST is a registered trademark of
+Steinberg Media Technologies GmbH.

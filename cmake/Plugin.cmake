@@ -19,8 +19,7 @@ FetchContent_Declare(clap-juce-extensions
 FetchContent_MakeAvailable(JUCE clap-juce-extensions)
 include(cmake/LustreClapState.cmake)
 
-# Name, codes and IDs are PROVISIONAL. Hosts find the plugin by them, so they can't change any more after
-# the first real session.
+# Name, codes and IDs are FINAL since version 0.1.0. Hosts find the plugin by them: never change them.
 juce_add_plugin(LustreLeveler
     PRODUCT_NAME "Lustre Leveler"
     COMPANY_NAME "Holtackers Audio"

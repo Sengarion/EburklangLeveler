@@ -49,8 +49,10 @@ inline double sidechainGain(double peakReduction) noexcept
     return peakReduction < 1.0 ? inside * peakReduction : inside;
 }
 
+// alignas: Microsoft's library declares std::array and std::optional under #pragma pack(8), which otherwise
+// leaves a model inside them 8-byte aligned, while the code reads 16 aligned bytes.
 template <typename T>
-class ReferenceLevelerOf
+class alignas(T) ReferenceLevelerOf
 {
 public:
     ReferenceLevelerOf(const ReferenceSettings& newSettings, double sampleRate)

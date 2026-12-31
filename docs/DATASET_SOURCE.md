@@ -6,7 +6,7 @@
 |---|---|---|---|
 | **Optical Dynamic Range Compressors (LA-2A, CL 1B)**, R. Simionato and S. Fasciani, Kaggle, DOI 10.34740/kaggle/dsv/8968089 | Hardware LA-2A, 48 kHz mono, 11 Peak Reduction positions x 2 modes | CC BY-SA 4.0 | **Used for fitting and testing.** Only the two hardware LA-2A files |
 | Same dataset, other files | CL 1B hardware; LA-2A software emulations | CC BY-SA 4.0 | Not downloaded; emulations are excluded from fitting on principle |
-| **SignalTrain LA2A 1.1**, B. Colburn and S. Hawley, Zenodo 3824876 | "Teletronix LA-2A", revision not said, 44.1 kHz, Peak Reduction 0 to 100 in steps of 5, both modes | CC BY 4.0 | **Used for checking only, never for fitting the model.** The Hugging Face page of that name holds no audio |
+| **SignalTrain LA2A 1.1**, B. Colburn and S. Hawley, Zenodo 3824876 | "Teletronix LA-2A", revision not said, 44.1 kHz, Peak Reduction 0 to 100 in steps of 5, both modes | CC BY 4.0 | **First used once as a check on finished models, since then a part of series 3c is used for fitting** (docs/DEEP_REDUCTION.md). The Hugging Face page of that name holds no audio |
 | Studio Capture NAM profiles | Machine-learned captures, for sale | Commercial | No copies found on this Mac; not bought |
 
 The two groups may have measured different units. Nothing here assumes otherwise.

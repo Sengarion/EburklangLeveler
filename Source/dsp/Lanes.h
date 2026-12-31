@@ -10,6 +10,7 @@
 
 #include <bit>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <type_traits>
 
@@ -73,7 +74,17 @@ inline T magnitude(T a) noexcept { return pick(a < splat<T>(0.0), -a, a); }
 inline double squareRoot(double v) noexcept { return std::sqrt(v); }
 
 template <Vector T>
-inline T squareRoot(T v) noexcept { return __builtin_elementwise_sqrt(v); }
+inline T squareRoot(T v) noexcept
+{
+#if __has_builtin(__builtin_elementwise_sqrt)
+    return __builtin_elementwise_sqrt(v);
+#else // before Clang 17
+    for (std::size_t k = 0; k < sizeof(T) / sizeof(double); ++k)
+        v[k] = std::sqrt(v[k]);
+
+    return v;
+#endif
+}
 
 inline double naturalLog(double v) noexcept { return std::log(v); }
 

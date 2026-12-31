@@ -5,7 +5,7 @@
 
 // Parameter IDs, ranges, defaults and value texts.
 //
-// PROVISIONAL until the first real session or release. After that never rename an ID, reorder the
+// FINAL since version 0.1.0: never rename an ID, reorder the
 // choices or change a version hint: hosts store them in sessions, and CLAP hashes the ID strings.
 
 #include <juce_audio_processors/juce_audio_processors.h>
