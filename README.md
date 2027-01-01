@@ -63,7 +63,8 @@ It only shows: the sound is the same, bit for bit, with it open or closed.
 - **Harmonics:** what the circuit adds (amber), next to the clean signal (grey). Clean means: the same sound, turned down just as much, by a circuit that adds nothing. Two
   parts of the circuit add something. The valves make mostly the second harmonic. The photocell follows each cycle of a low note a little, which makes mostly the third, and changes the
   note itself by as much. Sudden starts of a reduction show up for a moment too. Below about 40 Hz the photocell's part is shown too small: the third harmonic by about 1 dB at 30 Hz and 4 dB at 20 Hz.
-- **Gain Reduction:** the gain reduction of the last 10 seconds over the input's level; left and right apart when Stereo is on Dual-Mono.
+  The view is the mean of left and right (mid): what is opposite in the two cancels. Fully bypassed, it shows the input.
+- **Gain Reduction:** the gain reduction of the last 10 seconds over the input's level; left and right apart, except in Mono (in 0.3.0 only in Dual-Mono; in Linked it showed the left channel alone).
 
 ### Stereo: Linked, Dual-Mono and Mono
 
@@ -79,8 +80,8 @@ If a wide track doesn't react as it should, choose **Dual-Mono** (called Separat
 
 ### No two units are alike
 
-Every new instance draws two of 25 modelled units, one for the left and one for the right; Mono and mono tracks use the first. They differ a little in light sensitivity, attack, release and distortion, never
-in level while nothing is reduced. Their numbers stand at the lower right and are saved with the project, which therefore always sounds the same.
+Every new instance draws two of 25 modelled units, one for the left and one for the right; Mono and mono tracks use the first. They differ a little in light sensitivity, attack, release and distortion, but
+not in the level of a quiet signal. Only when Gain drives the tubes far into saturation do they also differ in level (up to 0.9 dB at +40 dB in one test), as they do in harmonics. Their numbers stand at the lower right and are saved with the project, which therefore always sounds the same.
 
 - **Tolerance** sets how far they differ. At 100 % two units are 0.1 to 0.2 dB of gain reduction apart on average, at most about 0.5 dB, and for a moment up to 1.2 dB (at the first sound after silence up to 2.6 dB). At 0 % all are the same.
 - **Redraw** gives an instance two others. A copied plugin keeps the original's units until you do.

@@ -81,8 +81,11 @@ data/                  recordings, converted arrays, results: never in version c
   and shrinks once it is in, so the host is asked for one new size each way. Open and view aren't parameters and aren't saved; a reopened interface shows them as they were left.
   - *Harmonics* come from a clean twin (`dsp::CleanTwin`): the same input through a straight amplifier and the same output filter, its gain the real one averaged over 25 ms (a triangle, lined up in time).
     Added = real output minus twin. So the second and third harmonic shown are those in the output, within 0.3 dB in the tests (200 Hz and 1 kHz, 2x to 8x), and the twin has none. Under 40 Hz the average
-    follows the ripple partly: the third harmonic shows 1 dB low at 30 Hz and 4 dB low at 20 Hz. Both channels' mean. It runs only while the view is open.
-  - *Gain reduction*: the largest reduction and the input's peak of every 5 ms, always kept.
+    follows the ripple partly: the third harmonic shows 1 dB low at 30 Hz and 4 dB low at 20 Hz. Both channels' mean, as the title line says: in opposite channels the tone and its odd harmonics cancel, the even ones stay.
+    Fully bypassed it gets the input and nothing added. It runs only while the view is open. Left, right and the sum of both powers as further views were considered and left out for now.
+  - *Gain reduction*: the largest reduction and the input's peak of every 5 ms, always kept. Two traces in stereo, linked as well: the units differ (up to 2.6 dB after silence), and even at Tolerance 0 unlike channels
+    part by up to 1 dB at an onset, through the photocell's bend. One trace with the larger value was the alternative; two also say which side it is, and alike channels lie on each other. In Mono it is one,
+    once what came before has left the window. The numbers are the larger of the two, as on the meter.
   - Tests: the output is bit-identical with the harmonics shown or not, also through changes of oversampling; nothing is allocated.
 - **State:** JUCE's parameter tree as XML. Data that isn't a whole state is refused and changes nothing; the CLAP wrapper is adapted at build time so that it says so to the host.
 - **No allocation and no waiting** in processing (tested). Nothing is installed by the build.
@@ -159,7 +162,8 @@ how much units usually differ can't be told from two. The sizes are chosen so th
 | The output amplifier's drive | 15 % | Second harmonic |
 | The photocell's bend | 45 % | Third harmonic |
 
-Each column holds 25 evenly spaced levels once, so the average unit is the fitted model. None changes the gain of a small signal (test: within 0.0005 dB between two units), so channels stay balanced while nothing is reduced.
+Each column holds 25 evenly spaced levels once, so the average unit is the fitted model. None changes the gain of a small signal (test: within 0.0005 dB between two units), so channels stay balanced at ordinary levels while nothing is reduced.
+Driven into saturation the tubes differ in level too, on purpose: units 12 and 16, no reduction, a 1 kHz sine with a peak of 0.1: 0.003 dB at Gain +20 (output at full scale), 0.025 at +26, 0.30 at +30, 0.61 at +35, 0.88 at +40 (tested).
 How long the traps hold was tried and left out: 15 % moves the release by no more than 0.03 dB, because the traps cover all times anyway.
 
 All 300 pairs at 100 %, linked, the same beats and tones on both channels (`EburklangLevelerDSPTests "[units][report]"`); smallest / middle / largest:
@@ -176,6 +180,8 @@ Limit gives nearly the same. The harmonics of a steady 200 Hz tone at Peak Reduc
 The table leaves out the first half second. At the first sound after silence, while the cells fill, two units part further: 0.7 to 0.9 dB for the middle pair and up to 2.6 dB. Most pairs never pass 1 dB there;
 the worst stay above it for up to about 0.1 s. With 10 and 15 % instead of 7 and 8 % it was up to 3.5 dB, which is why those ranges are narrower than Opto's.
 The units cost no measurable processor time.
+
+`UnitPool` deals them: at random among those the fewest open instances hold. A redraw leaves out both former units and, for the second, the new first one, in one locked step; before, with 12 or more instances, about 1 redraw in 12 gave a former unit back.
 
 ## Automation timing (CLAP)
 
