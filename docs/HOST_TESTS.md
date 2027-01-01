@@ -4,7 +4,7 @@ What has been tried, and how to try the rest. **Automatic tests aren't a listeni
 
 ## Matrix
 
-Version: 0.3.1, macOS on Apple Silicon. A = measured automatically, H = by hand.
+Version: 0.3.2, macOS on Apple Silicon. A = measured automatically, H = by hand.
 
 | | REAPER 7.86, VST3 | REAPER 7.86, CLAP | Cubase / Nuendo | Studio One | Ableton Live | Bitwig Studio | Others |
 |---|---|---|---|---|---|---|---|
@@ -28,7 +28,7 @@ checks that the intended files were loaded. Numbers: `docs/validation/reaper-0.1
 Since 0.3.0 it runs at Tolerance 0, because every instance draws its own units; the numbers are still the same. One more project keeps its units at 100 %: saved, reopened and rendered again it is bit-identical in both formats.
 
 Since 2027-01-01 it also checks: exports half a second after an oversampling change, and from the reopened project, have the chosen factor throughout; an export in the same instant has one factor throughout (the old or the new one);
-Mono gives two equal channels; Linked, Dual-Mono and Mono come back with their units; the gain's automation moved back and forth loses no step. Numbers for 0.3.1: `docs/validation/reaper-0.3.1.json`, nothing failed. REDRAW
+Mono gives two equal channels; Linked, Dual-Mono and Mono come back with their units; the gain's automation moved back and forth loses no step. Numbers for 0.3.1: `docs/validation/reaper-0.3.1.json`, nothing failed; the files of 0.3.2 are bit-identical. REDRAW
 is a button, which a script in REAPER can't press; `Tests/plugin/UnitTests.cpp` redraws, saves and reopens. The one sample at 192 kHz (5 microseconds) is the modelled treble response, not a wrong delay.
 
 | | 0.1.2 | 0.1.3 |
