@@ -15,6 +15,7 @@
 #include <cstring>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -83,7 +84,8 @@ using Audio = std::array<std::vector<float>, 2>;
 class Plugin
 {
 public:
-    explicit Plugin(double sampleRate, int longestBlock)
+    /** `before`: values the host sends before it activates the plugin. */
+    explicit Plugin(double sampleRate, int longestBlock, const std::vector<Change>& before = {})
     {
         host.clap_version = CLAP_VERSION;
         host.name = "Eburklang test host";
@@ -94,16 +96,28 @@ public:
 
         plugin = factory().create_plugin(&factory(), &host, factory().get_plugin_descriptor(&factory(), 0)->id);
 
-        if (plugin == nullptr || !plugin->init(plugin) ||
-            !plugin->activate(plugin, sampleRate, 1, static_cast<std::uint32_t>(longestBlock)) ||
-            !plugin->start_processing(plugin))
-            throw std::runtime_error("cannot start the plugin");
+        if (plugin == nullptr || !plugin->init(plugin))
+            throw std::runtime_error("cannot make the plugin");
 
         const auto* const params = static_cast<const clap_plugin_params*>(plugin->get_extension(plugin, CLAP_EXT_PARAMS));
 
         for (std::uint32_t i = 0; i < params->count(plugin); ++i)
             if (clap_param_info info{}; params->get_info(plugin, i, &info))
                 parameters.push_back(info);
+
+        if (!before.empty())
+        {
+            std::vector<clap_event_param_value> events;
+
+            for (const auto& change : before)
+                events.push_back(event(change, change.time));
+
+            const auto in = listOf(events);
+            params->flush(plugin, &in, &nowhere);
+        }
+
+        if (!plugin->activate(plugin, sampleRate, 1, static_cast<std::uint32_t>(longestBlock)) || !plugin->start_processing(plugin))
+            throw std::runtime_error("cannot start the plugin");
     }
 
     ~Plugin()
@@ -157,11 +171,7 @@ public:
         buffer.channel_count = 2;
         clap_audio_buffer out = buffer;
 
-        clap_input_events in{};
-        in.ctx = const_cast<std::vector<clap_event_param_value>*>(&events);
-        in.size = [](const clap_input_events* list) { return static_cast<std::uint32_t>(eventsOf(list).size()); };
-        in.get = [](const clap_input_events* list, std::uint32_t i) { return &eventsOf(list)[i].header; };
-        clap_output_events none{nullptr, [](const clap_output_events*, const clap_event_header*) { return true; }};
+        const auto in = listOf(events);
 
         clap_process block{};
         block.steady_time = -1;
@@ -171,7 +181,7 @@ public:
         block.audio_outputs = &out;
         block.audio_inputs_count = block.audio_outputs_count = 1;
         block.in_events = &in;
-        block.out_events = &none;
+        block.out_events = &nowhere;
 
         if (plugin->process(plugin, &block) == CLAP_PROCESS_ERROR)
             throw std::runtime_error("the plugin reports an error");
@@ -183,6 +193,16 @@ private:
         return *static_cast<const std::vector<clap_event_param_value>*>(list->ctx);
     }
 
+    static clap_input_events listOf(const std::vector<clap_event_param_value>& events)
+    {
+        clap_input_events in{};
+        in.ctx = const_cast<std::vector<clap_event_param_value>*>(&events);
+        in.size = [](const clap_input_events* list) { return static_cast<std::uint32_t>(eventsOf(list).size()); };
+        in.get = [](const clap_input_events* list, std::uint32_t i) { return &eventsOf(list)[i].header; };
+        return in;
+    }
+
+    clap_output_events nowhere{nullptr, [](const clap_output_events*, const clap_event_header*) { return true; }};
     clap_host host{};
     const clap_plugin* plugin = nullptr;
     std::vector<clap_param_info> parameters;
@@ -195,11 +215,29 @@ struct Blocks
     std::vector<int> cuts{};
 };
 
+/** What the host does before the first samples. */
+struct Start
+{
+    std::vector<Change> before{};                    ///< values sent before the plugin is activated
+    std::optional<std::vector<Change>> emptyCall{}; ///< a processing call without samples, with these events
+};
+
 /** A fresh plugin's output for `input`. The changes must be in order of time. */
 inline Audio render(Audio audio, const std::vector<Change>& changes, const Blocks& blocks, double sampleRate = 48000.0,
-                    bool playing = true)
+                    bool playing = true, const Start& before = {})
 {
-    Plugin plugin(sampleRate, blocks.size);
+    Plugin plugin(sampleRate, blocks.size, before.before);
+
+    if (before.emptyCall)
+    {
+        std::vector<clap_event_param_value> events;
+
+        for (const auto& change : *before.emptyCall)
+            events.push_back(plugin.event(change, 0));
+
+        plugin.process(audio[0].data(), audio[1].data(), 0, events, playing);
+    }
+
     const int length = static_cast<int>(audio[0].size());
     auto change = changes.begin();
     auto cut = blocks.cuts.begin();

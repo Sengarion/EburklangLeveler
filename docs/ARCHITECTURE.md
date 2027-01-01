@@ -64,7 +64,7 @@ data/                  recordings, converted arrays, results: never in version c
 - **Moving controls** ramp over 20 ms. Limit is a resistance of 0 or R7, so the switch ramps too.
 - **The first block** after `prepareToPlay()` or `reset()` has nothing to glide from: it starts at the values, units and bypass of that moment (`resetEverything()`). Hosts, CLAP ones above all, prepare the plugin and load
   the project then. Up to 0.3.1 only units, Tolerance and bypass did this; the other controls glided from their former values, and the photocell remembered it for up to 2 s (docs/VALIDATION.md). A call without samples isn't a block.
-  The photocell's state at rest is always worked out with the fitted unit, as in a new instance, so every start sounds the same. Tests: `FirstBlockTests.cpp`.
+  The photocell's state at rest is always worked out with the fitted unit, as in a new instance, so every start sounds the same. Tests: `FirstBlockTests.cpp`, and `Tests/clap/AutomationTests.cpp` for changes inside that block.
 - **Oversampling** has four engines, one per factor, all prepared in advance. A change waits while the transport plays or a render runs, because it moves the latency (96, 108 or
   114 samples; 0 at 1x). What happens otherwise:
   - *Sound goes on with the transport stopped* (live monitoring): the new engine runs silently beside the old one for 0.2 s until its filters are full, takes over the old photocell's state, and
@@ -213,8 +213,8 @@ Processor load of the finished CLAP, stereo, 4x, share of one core (developer's 
 | Always cut into 16s | 0.95 / 0.94 | 0.95 / 1.03 | 1.00 / 1.03 | 1.00 / 1.08 | 1.09 / 1.19 | 1.19 / 1.57 |
 | **Resolution 1** | 0.95 / 0.94 | 0.94 / 1.02 | 0.97 / 1.03 | 0.97 / 1.08 | 1.12 / 1.31 | 1.61 / 2.24 |
 
-Exact places cost nothing until something changes every few samples. `Tests/clap/AutomationTests.cpp` holds it: for Gain, Peak Reduction, Mode and Stereo, a change anywhere in a block gives bit for bit what a host gets that starts
-a new block there, and nothing before it changes. `EburklangLevelerClapTests "[report]"` prints both tables; `EBURKLANGLEVELER_CLAP=<bundle>` points it at another version.
+Exact places cost nothing until something changes every few samples. `Tests/clap/AutomationTests.cpp` holds it: for Gain, Peak Reduction, Mode, Stereo and Mono, a change anywhere in a block gives bit for bit what a host gets that starts
+a new block there, and nothing before it changes. In the very first block a change at sample 0 counts at once, and from sample 1 on it glides (docs/VALIDATION.md lists what is covered). `EburklangLevelerClapTests "[report]"` prints both tables; `EBURKLANGLEVELER_CLAP=<bundle>` points it at another version.
 
 ## Reused from the sister projects
 

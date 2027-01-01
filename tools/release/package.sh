@@ -67,6 +67,11 @@ if [ $platform = macOS-universal ] && [ "$(uname -m)" = arm64 ] && arch -x86_64 
         echo "Intel $suite: $(arch -x86_64 "$work/build/Tests/$suite" | grep "All tests passed")"
     done
 fi
+if [ $platform = macOS-universal ]; then # the model at Tolerance 0 is still that of 0.1.0, bit for bit (docs/VALIDATION.md)
+    python3 -I "$work/source/tools/validation/compare_versions.py" "$work/source" v0.1.0 HEAD > "$work/same" \
+        || { cat "$work/same"; echo "the model differs from 0.1.0, or couldn't be compared"; exit 1; }
+    echo "same output as 0.1.0: $(grep -E '"(samples_compared|non_identical_samples)"' "$work/same" | xargs)"
+fi
 
 # A picture of the panel, to compare the platforms' fonts by eye.
 EBURKLANGLEVELER_SNAPSHOT="$work/panel.png" on_display "$work/build/Tests/plugin/EburklangLevelerPluginTests$exe" "[snapshot]" > /dev/null

@@ -3,6 +3,7 @@
 
 // Automation through the finished CLAP file: a change belongs to its own sample, wherever that lies in the
 // host's block. Up to version 0.1.2 a change could come up to a whole block early (docs/ARCHITECTURE.md).
+// At the very first sample there is nothing to glide from, so a change there counts at once; one sample on, it glides.
 
 #include "ClapHost.h"
 
@@ -61,7 +62,7 @@ std::vector<Change> with(std::vector<Change> more)
 }
 
 const std::vector<std::pair<std::string, double>> moves{
-    {"Gain", 1.0}, {"Peak Reduction", 1.0}, {"Mode", 1.0}, {"Stereo", 1.0}};
+    {"Gain", 1.0}, {"Peak Reduction", 1.0}, {"Mode", 1.0}, {"Stereo", 1.0}, {"Mono", 1.0}};
 } // namespace
 
 TEST_CASE("CLAP: a change takes effect at its own sample", "[clap]")
@@ -85,6 +86,78 @@ TEST_CASE("CLAP: a change takes effect at its own sample", "[clap]")
             CHECK(first >= time);
             CHECK(first < time + 400);
         }
+}
+
+TEST_CASE("CLAP: in the very first block, a change at sample 0 counts at once, a later one glides from its own sample", "[clap][first-block]")
+{
+    const auto input = music(4 * block);
+
+    for (const auto& [parameter, value] : moves)
+        for (const bool emptyCall : {false, true})
+        {
+            CAPTURE(parameter, emptyCall);
+            Start start{settings};
+
+            if (emptyCall)
+                start.emptyCall.emplace();
+
+            const auto play = [&](const std::vector<Change>& changes, const Blocks& blocks = {block})
+            { return render(input, changes, blocks, 48000.0, true, start); };
+            const auto unchanged = play({});
+            const auto prepared = render(input, {}, {block}, 48000.0, true, {with({{0, parameter, value}})});
+
+            // At the first sample: as if the plugin had been prepared with the value.
+            CHECK(firstDifference(play({{0, parameter, value}}), prepared) == -1);
+
+            for (const int time : {1, 2, 100, 257, 511})
+            {
+                CAPTURE(time);
+                const std::vector<Change> change{{time, parameter, value}};
+                const auto automated = play(change);
+                CHECK(firstDifference(automated, play(change, {block, {time}})) == -1);
+                const int first = firstDifference(automated, unchanged);
+                CHECK(first >= time);
+                CHECK(first < time + 400);
+                CHECK(firstDifference(automated, prepared) >= 0); // it glides: sound has begun
+            }
+        }
+}
+
+TEST_CASE("CLAP: changes that come with a call without samples count from the first sample", "[clap][first-block]")
+{
+    const auto input = music(4 * block);
+
+    for (const auto& [parameter, value] : moves)
+    {
+        CAPTURE(parameter);
+        const std::vector<Change> change{{0, parameter, value}};
+        const auto prepared = render(input, {}, {block}, 48000.0, true, {with(change)});
+        CHECK(firstDifference(render(input, {}, {block}, 48000.0, true, {settings, change}), prepared) == -1);
+    }
+}
+
+TEST_CASE("CLAP: oversampling chosen at the first sample: at once with a stopped transport, later while it plays", "[clap][first-block]")
+{
+    // It moves the latency, which a host that plays already counts on. A loaded project is another matter: FirstBlockTests.cpp.
+    const auto input = music(4 * block);
+
+    for (const double choice : {0.0, 2.0})
+        for (const bool playing : {false, true})
+            for (const int way : {0, 1, 2}) // with the first samples; the same after an empty call; with the empty call
+            {
+                CAPTURE(choice, playing, way);
+                const std::vector<Change> change{{0, "Oversampling", choice}};
+                Start start{settings};
+
+                if (way > 0)
+                    start.emptyCall = way == 2 ? change : std::vector<Change>{};
+
+                const auto chosen = render(input, way == 2 ? std::vector<Change>{} : change, {block}, 48000.0, playing, start);
+                const auto prepared = render(input, {}, {block}, 48000.0, playing, {with(change)});
+                const auto unchanged = render(input, {}, {block}, 48000.0, playing, {settings});
+                CHECK(firstDifference(prepared, unchanged) >= 0);
+                CHECK(firstDifference(chosen, playing ? unchanged : prepared) == -1);
+            }
 }
 
 TEST_CASE("CLAP: several changes in one block each keep their time", "[clap]")
@@ -179,7 +252,7 @@ TEST_CASE("CLAP: processor load under dense automation", "[.][report]")
     {
         std::printf("  every %3d samples:", every);
 
-        for (const std::size_t used : {std::size_t{1}, moves.size()})
+        for (const std::size_t used : {std::size_t{1}, std::size_t{4}})
         {
             Plugin plugin(rate, block);
             double best = 1.0e9;

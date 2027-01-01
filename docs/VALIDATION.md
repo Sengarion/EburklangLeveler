@@ -9,7 +9,10 @@ a licence). An independent validation needs new recordings; "What an independent
 The model of release 0.1.0, commit `318c0df`: photocell, panel, sidechain valve, driver limit, filters, dial gains, Limit resistor, amplifier level and the unit's
 frequency response. `docs/validation/manifest-0.1.0.json` lists every fitted number with the checksums of the parameter file and of the model's source files.
 `tools/validation/frozen.py manifest` makes that list from a checkout of the tag. Later code counts as the same model only while its output is identical, sample for sample. An outside review compiled 0.1.0 and 0.1.2 separately and compared 5,282,400 output samples (both modes, four dial positions, 44.1 to
-192 kHz, every factor allowed): all bit-identical. Code has been added to `Source/dsp/` since, above all the 25 units of 0.3.0, but at Tolerance 0 % the sound is the same: 0.1.0 and 0.3.0, compiled separately, gave identical output in 480 combinations of sample rate (44.1 to 192 kHz), oversampling, mode, stereo link, dial position and gain (81,048,000 samples, none different; `tools/validation/compare_versions.py`, report `docs/validation/identity-0.1.0-0.3.0.json`). At other Tolerance settings the units differ from the frozen model on purpose.
+192 kHz, every factor allowed): all bit-identical. Code has been added to `Source/dsp/` since, above all the 25 units of 0.3.0, but at Tolerance 0 % the sound is the same: 0.1.0 and 0.3.2, compiled separately, gave identical output in 480 combinations of sample rate (44.1 to 192 kHz), oversampling, mode, stereo link, dial position and gain (81,048,000 samples, none different; `tools/validation/compare_versions.py`, report `docs/validation/identity-0.1.0-0.3.2.json`; 0.3.0 had given the same). At other Tolerance settings the units differ from the frozen model on purpose.
+
+What keeps it that way: a test compares the shipped constants with the fitted file (`FittedConstantsTests.cpp`), and `tools/release/package.sh` repeats the comparison with 0.1.0 before it packs a Mac release. For judging a later model, everything is
+in files a program can read: the constants (`manifest-0.1.0.json`), all scores (`frozen-0.1.0.json`), what each part of the model contributes (`ablation-0.1.0.json`). What was tried and refuted is in docs/HYPOTHESES.md.
 
 ## Rules (written and committed before the run)
 
@@ -153,8 +156,24 @@ starts at once (48 kHz, 4x, 6 s):
 | Tolerance 50 | -11.2 | -44.1 | -62.4 | 0.53 s |
 | Everything | 3.6 | -34.2 | -58.9 | 2.14 s |
 
-Since then the two are bit-identical in all of these, at every oversampling, at 44.1 to 384 kHz, played or rendered offline, with calls without samples in between. Also found: after such a call 0.3.1 ignored the oversampling of a loaded state.
-Nothing else changed: 180 runs of the plugin before and after (five rates, every factor, Tolerance 0, 50 and 100 %, controls moved on the way), 22 million samples, are bit-identical where the settings came first, and so are 62 files rendered in REAPER,
+Since then the two are bit-identical, and report the same latency, in every combination tested. Also found: after a call without samples 0.3.1 ignored the oversampling of a loaded state.
+
+**What the tests cover.** Each row runs every combination of its second column and holds the rest still. The product of all rows isn't tested.
+
+| Test | Every combination of | Held still | Comparisons |
+|---|---|---|---|
+| Settings | the 12 rows above; loaded as a state, as a state and then a reset, or set one by one; no transport, stopped, playing, offline | 48 kHz, 4x | 144 |
+| Oversampling | prepared at 2x, 4x, 8x; loaded with 2x, 4x, 8x; a call without samples before, after, both, neither; no transport, playing, offline | "Everything", loaded as a state, 48 kHz | 108 |
+| Sample rate | 44.1, 96, 192, 384 kHz; playing, offline | "Everything", loaded as a state, 8x chosen (runs at 8x, 4x, 2x, 1x) | 8 |
+| CLAP: a change inside the first block | Gain, Peak Reduction, Mode, Stereo, Mono; at sample 0, 1, 2, 100, 257, 511; a call without samples before it or not | Tolerance 0, 48 kHz, 4x, playing | 60 |
+| CLAP: values that come with a call without samples | the same five controls | the same | 5 |
+| CLAP: Oversampling chosen at the first sample | 2x, 8x; stopped, playing; with the samples, after an empty call, with the empty call | Tolerance 0, 48 kHz | 12 |
+
+The first three run the plugin's code in stereo and blocks of 256 (`FirstBlockTests.cpp`), the others the finished CLAP file in blocks of 512 (`AutomationTests.cpp`). A change at sample 0 counts at once; from sample 1 on it glides, as sound has begun.
+Oversampling chosen while the transport plays waits, because it moves the latency; a loaded state's doesn't. One routine sets all starting values, whatever the rate and factor, so "Everything" stands for the other rows there.
+Not tested for the first block: the other eleven rows at other factors and rates, 88.2 and 176.4 kHz, mono tracks, other block sizes, the VST3 file by itself, hosts other than REAPER.
+
+Nothing else changed. This was measured once, on 2027-01-01, and isn't part of the tests: 180 runs of the plugin before and after (five rates, every factor, Tolerance 0, 50 and 100 %, controls moved on the way), 22 million samples, are bit-identical where the settings came first, and so are 62 files rendered in REAPER,
 where the fault never showed. Units are drawn at random for each run, so the figures move a little. Repeat: `EburklangLevelerPluginTests "[first-block-report]"`.
 
 ## What an independent test needs

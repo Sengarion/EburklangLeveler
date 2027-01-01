@@ -117,7 +117,7 @@ def check_processor(wiki):
 
 def check_reports(wiki):
     page = wiki["Accuracy-and-Limits"]
-    identity = json.loads((ROOT / "docs/validation/identity-0.1.0-0.3.0.json").read_text())
+    identity = json.loads((ROOT / "docs/validation/identity-0.1.0-0.3.2.json").read_text())
     check(identity["non_identical_samples"] == 0, "the two versions aren't identical")
     for name, text in {"wiki": page, "docs/VALIDATION.md": (ROOT / "docs/VALIDATION.md").read_text()}.items():
         found = re.findall(r"(\d+) combinations", text)
