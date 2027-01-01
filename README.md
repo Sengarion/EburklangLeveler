@@ -64,7 +64,7 @@ It only shows: the sound is the same, bit for bit, with it open or closed.
   parts of the circuit add something. The valves make mostly the second harmonic. The photocell follows each cycle of a low note a little, which makes mostly the third, and changes the
   note itself by as much. Sudden starts of a reduction show up for a moment too. Below about 40 Hz the photocell's part is shown too small: the third harmonic by about 1 dB at 30 Hz and 4 dB at 20 Hz.
   The view is the mean of left and right (mid): what is opposite in the two cancels. Fully bypassed, it shows the input.
-- **Gain Reduction:** the gain reduction of the last 10 seconds over the input's level; left and right apart, except in Mono (in 0.3.0 only in Dual-Mono; in Linked it showed the left channel alone).
+- **Gain Reduction:** the gain reduction of the last 10 seconds over the input's level; left and right apart, except in Mono.
 
 ### Stereo: Linked, Dual-Mono and Mono
 
