@@ -24,7 +24,7 @@ Windows and Linux: nothing tried in a host; both are built, tested and validated
 ## REAPER, automatic (2026-12-31)
 
 `<python with NumPy> -I tools/hosts/reaper_check.py <folder with the .vst3 and .clap> <work folder> [out.json]`, 15 seconds, macOS. It starts a REAPER of its own with separate settings, plays nothing, and
-checks that the intended files were loaded. Numbers: `docs/validation/reaper-0.1.2.json` and `reaper-0.1.3.json`; 0.2.0 and 0.2.1 give the same numbers as 0.1.3.
+checks that the intended files were loaded. Numbers: `docs/validation/reaper-0.1.2.json` and `reaper-0.1.3.json`; 0.2.0, 0.2.1 and (at Tolerance 0) 0.3.0 give the same numbers as 0.1.3.
 Since 0.3.0 it runs at Tolerance 0, because every instance draws its own units; the numbers are still the same. One more project keeps its units at 100 %: saved, reopened and rendered again it is bit-identical in both formats.
 
 | | 0.1.2 | 0.1.3 |
