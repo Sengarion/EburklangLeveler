@@ -1,6 +1,7 @@
 # Measurements
 
 All from the recordings in docs/DATASET_SOURCE.md, 2026-12-30 and 31. Gain reduction is estimated from input/output pairs.
+Peak Reduction counts from 0 to 10 here, as in the recordings; the plugin's dial shows ten times as much.
 
 ## What the hardware does (measured)
 

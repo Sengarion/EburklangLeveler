@@ -59,9 +59,12 @@ data/                  recordings, converted arrays, results: never in version c
   (1 to 25) in its state. `Tolerance` (`tolerance`, default 100 %) scales how far they are from the fitted model. At 0 the output is bit-identical to the model without units. New units, or a new Tolerance, come in over 50 ms; for other
   units Tolerance goes to 0 first, where all are the same, and back. A state without `tolerance` is from before and opens at 0. The table is part of the saved projects: never change it. Tests of the model run at Tolerance 0
   (`Tests/plugin/FittedProcessor.h`).
-- **Controls:** Peak Reduction 0 to 100 (the dial's numbers; the model counts 0 to 10), Gain -20 to +40 dB, Compress or Limit, stereo, mono, tolerance, meter,
+- **Controls:** Peak Reduction 0 to 100 (the dial's numbers; the model, its tools and most of these documents count 0 to 10, as the recordings do: 7 there is 70 on the dial), Gain -20 to +40 dB, Compress or Limit, stereo, mono, tolerance, meter,
   oversampling 2x, 4x (default) or 8x. No "off": the loop needs 2x. The processing rate stays within 384 kHz, so high session rates get less.
 - **Moving controls** ramp over 20 ms. Limit is a resistance of 0 or R7, so the switch ramps too.
+- **The first block** after `prepareToPlay()` or `reset()` has nothing to glide from: it starts at the values, units and bypass of that moment (`resetEverything()`). Hosts, CLAP ones above all, prepare the plugin and load
+  the project then. Up to 0.3.1 only units, Tolerance and bypass did this; the other controls glided from their former values, and the photocell remembered it for up to 2 s (docs/VALIDATION.md). A call without samples isn't a block.
+  The photocell's state at rest is always worked out with the fitted unit, as in a new instance, so every start sounds the same. Tests: `FirstBlockTests.cpp`.
 - **Oversampling** has four engines, one per factor, all prepared in advance. A change waits while the transport plays or a render runs, because it moves the latency (96, 108 or
   114 samples; 0 at 1x). What happens otherwise:
   - *Sound goes on with the transport stopped* (live monitoring): the new engine runs silently beside the old one for 0.2 s until its filters are full, takes over the old photocell's state, and
@@ -98,7 +101,7 @@ data/                  recordings, converted arrays, results: never in version c
 
 Checks: `ctest`, plus pluginval at strictness 10 and clap-validator on the files in the build folder.
 
-## Oversampling (model predictions, 48 kHz, Peak Reduction 10, -6 dBFS)
+## Oversampling (model predictions, 48 kHz, Peak Reduction 10, which is 100 on the dial, -6 dBFS)
 
 | Factor | Aliases of a sine at 5 / 11 / 15 kHz, dB | Gain reduction off at 10 / 15 / 18 kHz, dB | Latency, samples |
 |---|---|---|---|
@@ -107,7 +110,7 @@ Checks: `ctest`, plus pluginval at strictness 10 and clap-validator on the files
 | 4x | -108 / -101 / -89 | 0.01 / 0.03 / 0.05 | 108 |
 | 8x | -108 / -165 / -128 | 0 (the reference) | 114 |
 
-The aliases are at the hardest setting; the second column is at Peak Reduction 7 and is the light loop's own gain reduction (`getGainReductionDb()`) against 8x.
+The aliases are at the hardest setting; the second column is at Peak Reduction 7 (70 on the plugin's dial, as the wiki says) and is the light loop's own gain reduction (`getGainReductionDb()`) against 8x.
 In the output it is 0.05 / 0.39 / 0.68 dB at 2x and 0.01 / 0.07 / 0.13 dB at 4x, because the treble that comes with gain reduction (`OutputResponse.h`) also depends on the rate a little. (An earlier version of this table counted the gain's slow
 settling as aliasing.) Recommendation: 4x as the default, 2x where the processor is short.
 

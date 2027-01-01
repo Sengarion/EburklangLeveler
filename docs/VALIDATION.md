@@ -133,6 +133,30 @@ The second unit's 10.8 dB stay out of the plugin, and the two units aren't avera
 The first run gave 0.36 dB for the finished plugin in tier 1 above 15 Hz, and 0.26 dB at dial 0, where nothing is reduced. The mistake was in the scoring: the model had gone through one 15 Hz filter and the recording through
 another. Both now go through the same one. No other row changed, and neither did the model.
 
+## The first sound after loading (plugin, not model)
+
+Two instances with the same settings and units: one gets them before `prepareToPlay()`, the other after it, before any sound. Largest difference of the two outputs in 0.3.1, dBFS, for a loud tone that
+starts at once (48 kHz, 4x, 6 s):
+
+| Prepared with the defaults, then loaded | First 20 ms | 20 to 100 ms | Later | Above -100 dBFS for |
+|---|---|---|---|---|
+| Gain +20 dB | 10.4 | -22.1 | -39.6 | 0.38 s |
+| Peak Reduction 70 | -11.1 | -44.5 | -64.4 | 0.49 s |
+| Peak Reduction 100 | -16.0 | -52.3 | -82.2 | 0.18 s |
+| Limit, Peak Reduction 80 | -11.7 | -47.2 | -70.8 | 0.27 s |
+| Dual-Mono, Peak Reduction 80 | -12.3 | -47.8 | -70.1 | 0.28 s |
+| Linked, Peak Reduction 80 | -12.4 | -47.1 | -69.3 | 0.31 s |
+| Mono | -9.9 | -43.0 | -61.4 | 1.09 s |
+| Mono, left and right opposite | -4.2 | -83.3 | -103.2 | 0.09 s |
+| Bypass | none | none | none | 0.00 s |
+| Tolerance 0 | -11.3 | -44.6 | -63.4 | 0.49 s |
+| Tolerance 50 | -11.2 | -44.1 | -62.4 | 0.53 s |
+| Everything | 3.6 | -34.2 | -58.9 | 2.14 s |
+
+Since then the two are bit-identical in all of these, at every oversampling, at 44.1 to 384 kHz, played or rendered offline, with calls without samples in between. Also found: after such a call 0.3.1 ignored the oversampling of a loaded state.
+Nothing else changed: 180 runs of the plugin before and after (five rates, every factor, Tolerance 0, 50 and 100 %, controls moved on the way), 22 million samples, are bit-identical where the settings came first, and so are 62 files rendered in REAPER,
+where the fault never showed. Units are drawn at random for each run, so the figures move a little. Repeat: `EburklangLevelerPluginTests "[first-block-report]"`.
+
 ## What an independent test needs
 
 The recording plan, with test signals and rules: docs/CAPTURE_PROTOCOL.md. In short: a unit nobody has fitted, its level calibration written down (dBu for digital full scale), recorded once and kept closed until the model and the rules are fixed:
