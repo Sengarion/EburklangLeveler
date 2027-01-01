@@ -102,6 +102,8 @@ TEST_CASE("Processing allocates nothing while every control moves", "[realtime]"
         if (block == 16)
             p.reset();
 
+        p.setHarmonicsWanted(block / 5 % 2 == 0); // as the interface does, at any moment
+
         if (block % 3 == 1)
             p.processBlockBypassed(buffer, midi);
         else

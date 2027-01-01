@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "dsp/Analysis.h"
 #include "dsp/BlockDelay.h"
 #include "dsp/ReferenceLeveler.h"
 #include "dsp/SlidingDelay.h"
@@ -79,6 +80,17 @@ public:
         output in dBFS. The channel with the most of it. */
     float getGainReductionReading() const noexcept { return gainReading.load(std::memory_order_acquire); }
     float getOutputReading() const noexcept { return outputReading.load(std::memory_order_acquire); }
+
+    /** For the analysis panel. The history always runs; the harmonics only while they are wanted, since they cost
+        processor time. */
+    const eburklangleveler::dsp::ScopeRing& getScope() const noexcept { return scope; }
+    const eburklangleveler::dsp::GainReductionHistory& getHistory() const noexcept { return history; }
+    void setHarmonicsWanted(bool wanted) noexcept { harmonicsWanted.store(wanted); }
+    bool areHarmonicsWanted() const noexcept { return harmonicsWanted.load(); }
+    double getPreparedRate() const noexcept { return preparedRate.load(); }
+
+    /** The panel's state while the plugin is loaded, so that a reopened interface looks as it was left. Not saved. */
+    std::atomic<int> panelPage{-1}; ///< ui::AnalysisPanel::Page
 
     static constexpr int maxChunkSize = 512;
     static constexpr double rampSeconds = 0.02;
@@ -172,6 +184,7 @@ private:
     /** One engine's output with the bypass's fade; in and out may be the same. */
     void render(int index, const float* const* in, float* const* out, int numChannels, int numSamples, Controls&,
                 Block* gainsOut) noexcept;
+    eburklangleveler::dsp::CleanTwin* twinFor(int index) noexcept;
     Engine& engine(int index) noexcept { return *engines[static_cast<std::size_t>(index)]; }
     int wantedEngine() const noexcept;
 
@@ -192,6 +205,13 @@ private:
     std::array<eburklangleveler::dsp::SlidingDelay, 2> presentSlide, nextSlide;
     Block dry{}, gains{}, other{};
     std::array<eburklangleveler::dsp::VUMeterBallistics, 2> gainNeedle, outputNeedle;
+
+    std::array<std::optional<eburklangleveler::dsp::CleanTwin>, numEngines> twins;
+    int twinRunning = -1; ///< the engine whose twin has run up to now
+    std::atomic<bool> harmonicsWanted{false};
+    eburklangleveler::dsp::ScopeRing scope;
+    eburklangleveler::dsp::GainReductionHistory history;
+    std::array<float, maxChunk> inputPeaks{};
 
     std::atomic<float> gainReductionDb{0.0f}, gainReading{0.0f}, outputReading{-120.0f};
 

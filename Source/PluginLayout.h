@@ -1,0 +1,25 @@
+// SPDX-FileCopyrightText: 2026 Holtackers
+// SPDX-License-Identifier: AGPL-3.0-only
+
+#pragma once
+
+// Where things are on the front, in the editor's units. The pictures in Resources/ui are rendered from the same numbers:
+// keep them equal to those at the top of tools/ui/render_ui.py, and render again after a change.
+
+#include <juce_graphics/juce_graphics.h>
+
+namespace eburklangleveler::layout
+{
+inline constexpr int width = 800, height = 400, drawerHeight = 230;
+inline constexpr int knobCrop = 148, knobSteps = 8, flutes = 32;
+
+inline const juce::Point<int> gainKnob{130, 216}, peakKnob{670, 216};
+inline const juce::Rectangle<int> meter{250, 62, 300, 176}, badge{34, 15, 230, 30};
+inline constexpr int meterFrame = 17;
+inline const juce::Rectangle<int> mode{330, 252, 220, 28}, stereo{330, 288, 220, 28}, meterChoice{330, 324, 220, 28},
+    analysis{330, 360, 220, 28}, oversampling{596, 16, 168, 28};
+inline const juce::Rectangle<int> screen{26, height + 18, 748, 192};
+
+/** The tops of raised parts are drawn a little higher than their feet: this many units per unit of height. */
+inline constexpr float lean = 0.20f;
+} // namespace eburklangleveler::layout

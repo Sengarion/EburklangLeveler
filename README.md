@@ -2,6 +2,8 @@
 
 A free, open-source optical levelling amplifier for macOS, Windows and Linux (VST3 and CLAP), modelled on a classic American tube unit.
 
+![The plugin with its analysis open](docs/figures/interface.jpg)
+
 **[Download](https://github.com/Sengarion/EburklangLeveler/releases)** for macOS, Windows and Linux.
 
 **This is an early version.** It passes its tests, but nobody has used it in real projects yet, and its sound may still change between
@@ -49,7 +51,17 @@ Turn up Peak Reduction until the meter moves, then set the level with Gain. That
 | **Compress / Limit** | Limit flattens the curve at heavy settings: up to a few dB more reduction |
 | **Linked / Separate** | See below. Linked is the default |
 | **Meter** | Gain reduction, or output level with 0 VU at -18 dBFS |
+| **Analysis** | Shows the harmonics, or the gain reduction over time. See below |
 | **Oversampling** | 4x is recommended. 2x saves processor load, 8x is for the most demanding cases |
+
+### Analysis
+
+Two buttons open a screen below the front; pressing the lit one again closes it. It only shows: the sound is the same, bit for bit, with it open or closed.
+
+- **Harmonics:** what the circuit adds (amber), next to the clean signal (grey). Clean means: the same sound, turned down just as much, by a circuit that adds nothing. Two
+  parts of the circuit add something. The valves make mostly the second harmonic. The photocell follows each cycle of a low note a little, which makes mostly the third, and changes the
+  note itself by as much. Sudden starts of a reduction show up for a moment too. Below about 30 Hz the photocell's part is shown too small.
+- **GR History:** the gain reduction of the last 10 seconds over the input's level; left and right apart when Stereo is on Separate.
 
 ### Stereo: what Linked does
 

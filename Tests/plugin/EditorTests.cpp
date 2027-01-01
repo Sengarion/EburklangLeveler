@@ -53,7 +53,7 @@ TEST_CASE("The interface moves the parameters and follows them", "[editor]")
     }
 
     const auto buttons = all<juce::TextButton>(*editor);
-    REQUIRE(buttons.size() == 9);
+    REQUIRE(buttons.size() == 11); // nine choices, two that open the analysis
 
     for (auto* button : buttons)
     {
@@ -149,21 +149,42 @@ TEST_CASE("Snapshot of the interface (hidden)", "[.][snapshot]")
     juce::AudioBuffer<float> buffer(2, 512);
     juce::MidiBuffer midi;
 
-    for (int block = 0; block < 300; ++block)
+    int position = 0;
+    const auto play = [&](int blocks) // notes that come and go
     {
-        for (int ch = 0; ch < 2; ++ch)
-            for (int i = 0; i < 512; ++i)
-                buffer.setSample(ch, i, 0.18f * std::sin(0.06f * static_cast<float>(i + 512 * block)));
+        for (int block = 0; block < blocks; ++block)
+        {
+            for (int i = 0; i < 512; ++i, ++position)
+            {
+                const float level = 0.06f + 0.30f * std::exp(-static_cast<float>(position % 36000) / 12000.0f);
+                const float sample = level * std::sin(0.02f * static_cast<float>(position % 314159));
+                buffer.setSample(0, i, sample);
+                buffer.setSample(1, i, sample);
+            }
 
-        p.processBlock(buffer, midi);
-    }
+            p.processBlock(buffer, midi);
+        }
+    };
+    play(900);
 
     const std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditor());
 
     for (auto* meter : all<VuMeter>(*editor))
         meter->update();
 
-    const auto image = editor->createComponentSnapshot(editor->getLocalBounds(), true, 2.0f);
+    const char* page = std::getenv("EBURKLANGLEVELER_SNAPSHOT_PAGE"); // 0 harmonics, 1 gain reduction
+    const char* size = std::getenv("EBURKLANGLEVELER_SNAPSHOT_SCALE"); // pixels per unit
+
+    if (page != nullptr)
+    {
+        auto& leveler = dynamic_cast<EburklangLevelerEditor&>(*editor);
+        leveler.showPage(static_cast<EburklangLevelerEditor::Page>(std::atoi(page)));
+        play(200);
+        leveler.getAnalysis().getHarmonics().updateNow();
+        leveler.getAnalysis().getGainReduction().updateNow();
+    }
+
+    const auto image = editor->createComponentSnapshot(editor->getLocalBounds(), true, size != nullptr ? static_cast<float>(std::atof(size)) : 2.0f);
     const juce::File file(juce::String::fromUTF8(path));
     file.deleteFile();
     juce::FileOutputStream stream(file);

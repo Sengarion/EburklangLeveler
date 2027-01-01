@@ -25,6 +25,10 @@ The model was also fitted on a small part of, and checked on:
 No audio from it is included. The "u2." constants and the shared ones in `tools/fit/params/e.txt` were fitted with it. Its authors do not
 endorse this project.
 
+## Interface
+
+The front is rendered with Blender from `tools/ui/render_ui.py`. It uses no photographs, textures or fonts from elsewhere.
+
 ## Libraries
 
 | Library | Used for | Licence |

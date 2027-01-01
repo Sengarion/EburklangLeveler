@@ -123,7 +123,9 @@ void EburklangLevelerProcessor::prepareToPlay(double sampleRate, int maximumBloc
         for (int index = 0; index < numEngines; ++index)
         {
             auto& one = engines[static_cast<std::size_t>(index)];
+            auto& twin = twins[static_cast<std::size_t>(index)];
             one.reset();
+            twin.reset();
 
             if (index < least || index > most)
                 continue;
@@ -131,6 +133,7 @@ void EburklangLevelerProcessor::prepareToPlay(double sampleRate, int maximumBloc
             dsp::ReferenceSettings settings;
             settings.oversampling = 1 << index;
             one.emplace(settings, sampleRate);
+            twin.emplace(settings.oversampling, sampleRate);
             latencies[static_cast<std::size_t>(index)].store(one->latency());
             longest = std::max(longest, one->latency());
         }
@@ -140,6 +143,10 @@ void EburklangLevelerProcessor::prepareToPlay(double sampleRate, int maximumBloc
 
         for (auto& delay : dryDelay)
             delay.prepare(longest, maxChunkSize);
+
+        history.prepare(sampleRate);
+        scope.clear();
+        twinRunning = -1;
 
         for (auto* ramp : {&controls.sidechainGain, &controls.audioGain, &controls.limitOhms, &controls.link})
             ramp->reset(sampleRate, rampSeconds);
@@ -445,6 +452,25 @@ void EburklangLevelerProcessor::process(juce::AudioBuffer<float>& buffer, bool b
     }
 }
 
+dsp::CleanTwin* EburklangLevelerProcessor::twinFor(int index) noexcept
+{
+    const bool bypassed = !controls.bypassAmount.isSmoothing() && controls.bypassAmount.getTargetValue() > 0.5f;
+
+    if (!harmonicsWanted.load(std::memory_order_relaxed) || bypassed)
+    {
+        twinRunning = -1;
+        return nullptr;
+    }
+
+    auto& twin = *twins[static_cast<std::size_t>(index)];
+
+    if (twinRunning != index)
+        twin.reset(engine(index).getGain());
+
+    twinRunning = index;
+    return &twin;
+}
+
 void EburklangLevelerProcessor::render(int index, const float* const* in, float* const* out, int numChannels, int numSamples,
                                     Controls& moves, Block* gainsOut) noexcept
 {
@@ -453,6 +479,7 @@ void EburklangLevelerProcessor::render(int index, const float* const* in, float*
     const float* const left = in[0];
     const float* const right = in[used - 1]; // a mono bus runs on both halves
     auto& model = engine(index);
+    auto* const twin = gainsOut != nullptr ? twinFor(index) : nullptr; // not for an engine that is still unheard
 
     for (std::size_t i = 0; i < count; ++i)
     {
@@ -468,7 +495,18 @@ void EburklangLevelerProcessor::render(int index, const float* const* in, float*
         if (moves.link.isSmoothing())
             model.setLink(moves.link.getNextValue());
 
-        const Pair wet = model.process(Pair{static_cast<double>(left[i]), static_cast<double>(right[i])});
+        const Pair in2{static_cast<double>(left[i]), static_cast<double>(right[i])};
+        Pair wet;
+
+        if (twin == nullptr)
+            wet = model.process(in2);
+        else
+        {
+            wet = model.process(in2, [twin](Pair before, Pair gain, Pair after) { twin->take(before, gain, after); });
+            const Pair heard = twin->finish();
+            scope.push(zeroIfNotFinite(static_cast<float>(heard[0])), zeroIfNotFinite(static_cast<float>(heard[1])));
+        }
+
         out[used - 1][i] = static_cast<float>(wet[1]);
         out[0][i] = static_cast<float>(wet[0]);
 
@@ -487,6 +525,7 @@ void EburklangLevelerProcessor::render(int index, const float* const* in, float*
     if (!good(0) || !good(used - 1))
     {
         model.reset();
+        twinRunning = -1;
 
         for (std::size_t ch = 0; ch < used; ++ch)
             std::fill(out[ch], out[ch] + count, 0.0f);
@@ -526,6 +565,14 @@ void EburklangLevelerProcessor::processChunk(float* const* channels, int numChan
     }
 
     const bool bypassed = !controls.bypassAmount.isSmoothing() && controls.bypassAmount.getTargetValue() > 0.5f;
+
+    for (std::size_t i = 0; i < count; ++i) // before the input is overwritten
+    {
+        inputPeaks[i] = std::max(std::abs(channels[0][i]), std::abs(channels[used - 1][i]));
+
+        if (bypassed && harmonicsWanted.load(std::memory_order_relaxed))
+            scope.push(0.5f * (channels[0][i] + channels[used - 1][i]), 0.0f);
+    }
 
     if (!handoff.active())
         render(current, channels, channels, numChannels, numSamples, controls, &gains);
@@ -568,6 +615,12 @@ void EburklangLevelerProcessor::processChunk(float* const* channels, int numChan
         }
     }
 
+    for (std::size_t i = 0; i < count; ++i)
+        history.push(bypassed ? 1.0 : static_cast<double>(gains[0][i]), bypassed ? 1.0 : static_cast<double>(gains[1][i]),
+                     static_cast<double>(inputPeaks[i]));
+
+    history.publish();
+    scope.publish();
     double mostReduced = 1.0, loudest = 0.0, least = 1.0;
 
     for (std::size_t ch = 0; ch < used; ++ch)

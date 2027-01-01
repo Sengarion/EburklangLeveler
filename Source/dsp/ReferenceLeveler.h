@@ -112,15 +112,26 @@ public:
         is louder than 60 dB above full scale: far more would overflow inside. */
     T process(T x) noexcept
     {
+        return process(x, [](T, T, T) {});
+    }
+
+    /** The same, watched: at the higher rate, watch(the signal with the audio gain but before the gain reduction, the
+        attenuator's gain, the output). It changes nothing (Analysis.h). */
+    template <typename Watch>
+    T process(T x, Watch&& watch) noexcept
+    {
         x = pick(magnitude(x) <= splat<T>(std::numeric_limits<double>::max()), x, T{});
         x = larger(smaller(x, splat<T>(loudest)), splat<T>(-loudest));
 
         return oversampler.process(x,
-                                   [this](T v)
+                                   [this, &watch](T v)
                                    {
+                                       const T before = v;
                                        lastGain = control.process(v);
                                        v = amplify(gain * lastGain * v);
-                                       return settings.response ? response.process(v, lastGain) : v;
+                                       v = settings.response ? response.process(v, lastGain) : v;
+                                       watch(gain * before, lastGain, v);
+                                       return v;
                                    });
     }
 

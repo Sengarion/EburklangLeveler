@@ -52,7 +52,15 @@ if (APPLE)
     endforeach()
 endif()
 
-target_sources(EburklangLeveler PRIVATE Source/PluginEditor.cpp Source/PluginProcessor.cpp)
+target_sources(EburklangLeveler PRIVATE Source/AnalysisPanel.cpp Source/PluginEditor.cpp Source/PluginProcessor.cpp)
+
+# The interface's pictures, rendered by tools/ui/render_ui.py.
+file(GLOB EBURKLANGLEVELER_PICTURES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Resources/ui/*.jpg"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Resources/ui/*.png")
+juce_add_binary_data(EburklangLevelerPictures
+    HEADER_NAME EburklangLevelerPictures.h
+    NAMESPACE EburklangLevelerPictures
+    SOURCES ${EBURKLANGLEVELER_PICTURES})
 target_include_directories(EburklangLeveler PUBLIC Source)
 target_compile_definitions(EburklangLeveler
     PUBLIC
@@ -61,7 +69,9 @@ target_compile_definitions(EburklangLeveler
         JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(EburklangLeveler
     PRIVATE
+        EburklangLevelerPictures
         juce::juce_audio_utils
+        juce::juce_dsp
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)

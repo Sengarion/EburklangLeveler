@@ -4,7 +4,7 @@ What has been tried, and how to try the rest. **Automatic tests aren't a listeni
 
 ## Matrix
 
-Version: 0.1.3, macOS on Apple Silicon. A = measured automatically, H = by hand.
+Version: 0.2.0, macOS on Apple Silicon. A = measured automatically, H = by hand.
 
 | | REAPER 7.86, VST3 | REAPER 7.86, CLAP | Cubase / Nuendo | Studio One | Ableton Live | Bitwig Studio | Others |
 |---|---|---|---|---|---|---|---|
@@ -24,7 +24,7 @@ Windows and Linux: nothing tried in a host; both are built, tested and validated
 ## REAPER, automatic (2026-12-31)
 
 `<python with NumPy> -I tools/hosts/reaper_check.py <folder with the .vst3 and .clap> <work folder> [out.json]`, 15 seconds, macOS. It starts a REAPER of its own with separate settings, plays nothing, and
-checks that the intended files were loaded. Numbers: `docs/validation/reaper-0.1.2.json` and `reaper-0.1.3.json`.
+checks that the intended files were loaded. Numbers: `docs/validation/reaper-0.1.2.json` and `reaper-0.1.3.json`; 0.2.0 gives the same numbers as 0.1.3.
 
 | | 0.1.2 | 0.1.3 |
 |---|---|---|
@@ -56,6 +56,8 @@ Write down host, version, system, format, sample rate, buffer size and the plugi
 8. **Oversampling while playing:** the change waits, the plugin says so, and it is carried out after the stop.
 9. **Stereo bus:** Linked and Separate on a wide mix; a mono track; a track with one side inverted (Linked hardly reduces it, as documented).
 10. **Many instances:** 32 of them, with the interface of several open. No dropouts at the usual buffer size.
+11. **Analysis:** open and close it, change between its two views, resize the window with it open, close and reopen the plugin's window. The window grows and shrinks with it, nothing is cut off. (If the host
+    gives no more room, the whole front gets smaller instead.)
 
 ## Listening
 

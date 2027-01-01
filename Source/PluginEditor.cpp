@@ -3,15 +3,17 @@
 
 #include "PluginEditor.h"
 
+#include "EburklangLevelerPictures.h"
 #include "Parameters.h"
 
 #include <algorithm>
 #include <cmath>
 
 namespace params = eburklangleveler::params;
+namespace layout = eburklangleveler::layout;
 
 const juce::Colour LevelerLook::panel{0xff20352f}, LevelerLook::panelEdge{0xff16251f},
-    LevelerLook::ink{0xfff1ead8}, LevelerLook::faintInk{0xffa9b5a6}, LevelerLook::brass{0xffd9a441},
+    LevelerLook::ink{0xfff1ead8}, LevelerLook::brass{0xffd9a441},
     LevelerLook::face{0xfff4ecd6}, LevelerLook::faceInk{0xff2a2620}, LevelerLook::warning{0xffb23a2a};
 
 namespace
@@ -22,7 +24,72 @@ juce::Font font(float height, bool bold = false)
 }
 
 constexpr float meterSweep = 0.80f; ///< radians to either side of upright
+constexpr float buttonRise = 1.2f;  ///< how much higher than its foot a button's cap is drawn
+
+/** Letters cut into metal: dark, with light on the lower edge. */
+void engrave(juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area)
+{
+    g.setColour(juce::Colours::white.withAlpha(0.45f));
+    g.drawText(text, area.translated(0.0f, 0.8f), juce::Justification::centred, false);
+    g.setColour(juce::Colour(0xff2b1e0c));
+    g.drawText(text, area, juce::Justification::centred, false);
+}
 } // namespace
+
+//==============================================================================
+Pictures::Pictures()
+{
+    const auto load = [this](int name, const juce::String& resource)
+    {
+        int size = 0;
+        const char* const data = EburklangLevelerPictures::getNamedResource(resource.toRawUTF8(), size);
+        jassert(data != nullptr);
+        pictures[static_cast<std::size_t>(name)].original = juce::ImageCache::getFromMemory(data, size); // one for all instances
+    };
+    load(front, "panel_jpg");
+    load(frontLit, "panel_lit_jpg");
+    load(drawer, "drawer_jpg");
+    load(glass, "glass_png");
+
+    for (int step = 0; step < layout::knobSteps; ++step)
+    {
+        load(gainKnob + step, "knob_" + juce::String(step) + "_jpg");
+        load(peakKnob + step, "peak_" + juce::String(step) + "_jpg");
+    }
+}
+
+void Pictures::draw(juce::Graphics& g, int name, juce::Rectangle<float> target, juce::Rectangle<float> source, float alpha)
+{
+    auto& [original, fitted] = pictures[static_cast<std::size_t>(name)];
+
+    if (original.isNull() || target.isEmpty() || source.isEmpty())
+        return;
+
+    constexpr float rendered = 3.0f; // pixels per unit: SCALE in tools/ui/render_ui.py
+    const float scale = g.getInternalContext().getPhysicalPixelScaleFactor() * target.getWidth() / source.getWidth();
+    const int width = std::max(1, juce::roundToInt(static_cast<float>(original.getWidth()) * scale / rendered)),
+              height = std::max(1, juce::roundToInt(static_cast<float>(original.getHeight()) * scale / rendered));
+
+    if (fitted.getWidth() != width || fitted.getHeight() != height)
+    {
+        fitted = original;
+
+        while (fitted.getWidth() > 2 * width) // by halves, so that no pixel is skipped
+            fitted = fitted.rescaled(fitted.getWidth() / 2, fitted.getHeight() / 2, juce::Graphics::highResamplingQuality);
+
+        if (fitted.getWidth() != width || fitted.getHeight() != height)
+            fitted = fitted.rescaled(width, height, juce::Graphics::highResamplingQuality);
+    }
+
+    const float across = static_cast<float>(width) * rendered / static_cast<float>(original.getWidth()),
+                down = static_cast<float>(height) * rendered / static_cast<float>(original.getHeight());
+    const juce::Graphics::ScopedSaveState state(g);
+    g.reduceClipRegion(target.getSmallestIntegerContainer());
+    g.setOpacity(alpha);
+    g.drawImageTransformed(fitted, juce::AffineTransform::translation(-source.getX() * across, -source.getY() * down)
+                                       .scaled(target.getWidth() / (source.getWidth() * across), target.getHeight() / (source.getHeight() * down))
+                                       .translated(target.getX(), target.getY()));
+}
 
 //==============================================================================
 LevelerLook::LevelerLook()
@@ -47,93 +114,101 @@ juce::Label* LevelerLook::createSliderTextBox(juce::Slider& slider)
     return label;
 }
 
+int LevelerLook::knobStep(float angle) noexcept
+{
+    const float flute = juce::MathConstants<float>::twoPi / static_cast<float>(layout::flutes);
+    const float part = angle / flute - std::floor(angle / flute);
+    return juce::roundToInt(part * static_cast<float>(layout::knobSteps)) % layout::knobSteps;
+}
+
 void LevelerLook::drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height, float position,
                                    float startAngle, float endAngle, juce::Slider& slider)
 {
-    const auto area = juce::Rectangle<int>(x, y, width, height).toFloat();
-    const auto centre = area.getCentre();
-    const float radius = 0.5f * std::min(area.getWidth(), area.getHeight()) - 2.0f;
+    const auto centre = juce::Rectangle<int>(x, y, width, height).toFloat().getCentre();
     const auto at = [&](float distance, float angle)
     { return centre.getPointOnCircumference(distance, angle); };
     const float angle = startAngle + position * (endAngle - startAngle);
 
-    // Scale: a number every ten, a stroke every five; the ones already passed are lit.
+    // The knob with its surroundings, its flutes turned.
+    constexpr auto crop = static_cast<float>(layout::knobCrop);
+    const bool isGain = slider.getX() < layout::width / 2;
+    pictures.draw(g, (isGain ? Pictures::gainKnob : Pictures::peakKnob) + knobStep(angle),
+                  juce::Rectangle<float>(crop, crop).withCentre(centre), {crop, crop});
+
+    // The scale printed on the front: a number every ten, a stroke every five.
     const auto lowest = juce::roundToInt(slider.getMinimum()), highest = juce::roundToInt(slider.getMaximum());
 
     for (int value = lowest; value <= highest; value += 5)
     {
-        const auto part = static_cast<float>(slider.valueToProportionOfLength(value));
-        const float a = startAngle + part * (endAngle - startAngle);
+        const float a = startAngle + static_cast<float>(slider.valueToProportionOfLength(value)) * (endAngle - startAngle);
         const bool numbered = value % 10 == 0;
-        g.setColour(part <= position + 0.001f && position > 0.0f ? brass : faintInk.withAlpha(0.7f));
-        g.drawLine({at(radius * 0.755f, a), at(radius * (numbered ? 0.82f : 0.795f), a)}, numbered ? 1.8f : 1.1f);
+        g.setColour(ink.withAlpha(numbered ? 0.92f : 0.65f));
+        g.drawLine({at(70.0f, a), at(numbered ? 77.0f : 74.5f, a)}, numbered ? 1.7f : 1.1f);
 
         if (numbered)
         {
-            g.setFont(font(12.0f));
-            g.setColour(ink.withAlpha(0.85f));
-            g.drawText(juce::String(value), juce::Rectangle<float>(30.0f, 13.0f).withCentre(at(radius * 0.945f, a)),
+            g.setFont(font(12.0f, true));
+            g.drawText(juce::String(value), juce::Rectangle<float>(30.0f, 13.0f).withCentre(at(88.0f, a)),
                        juce::Justification::centred, false);
         }
     }
 
-    const float knob = radius * 0.68f;
-    const auto disc = juce::Rectangle<float>(2.0f * knob, 2.0f * knob).withCentre(centre);
-
-    for (const float spread : {5.0f, 3.0f, 1.0f}) // a soft shadow
+    // The pointer: a groove across the cap's rim, filled with white paint.
+    const auto groove = [&](float from, float to, float thick, juce::Colour colour, float shift)
     {
-        g.setColour(juce::Colours::black.withAlpha(0.16f));
-        g.fillEllipse(disc.expanded(0.4f * spread).translated(0.0f, 1.0f + 0.6f * spread));
-    }
-    g.setGradientFill({juce::Colour(0xff3a3732), disc.getX(), disc.getY(), juce::Colour(0xff15130f), disc.getRight(),
-                       disc.getBottom(), false});
-    g.fillEllipse(disc);
-    g.setColour(slider.hasKeyboardFocus(false) ? brass : juce::Colours::white.withAlpha(0.14f));
-    g.drawEllipse(disc.reduced(0.7f), 1.4f);
-    g.setGradientFill({juce::Colour(0xff26231f), centre.x, disc.getBottom(), juce::Colour(0xff3c3933), centre.x,
-                       disc.getY(), false});
-    g.fillEllipse(disc.reduced(knob * 0.22f));
+        juce::Path path;
+        path.startNewSubPath(at(from, angle).translated(0.0f, shift));
+        path.lineTo(at(to, angle).translated(0.0f, shift));
+        g.setColour(colour);
+        g.strokePath(path, juce::PathStrokeType(thick, juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
+    };
+    groove(21.0f, 38.5f, 4.4f, juce::Colours::black.withAlpha(0.55f), -0.5f);
+    groove(21.0f, 38.5f, 3.0f, ink, 0.0f);
 
-    // The grip's grooves turn with the knob, and light from above catches the top's edge.
-    for (int i = 0; i < 36; ++i)
+    if (slider.hasKeyboardFocus(false))
     {
-        const float a = angle + juce::MathConstants<float>::twoPi * (static_cast<float>(i) + 0.5f) / 36.0f;
-        g.setColour(juce::Colours::black.withAlpha(0.30f));
-        g.drawLine({at(knob * 0.82f, a), at(knob * 0.96f, a)}, 1.3f);
+        g.setColour(brass);
+        g.drawEllipse(juce::Rectangle<float>(119.0f, 119.0f).withCentre(centre.translated(0.0f, 6.2f)), 1.4f);
     }
-
-    g.setGradientFill({juce::Colours::white.withAlpha(0.20f), centre.x, disc.getY(), juce::Colours::transparentWhite, centre.x,
-                       centre.y, false});
-    g.drawEllipse(disc.reduced(knob * 0.22f), 1.2f);
-
-    g.setColour(ink);
-    g.drawLine({at(knob * 0.42f, angle), at(knob * 0.93f, angle)}, 3.4f);
 }
 
 void LevelerLook::drawButtonBackground(juce::Graphics& g, juce::Button& button, const juce::Colour&, bool over, bool down)
 {
-    const auto area = button.getLocalBounds().toFloat().reduced(1.0f);
-    const bool lit = button.getToggleState();
-    g.setColour((lit ? brass : panelEdge.brighter(over || down ? 0.15f : 0.0f)).withMultipliedAlpha(button.isEnabled() ? 1.0f : 0.35f));
-    g.fillRoundedRectangle(area, 4.0f);
+    const auto area = button.getLocalBounds().toFloat();
+    const auto cap = area.reduced(4.8f, 3.8f).translated(0.0f, -buttonRise);
+
+    if (button.getToggleState()) // the unlit ones are in the front's picture
+    {
+        const auto* const content = button.findParentComponentOfClass<juce::AudioProcessorEditor>()->getChildComponent(0);
+        pictures.draw(g, Pictures::frontLit, area, content->getLocalArea(&button, button.getLocalBounds()).toFloat(),
+                      button.isEnabled() ? 1.0f : 0.35f);
+    }
+
+    if (down || over)
+    {
+        g.setColour(down ? juce::Colours::black.withAlpha(0.28f) : juce::Colours::white.withAlpha(0.07f));
+        g.fillRoundedRectangle(cap, 2.2f);
+    }
 
     if (button.hasKeyboardFocus(false))
     {
         g.setColour(ink);
-        g.drawRoundedRectangle(area, 4.0f, 1.5f);
+        g.drawRoundedRectangle(cap.expanded(1.0f), 3.0f, 1.4f);
     }
 }
 
-void LevelerLook::drawButtonText(juce::Graphics& g, juce::TextButton& button, bool, bool)
+void LevelerLook::drawButtonText(juce::Graphics& g, juce::TextButton& button, bool, bool down)
 {
-    g.setFont(font(13.0f, true));
-    g.setColour(button.getToggleState() ? faceInk : ink);
-    g.drawText(button.getButtonText(), button.getLocalBounds(), juce::Justification::centred, false);
+    const bool lit = button.getToggleState() && button.isEnabled();
+    g.setFont(font(12.5f, true));
+    g.setColour(lit ? juce::Colour(0xff2b1805) : ink.withAlpha(button.isEnabled() ? 0.88f : 0.35f));
+    g.drawText(button.getButtonText(), button.getLocalBounds().toFloat().translated(0.0f, down ? -0.4f : -buttonRise),
+               juce::Justification::centred, false);
 }
 
 //==============================================================================
-VuMeter::VuMeter(EburklangLevelerProcessor& p)
-    : processor(p), which(*p.getValueTreeState().getRawParameterValue(params::meter))
+VuMeter::VuMeter(EburklangLevelerProcessor& p, Pictures& rendered)
+    : processor(p), pictures(rendered), which(*p.getValueTreeState().getRawParameterValue(params::meter))
 {
     setTitle("Meter");
     setInterceptsMouseClicks(true, false);
@@ -162,16 +237,15 @@ void VuMeter::update()
 
 void VuMeter::paint(juce::Graphics& g)
 {
-    const auto area = getLocalBounds().toFloat();
-    g.setColour(LevelerLook::panelEdge);
-    g.fillRoundedRectangle(area, 8.0f);
-    const auto face = area.reduced(7.0f);
-    g.setGradientFill({LevelerLook::face.brighter(0.2f), face.getCentreX(), face.getY(),
-                       LevelerLook::face.darker(0.10f), face.getCentreX(), face.getBottom(), false});
-    g.fillRoundedRectangle(face, 5.0f);
-    g.reduceClipRegion(face.toNearestInt());
+    // The body and the lit card are in the front's picture; the card lies a little lower than the frame's top.
+    const auto opening = getLocalBounds().toFloat().reduced(static_cast<float>(layout::meterFrame)).translated(0.0f, -2.6f).withTrimmedBottom(-0.5f);
+    const auto face = opening.withTrimmedTop(3.6f);
+    const juce::Graphics::ScopedSaveState state(g);
+    juce::Path window;
+    window.addRoundedRectangle(opening, 5.0f);
+    g.reduceClipRegion(window);
 
-    const juce::Point<float> pivot{face.getCentreX(), face.getBottom() + face.getHeight() * 0.22f};
+    const juce::Point<float> pivot{face.getCentreX(), face.getBottom() + face.getHeight() * 0.20f};
     const float radius = face.getHeight() * 0.88f;
     const auto angleOf = [](float vuValue) { return meterSweep * (2.0f * place(vuValue) - 1.0f); };
     const auto at = [&](float distance, float angle) { return pivot.getPointOnCircumference(distance, angle); };
@@ -208,23 +282,31 @@ void VuMeter::paint(juce::Graphics& g)
     for (const float mark : {-15.0f, -8.5f, -6.0f, -4.0f, -2.5f, -1.5f, -0.5f})
         g.drawLine({at(radius, angleOf(mark)), at(radius + 5.0f, angleOf(mark))}, 1.0f);
 
-    // Needle with its shadow on the face, and the cover over its pivot.
+    // The needle, its blurred shadow on the card, and the cover over its pivot.
     const juce::Line<float> needle{at(radius * 0.2f, angleOf(vu)), at(radius + 5.0f, angleOf(vu))};
-    g.setColour(LevelerLook::faceInk.withAlpha(0.18f));
-    g.drawLine(juce::Line<float>(needle.getStart().translated(2.5f, 2.0f), needle.getEnd().translated(2.5f, 2.0f)), 2.2f);
-    g.setColour(LevelerLook::faceInk);
-    g.drawLine(needle, 1.8f);
-    g.fillEllipse(juce::Rectangle<float>(74.0f, 74.0f).withCentre({pivot.x, face.getBottom() + 24.0f}));
 
-    // Glass: a faint light from above and the frame's shadow on the top edge.
-    g.setGradientFill({juce::Colours::black.withAlpha(0.16f), face.getCentreX(), face.getY(), juce::Colours::transparentBlack,
-                       face.getCentreX(), face.getY() + 9.0f, false});
-    g.fillRect(face.withHeight(9.0f));
-    juce::Path glare;
-    glare.addQuadrilateral(face.getX(), face.getY(), face.getX() + face.getWidth() * 0.42f, face.getY(),
-                           face.getX() + face.getWidth() * 0.20f, face.getBottom(), face.getX(), face.getBottom());
-    g.setColour(juce::Colours::white.withAlpha(0.10f));
-    g.fillPath(glare);
+    for (const float spread : {4.2f, 2.8f, 1.5f})
+    {
+        g.setColour(juce::Colours::black.withAlpha(0.07f));
+        g.drawLine(juce::Line<float>(needle.getStart().translated(3.2f, 3.4f), needle.getEnd().translated(3.2f, 3.4f)), spread);
+    }
+
+    g.setColour(juce::Colour(0xff15120f));
+    g.drawLine(needle, 1.6f);
+    const auto cover = juce::Rectangle<float>(84.0f, 84.0f).withCentre({pivot.x, face.getBottom() + 27.0f});
+
+    for (const float spread : {7.0f, 4.5f, 2.0f})
+    {
+        g.setColour(juce::Colours::black.withAlpha(0.09f));
+        g.fillEllipse(cover.expanded(0.5f * spread).translated(1.5f, 0.0f));
+    }
+
+    g.setGradientFill({juce::Colour(0xff3b3937), pivot.x - 20.0f, cover.getY(), juce::Colour(0xff141312), pivot.x + 12.0f, face.getBottom(), false});
+    g.fillEllipse(cover);
+    g.setColour(juce::Colours::white.withAlpha(0.16f));
+    g.drawEllipse(cover.reduced(0.6f), 0.8f);
+
+    pictures.draw(g, Pictures::glass, opening, opening.withZeroOrigin());
 }
 
 //==============================================================================
@@ -234,7 +316,7 @@ ChoiceButtons::ChoiceButtons(juce::RangedAudioParameter& parameter, const juce::
 
     for (int i = 0; i < captions.size(); ++i)
     {
-        auto* button = buttons.add(new juce::TextButton(captions[i]));
+        auto* button = buttons.add(new PanelButton(captions[i]));
         button->setTitle(parameter.getName(64) + ": " + parameter.getText(parameter.convertTo0to1(static_cast<float>(i)), 64));
         button->onClick = [this, i] { attachment->setValueAsCompleteGesture(static_cast<float>(i)); };
         button->setTooltip(help[i]);
@@ -260,7 +342,7 @@ void ChoiceButtons::resized()
 
 //==============================================================================
 EburklangLevelerEditor::EburklangLevelerEditor(EburklangLevelerProcessor& p)
-    : AudioProcessorEditor(p), plugin(p), meter(p),
+    : AudioProcessorEditor(p), plugin(p), meter(p, look.getPictures()),
       mode(*p.getValueTreeState().getParameter(params::mode), {"COMPRESS", "LIMIT"},
            {"The gentler curve.", "Flattens the curve at heavy settings: up to a few dB more reduction."}),
       stereo(*p.getValueTreeState().getParameter(params::stereo), {"LINKED", "SEPARATE"},
@@ -272,7 +354,7 @@ EburklangLevelerEditor::EburklangLevelerEditor(EburklangLevelerProcessor& p)
       oversampling(*p.getValueTreeState().getParameter(params::oversampling), params::oversamplingChoices(),
                    {"Least processor load. Loud treble at heavy settings is a little less exact.",
                     "Recommended: distortion that folds back stays far below hearing.", "For the most demanding cases, at twice the load of 4x."}),
-      peakReductionAttachment(p.getValueTreeState(), params::peakReduction, peakReduction),
+      analysis(p), peakReductionAttachment(p.getValueTreeState(), params::peakReduction, peakReduction),
       gainAttachment(p.getValueTreeState(), params::gain, gain)
 {
     setLookAndFeel(&look);
@@ -302,30 +384,69 @@ EburklangLevelerEditor::EburklangLevelerEditor(EburklangLevelerProcessor& p)
         label.setInterceptsMouseClicks(false, false);
         content.addAndMakeVisible(label);
     };
-    title(gainTitle, "GAIN", 16.0f);
-    title(peakReductionTitle, "PEAK REDUCTION", 16.0f);
+    title(gainTitle, "GAIN", 15.0f);
+    title(peakReductionTitle, "PEAK REDUCTION", 15.0f);
     title(modeTitle, "MODE", 12.0f);
     title(stereoTitle, "STEREO", 12.0f);
     title(meterTitle, "METER", 12.0f);
+    title(analysisTitle, "ANALYSIS", 12.0f);
     title(oversamplingTitle, "OVERSAMPLING", 12.0f);
     title(oversamplingStatus, {}, 11.5f);
+
+    for (auto* label : {&modeTitle, &stereoTitle, &meterTitle, &analysisTitle})
+        label->setJustificationType(juce::Justification::centredLeft);
+
+    oversamplingTitle.setJustificationType(juce::Justification::centredRight);
     oversamplingStatus.setTitle("Oversampling status");
     oversamplingStatus.setFont(font(11.5f));
     oversamplingStatus.setColour(juce::Label::textColourId, LevelerLook::brass);
     oversamplingStatus.setJustificationType(juce::Justification::centredRight);
     oversamplingStatus.setMinimumHorizontalScale(1.0f);
 
-    for (auto* one : std::initializer_list<juce::Component*>{&meter, &mode, &stereo, &meterChoice, &oversampling})
+    for (auto* one : std::initializer_list<juce::Component*>{&meter, &mode, &stereo, &meterChoice, &harmonicsButton, &historyButton, &oversampling, &analysis})
         content.addAndMakeVisible(one);
 
     stereo.setEnabled(p.getMainBusNumInputChannels() > 1); // nothing to link on a mono track
 
+    const auto opens = [this](PanelButton& button, Page page, const juce::String& name, const juce::String& help)
+    {
+        button.setTitle(name);
+        button.setTooltip(help + " Press again to close.");
+        button.onClick = [this, page] { showPage(analysis.getPage() == page ? Page::Closed : page); };
+    };
+    opens(harmonicsButton, Page::Harmonics, "Analysis: Harmonics",
+          "What the photocell and the valves add to the sound (amber), next to the same signal without it (grey).");
+    opens(historyButton, Page::GainReduction, "Analysis: Gain reduction over time",
+          "The last 10 seconds of gain reduction, over the input's level.");
+
     setResizable(true, true);
-    setResizeLimits(baseWidth * 3 / 4, baseHeight * 3 / 4, baseWidth * 5 / 2, baseHeight * 5 / 2);
-    getConstrainer()->setFixedAspectRatio(static_cast<double>(baseWidth) / baseHeight);
     setSize(baseWidth, baseHeight);
+    setResizeLimits(baseWidth * 3 / 4, baseHeight * 3 / 4, baseWidth * 5 / 2, baseHeight * 5 / 2);
+    showPage(static_cast<Page>(std::clamp(p.panelPage.load(), -1, 1)));
     update();
     startTimerHz(30);
+}
+
+void EburklangLevelerEditor::showPage(Page page)
+{
+    const float scale = contentScale();
+    analysis.show(page);
+    plugin.panelPage.store(static_cast<int>(page));
+    harmonicsButton.setToggleState(page == Page::Harmonics, juce::dontSendNotification);
+    historyButton.setToggleState(page == Page::GainReduction, juce::dontSendNotification);
+
+    // Not by setResizeLimits(), which would also resize: the host is to be asked once.
+    const int height = contentHeight();
+    getConstrainer()->setFixedAspectRatio(static_cast<double>(baseWidth) / height);
+    getConstrainer()->setSizeLimits(baseWidth * 3 / 4, height * 3 / 4, baseWidth * 5 / 2, height * 5 / 2);
+    setSize(juce::roundToInt(scale * baseWidth), juce::roundToInt(scale * static_cast<float>(height)));
+    resized(); // the size may be the same, and a host may refuse another
+    repaint();
+}
+
+float EburklangLevelerEditor::contentScale() const noexcept
+{
+    return std::min(static_cast<float>(getWidth()) / baseWidth, static_cast<float>(getHeight()) / static_cast<float>(contentHeight()));
 }
 
 void EburklangLevelerEditor::update()
@@ -372,35 +493,53 @@ EburklangLevelerEditor::~EburklangLevelerEditor()
 
 void EburklangLevelerEditor::paint(juce::Graphics& g)
 {
-    const float scale = static_cast<float>(getWidth()) / baseWidth;
-    g.fillAll(LevelerLook::panel);
-    g.addTransform(juce::AffineTransform::scale(scale));
-    g.setColour(LevelerLook::panelEdge);
-    g.fillRect(0, 0, baseWidth, 40);
-    g.setColour(LevelerLook::ink);
-    g.setFont(font(19.0f, true).withExtraKerningFactor(0.06f));
-    g.drawText("EBURKLANG LEVELER", 20, 0, 320, 40, juce::Justification::centredLeft, false);
+    g.fillAll(juce::Colour(0xff141a18));
+    g.addTransform(content.getTransform());
+    const juce::Rectangle<float> front{baseWidth, baseHeight};
+    look.getPictures().draw(g, Pictures::front, front, front);
+
+    if (analysis.getPage() != Page::Closed)
+    {
+        const juce::Rectangle<float> drawer{baseWidth, layout::drawerHeight};
+        look.getPictures().draw(g, Pictures::drawer, drawer.translated(0.0f, baseHeight), drawer);
+    }
+
+    g.setFont(font(15.5f, true).withExtraKerningFactor(0.10f));
+    engrave(g, "EBURKLANG LEVELER", layout::badge.toFloat().translated(0.0f, -0.6f));
 }
 
 void EburklangLevelerEditor::resized()
 {
-    content.setBounds(0, 0, baseWidth, baseHeight);
-    content.setTransform(juce::AffineTransform::scale(static_cast<float>(getWidth()) / baseWidth));
+    // Centred, should a host insist on another shape.
+    const float scale = contentScale();
+    content.setBounds(0, 0, baseWidth, openHeight);
+    content.setTransform(juce::AffineTransform::scale(scale).translated(
+        0.5f * (static_cast<float>(getWidth()) - scale * baseWidth),
+        0.5f * (static_cast<float>(getHeight()) - scale * static_cast<float>(contentHeight()))));
 
-    oversamplingStatus.setBounds(204, 4, 246, 32);
-    oversamplingTitle.setBounds(450, 8, 100, 24);
-    oversampling.setBounds(550, 8, 150, 24);
+    oversamplingStatus.setBounds(268, 14, 226, 32);
+    oversamplingTitle.setBounds(488, 16, 106, 28);
+    oversampling.setBounds(layout::oversampling);
 
-    gainTitle.setBounds(20, 58, 180, 22);
-    gain.setBounds(20, 92, 180, 228);
-    peakReductionTitle.setBounds(520, 58, 180, 22);
-    peakReduction.setBounds(520, 92, 180, 228);
+    const auto knob = [](juce::Slider& slider, juce::Label& label, juce::Point<int> centre)
+    {
+        label.setBounds(centre.x - 90, centre.y - 128, 180, 22);
+        slider.setBounds(centre.x - 100, centre.y - 104, 200, 234); // the text box takes 26 below
+    };
+    knob(gain, gainTitle, layout::gainKnob);
+    knob(peakReduction, peakReductionTitle, layout::peakKnob);
+    meter.setBounds(layout::meter);
 
-    meter.setBounds(220, 58, 280, 164);
-    modeTitle.setBounds(220, 236, 60, 28);
-    mode.setBounds(284, 236, 216, 28);
-    stereoTitle.setBounds(220, 272, 60, 28);
-    stereo.setBounds(284, 272, 216, 28);
-    meterTitle.setBounds(220, 308, 60, 28);
-    meterChoice.setBounds(284, 308, 216, 28);
+    const auto row = [](juce::Label& label, juce::Rectangle<int> buttons)
+    { label.setBounds(layout::meter.getX(), buttons.getY() - 1, buttons.getX() - layout::meter.getX(), buttons.getHeight()); };
+    row(modeTitle, layout::mode);
+    row(stereoTitle, layout::stereo);
+    row(meterTitle, layout::meterChoice);
+    row(analysisTitle, layout::analysis);
+    mode.setBounds(layout::mode);
+    stereo.setBounds(layout::stereo);
+    meterChoice.setBounds(layout::meterChoice);
+    harmonicsButton.setBounds(layout::analysis.withTrimmedRight(layout::analysis.getWidth() / 2));
+    historyButton.setBounds(layout::analysis.withTrimmedLeft(layout::analysis.getWidth() / 2));
+    analysis.setBounds(layout::screen);
 }
