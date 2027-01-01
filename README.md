@@ -57,7 +57,7 @@ Turn up Peak Reduction until the meter moves, then set the level with Gain. That
 ### Analysis
 
 The tab at the front's lower edge slides a drawer out beneath the plugin; another click slides it back. Click HARMONICS or GAIN REDUCTION in its title line to choose the view.
-(Version 0.2.0 has two buttons on the front instead.) It only shows: the sound is the same, bit for bit, with it open or closed.
+It only shows: the sound is the same, bit for bit, with it open or closed.
 
 - **Harmonics:** what the circuit adds (amber), next to the clean signal (grey). Clean means: the same sound, turned down just as much, by a circuit that adds nothing. Two
   parts of the circuit add something. The valves make mostly the second harmonic. The photocell follows each cycle of a low note a little, which makes mostly the third, and changes the

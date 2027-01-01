@@ -4,7 +4,7 @@
 # Eburklang Leveler: the reference model, its tests, the fitting tools, and the plugin (cmake/Plugin.cmake).
 cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum macOS version")
-project(EburklangLeveler VERSION 0.2.0 LANGUAGES C CXX)
+project(EburklangLeveler VERSION 0.2.1 LANGUAGES C CXX)
 
 # The DSP uses GNU vector types, which Microsoft's own compiler lacks: use clang-cl on Windows.
 if (MSVC AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
