@@ -27,7 +27,8 @@
     with its state. Tolerance scales how far they differ from the fitted model. A mono track and Mono run on the first.
 
     Moving controls never click: Peak Reduction, Gain, Mode, Stereo and Mono ramp over rampSeconds, and bypass
-    fades to the input, delayed by the reported latency, while the model keeps running.
+    fades to the input, delayed by the reported latency, while the model keeps running. Before the first block after
+    prepareToPlay() or reset() there is nothing to glide from: it starts at the values of that moment.
 
     Oversampling: every factor within maxProcessingRate is built in prepareToPlay(). A new choice waits
     while the transport plays, during an offline render, and in a host without a transport, which is asked
@@ -224,7 +225,7 @@ private:
     Controls controls;
     Handoff handoff;
     float lastPeakReduction = -1.0f; ///< the dial position controls.sidechainGain was worked out for
-    bool firstBlock = true;
+    bool firstBlock = true; ///< no sound yet since prepareToPlay() or a reset
 
     std::array<eburklangleveler::dsp::BlockDelay, 2> dryDelay;
     std::array<eburklangleveler::dsp::SlidingDelay, 2> presentSlide, nextSlide;

@@ -233,9 +233,14 @@ void EburklangLevelerProcessor::resetEverything() noexcept
 
     settleUnits();
     handoff.next = -1;
+
+    // The photocell works out its state at rest with the unit it has at that moment. Without oversampling that reaches the
+    // first sample, so it is always the fitted unit's, as when the plugin is new: every start then sounds the same.
+    applyUnits(current, 0.0);
     engine(current).reset();
     applyControls(current);
     activeEngine.store(current);
+    twinRunning = -1; // the clean twin starts afresh with it
     firstBlock = true;
 
     for (auto& delay : dryDelay)
@@ -433,20 +438,25 @@ void EburklangLevelerProcessor::process(juce::AudioBuffer<float>& buffer, bool b
         return;
     }
 
-    // A note counts only if no block has come since it was written: then there really was a pause.
-    const auto note = idleChange.load();
+    const int numSamples = buffer.getNumSamples();
     const bool ready = engines[static_cast<std::size_t>(current)].has_value();
 
-    if (ready && note != 0 && (note >> 8) == processCalls.load(std::memory_order_relaxed))
-        changeAtOnce(static_cast<int>(note & 0xff) - 1);
-
-    processCalls.fetch_add(1);
-    const int numSamples = buffer.getNumSamples();
-
+    // Hosts also call without samples, to hand over parameters. That isn't a block: a state that comes next is still
+    // one from before the first sound.
     if (numSamples == 0 || !ready)
         return;
 
-    if (resetPending.load(std::memory_order_relaxed))
+    // A note counts only if no block has come since it was written: then there really was a pause.
+    const auto note = idleChange.load();
+
+    if (note != 0 && (note >> 8) == processCalls.load(std::memory_order_relaxed))
+        changeAtOnce(static_cast<int>(note & 0xff) - 1);
+
+    processCalls.fetch_add(1);
+
+    // Before the first block there is nothing to glide from. Hosts prepare the plugin and then load the project or set
+    // its controls, so start at the values of now, not at those of prepareToPlay().
+    if (firstBlock || resetPending.load(std::memory_order_relaxed))
         resetEverything();
 
     bool stopped = false, transportKnown = false;
@@ -480,13 +490,7 @@ void EburklangLevelerProcessor::process(juce::AudioBuffer<float>& buffer, bool b
     controls.bypassAmount.setTargetValue(bypassed ? 1.0f : 0.0f);
 
     if (firstBlock)
-    {
         controls.bypassAmount.setCurrentAndTargetValue(controls.bypassAmount.getTargetValue());
-
-        // A project's units may have come after prepareToPlay(); it has to sound the same from its first sample on.
-        settleUnits();
-        applyUnits(current, controls.spread.getCurrentValue());
-    }
 
     firstBlock = false;
 

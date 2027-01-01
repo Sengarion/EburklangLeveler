@@ -445,9 +445,7 @@ TEST_CASE("A project from before there were units sounds as it did", "[units][st
     CHECK(render(before, 1.0) == expected);
     CHECK(expected[0] == expected[1]);
 
-    // The other controls take their 20 ms to get there; the units must not add to that.
-    const auto late = render(after, 2.0);
-    CHECK(late[0] == late[1]);
+    CHECK(render(after, 1.0) == expected);
 }
 
 TEST_CASE("The same units render the same; others, and left and right, don't", "[units]")
