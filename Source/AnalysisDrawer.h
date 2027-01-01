@@ -22,7 +22,8 @@ class EburklangLevelerProcessor;
 namespace eburklangleveler::ui
 {
 /** Harmonics: live spectra of the clean signal (grey: the same, reduced as much, through a circuit that adds nothing) and of
-    what the circuit adds to it (amber: the real output minus that), dsp::CleanTwin. Before the bypass.
+    what the circuit adds to it (amber: the real output minus that), dsp::CleanTwin. Both are the mean of left and right,
+    so what is opposite in the two cancels. Before the bypass, but fully bypassed: the input, and nothing added.
 
     Level: 0 dB = a full-scale sine. Each point is the power in a 1/12-octave band around it (divided by the Hann window's
     noise bandwidth, so a sine reads its own level); where the band is narrower than an FFT bin, the bin power is
@@ -67,8 +68,8 @@ private:
     juce::Image grid; ///< background, legends and grid, drawn once per size
 };
 
-/** Gain Reduction: the last 10 seconds of gain reduction (from the top, amber; per channel when
-    they are separate) over the input's peak level (from the bottom, grey), scrolling. The GR
+/** Gain Reduction: the last 10 seconds of gain reduction (from the top; left amber, right blue, one
+    line in Mono) over the input's peak level (from the bottom, grey), scrolling. The GR
     scale grows to 12, 24 or 48 dB when the window holds more. */
 class GainReductionView final : public juce::Component, private juce::Timer
 {
@@ -88,6 +89,11 @@ public:
     static float rangeFor(float maxGrDb, float currentRange) noexcept;
 
     float getRangeDb() const noexcept { return rangeDb; }
+    int getChannelsShown() const noexcept { return channelsShown; }
+
+    /** The readout: the newest and the largest reduction shown, of the channel that has more. */
+    float getLatestDb() const noexcept { return latestDb; }
+    float getLargestDb() const noexcept { return largestDb; }
 
 private:
     void timerCallback() override;
@@ -98,7 +104,8 @@ private:
     std::vector<eburklangleveler::dsp::GainReductionHistory::Entry> entries;
     float rangeDb = 12.0f;
     float rangeShown = -1.0f; ///< the range the grid image was drawn for
-    int channelsShown = 1;    ///< 1, or 2 when they are separate
+    int channelsShown = 1;    ///< 2 in stereo, 1 in Mono and on a mono track
+    float latestDb = 0.0f, largestDb = 0.0f;
     juce::Image grid;
 };
 

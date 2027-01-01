@@ -174,6 +174,186 @@ TEST_CASE("The history agrees with the meter; channels apart when separate; noth
     CHECK_THAT(resting.inputPeak, WithinAbs(0.5, 0.01));
 }
 
+namespace
+{
+void give(EburklangLevelerProcessor& p, int first, int second) // these units (1 to 25), as a saved project would
+{
+    juce::MemoryBlock block;
+    p.getStateInformation(block);
+    const auto xml = juce::AudioProcessor::getXmlFromBinary(block.getData(), static_cast<int>(block.getSize()));
+    xml->setAttribute("unitA", first);
+    xml->setAttribute("unitB", second);
+    juce::AudioProcessor::copyXmlToBinary(*xml, block);
+    REQUIRE(p.restoreState(block.getData(), static_cast<int>(block.getSize())));
+}
+} // namespace
+
+TEST_CASE("Linked: the history shows both channels, whichever is reduced more", "[analysis][history]")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    juce::AudioBuffer<float> buffer(2, 480);
+    std::array<std::array<float, 2>, 2> most{};
+    std::array<float, 2> shown{};
+
+    for (std::size_t swapped = 0; swapped < 2; ++swapped) // units 11 (the most sensitive) and 15 (the least) after silence
+    {
+        EburklangLevelerProcessor p;
+        set(p, params::peakReduction, 100.0f);
+        give(p, swapped ? 15 : 11, swapped ? 11 : 15);
+        p.prepareToPlay(48000.0, 480);
+        EburklangLevelerEditor editor(p);
+        auto& view = editor.getDrawer().getGainReduction();
+        int position = 0;
+
+        for (int block = 0; block < 10; ++block) // the first 100 ms
+            play(p, buffer, position, 200.0, 0.5f, 0.5f, 48000.0);
+
+        std::array<dsp::GainReductionHistory::Entry, 20> entries;
+        REQUIRE(p.getHistory().readLatest(entries.data(), 20) == 20);
+
+        for (const auto& entry : entries)
+            for (std::size_t ch = 0; ch < 2; ++ch)
+                most[swapped][ch] = std::max(most[swapped][ch], entry.grDb[ch]);
+
+        view.updateNow();
+        CHECK(view.getChannelsShown() == 2);
+        shown[swapped] = view.getLargestDb();
+        CHECK(juce::exactlyEqual(shown[swapped], std::max(most[swapped][0], most[swapped][1])));
+        CHECK(juce::exactlyEqual(view.getLatestDb(), std::max(entries.back().grDb[0], entries.back().grDb[1])));
+    }
+
+    CAPTURE(most[0][0], most[0][1]);
+    CHECK(most[0][0] > most[0][1] + 0.2f);
+    CHECK_THAT(most[1][1], WithinAbs(most[0][0], 1e-4)); // swapped units swap the traces ...
+    CHECK_THAT(most[1][0], WithinAbs(most[0][1], 1e-4));
+    CHECK_THAT(shown[1], WithinAbs(shown[0], 1e-4)); // ... and the largest value shown stays
+}
+
+TEST_CASE("The history's two traces through Tolerance, unlike channels, Mono, Dual-Mono, bypass and a closed drawer", "[analysis][history]")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    EburklangLevelerProcessor p;
+    set(p, params::peakReduction, 70.0f);
+    give(p, 11, 15);
+    p.prepareToPlay(48000.0, 480);
+    juce::AudioBuffer<float> buffer(2, 480);
+    EburklangLevelerEditor editor(p);
+    auto& drawer = editor.getDrawer();
+    drawer.setPage(1);
+    drawer.setOpen(true, false);
+    auto& view = drawer.getGainReduction();
+    int position = 0;
+    const auto go = [&](double seconds, float left, float right, bool bypassed = false)
+    {
+        for (int block = 0; block < juce::roundToInt(100.0 * seconds); ++block)
+            play(p, buffer, position, 200.0, left, right, 48000.0, bypassed);
+
+        view.updateNow();
+        dsp::GainReductionHistory::Entry entry;
+        REQUIRE(p.getHistory().readLatest(&entry, 1) == 1);
+        return entry;
+    };
+
+    auto now = go(1.0, 0.5f, 0.5f);
+    CHECK(view.getChannelsShown() == 2);
+    CHECK(now.grDb[0] > now.grDb[1] + 0.1f);
+
+    set(p, params::tolerance, 0.0f); // the same sound through the same unit
+    now = go(20.0, 0.5f, 0.5f);
+    CHECK_THAT(now.grDb[0], WithinAbs(now.grDb[1], 0.01));
+    CHECK(view.getChannelsShown() == 2);
+
+    now = go(1.0, 0.1f, 0.7f);
+    CHECK(juce::exactlyEqual(view.getLatestDb(), std::max(now.grDb[0], now.grDb[1])));
+
+    set(p, params::mono, 1.0f);
+    now = go(1.0, 0.1f, 0.7f);
+    CHECK(juce::exactlyEqual(now.grDb[0], now.grDb[1]));
+    CHECK(view.getChannelsShown() == 2); // the last seconds had two
+    go(11.0, 0.1f, 0.7f);
+    CHECK(view.getChannelsShown() == 1);
+
+    set(p, params::mono, 0.0f);
+    set(p, params::stereo, 1.0f);
+    drawer.setOpen(false, false); // the history goes on
+    now = go(1.0, 0.0f, 0.7f);
+    drawer.setOpen(true, false);
+    CHECK(view.getChannelsShown() == 2);
+    CHECK(now.grDb[1] > now.grDb[0] + 1.0f);
+    CHECK(juce::exactlyEqual(view.getLatestDb(), now.grDb[1]));
+
+    now = go(1.0, 0.5f, 0.5f, true);
+    CHECK(juce::exactlyEqual(now.grDb[0], 0.0f));
+    CHECK(juce::exactlyEqual(now.grDb[1], 0.0f));
+    CHECK(juce::exactlyEqual(view.getLatestDb(), 0.0f));
+}
+
+TEST_CASE("Linked at Tolerance 0, unlike channels still part at an onset: the cell's bend follows its own voltage", "[analysis][history]")
+{
+    FittedProcessor p;
+    set(p, params::peakReduction, 70.0f);
+    p.prepareToPlay(48000.0, 480);
+    juce::AudioBuffer<float> buffer(2, 480);
+    int position = 0;
+
+    for (int block = 0; block < 10; ++block)
+        play(p, buffer, position, 200.0, 0.0f, 0.7f, 48000.0);
+
+    std::array<dsp::GainReductionHistory::Entry, 20> entries;
+    REQUIRE(p.getHistory().readLatest(entries.data(), 20) == 20);
+    float apart = 0.0f;
+
+    for (const auto& entry : entries)
+        apart = std::max(apart, entry.grDb[1] - entry.grDb[0]);
+
+    CHECK(apart > 0.2f);
+    CHECK(apart < 1.5f);
+}
+
+TEST_CASE("The harmonics are the mean of both channels; fully bypassed, the input and nothing added", "[analysis]")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    struct Shown
+    {
+        float tone, second, third;
+    };
+    const auto look = [](float left, float right, bool bypassed = false)
+    {
+        FittedProcessor p;
+        set(p, params::peakReduction, 50.0f);
+        set(p, params::stereo, 1.0f); // linked, opposite channels would cancel in the light as well
+        p.prepareToPlay(48000.0, 512);
+        EburklangLevelerEditor editor(p);
+        editor.getDrawer().setOpen(true, false);
+        juce::AudioBuffer<float> buffer(2, 512);
+
+        for (int position = 0; position < 72000;)
+            play(p, buffer, position, 200.0, left, right, 48000.0, bypassed);
+
+        auto& view = editor.getDrawer().getHarmonics();
+        view.updateNow();
+        return Shown{near(view.getCleanDb(), 200.0), near(view.getAddedDb(), 400.0), near(view.getAddedDb(), 600.0)};
+    };
+
+    const auto same = look(0.5f, 0.5f), left = look(0.5f, 0.0f), opposite = look(0.5f, -0.5f), bypassed = look(0.5f, 0.5f, true),
+               leftBypassed = look(0.5f, 0.0f, true);
+    CAPTURE(same.tone, same.second, same.third, opposite.tone, opposite.second, opposite.third);
+    REQUIRE((same.second > -80.0f && same.third > -80.0f));
+    CHECK_THAT(left.tone, WithinAbs(same.tone - 6.02, 0.05));
+    CHECK_THAT(left.second, WithinAbs(same.second - 6.02, 0.05));
+    CHECK_THAT(left.third, WithinAbs(same.third - 6.02, 0.05));
+
+    // Upside down, the tone and its odd harmonics are upside down too and cancel; the even ones aren't and stay.
+    CHECK(opposite.tone < -95.0f);
+    CHECK(opposite.third < -95.0f);
+    CHECK_THAT(opposite.second, WithinAbs(same.second, 0.1));
+
+    CHECK_THAT(bypassed.tone, WithinAbs(-6.02, 1.5)); // between two bins a tone reads up to 1.4 dB low
+    CHECK_THAT(leftBypassed.tone, WithinAbs(bypassed.tone - 6.02, 0.05));
+    CHECK(bypassed.second < -100.0f);
+    CHECK(bypassed.third < -100.0f);
+}
+
 TEST_CASE("The tab opens the drawer beneath the front; the title line picks the view; both are remembered", "[analysis]")
 {
     const juce::ScopedJuceInitialiser_GUI gui;

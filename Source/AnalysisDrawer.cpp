@@ -50,6 +50,16 @@ struct LegendWriter
 
         x -= 16.0f;
     }
+
+    /** Text without a colour of its own. */
+    void note(const juce::String& text)
+    {
+        const float width = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), text) + 4.0f;
+        x -= width;
+        g.setColour(legendDim);
+        g.drawText(text, juce::Rectangle<float>(x, 6.0f, width, 16.0f), juce::Justification::centredRight, false);
+        x -= 16.0f;
+    }
 };
 
 juce::String hzLabel(double hz)
@@ -266,6 +276,9 @@ void HarmonicsView::paint(juce::Graphics& g)
         keys.key("added by the circuit", amber);
         keys.key("clean", greyLine);
 
+        if (processor.getMainBusNumInputChannels() > 1)
+            keys.note("MID (L+R)/2");
+
         // Grid: every 20 dB; decades and their 2 and 5 steps.
         gg.setFont(legendFont(8.5f, false));
 
@@ -402,10 +415,12 @@ void GainReductionView::read()
     entries.resize(static_cast<std::size_t>(n));
     history.readLatest(entries.data(), n);
 
-    const auto* const stereo = processor.getValueTreeState().getRawParameterValue(params::stereo);
     const auto* const mono = processor.getValueTreeState().getRawParameterValue(params::mono);
-    const int channels = processor.getMainBusNumInputChannels() > 1 && mono->load(std::memory_order_relaxed) < 0.5f &&
-                                 juce::roundToInt(stereo->load(std::memory_order_relaxed)) == static_cast<int>(params::Stereo::DualMono)
+    // Linked channels differ too: each has its own unit, and the photocell's bend follows its own voltage. In Mono they
+    // are one, as soon as what came before has left the window.
+    const auto apart = [](const auto& entry) { return std::abs(entry.grDb[0] - entry.grDb[1]) > 0.05f; };
+    const int channels = processor.getMainBusNumInputChannels() > 1 &&
+                                 (mono->load(std::memory_order_relaxed) < 0.5f || std::any_of(entries.begin(), entries.end(), apart))
                              ? 2
                              : 1;
 
@@ -413,13 +428,14 @@ void GainReductionView::read()
         grid = {};
 
     channelsShown = channels;
-    float largest = 0.0f;
+    const auto most = [this](const auto& entry) { return channelsShown > 1 ? std::max(entry.grDb[0], entry.grDb[1]) : entry.grDb[0]; };
+    latestDb = most(entries.back());
+    largestDb = 0.0f;
 
     for (const auto& entry : entries)
-        for (int ch = 0; ch < channelsShown; ++ch)
-            largest = std::max(largest, entry.grDb[ch]);
+        largestDb = std::max(largestDb, most(entry));
 
-    rangeDb = rangeFor(largest, rangeDb);
+    rangeDb = rangeFor(largestDb, rangeDb);
 }
 
 juce::Rectangle<float> GainReductionView::plotArea() const
@@ -494,22 +510,12 @@ void GainReductionView::paint(juce::Graphics& g)
 
     g.drawImage(grid, getLocalBounds().toFloat());
 
-    // The readout: the latest GR and the largest in the window.
-    if (!entries.empty())
+    // The readout: the latest GR and the largest in the window, of the channel that has more.
     {
-        float now = 0.0f, largest = 0.0f;
-
-        for (int ch = 0; ch < channelsShown; ++ch)
-            now = std::max(now, entries.back().grDb[ch]);
-
-        for (const auto& entry : entries)
-            for (int ch = 0; ch < channelsShown; ++ch)
-                largest = std::max(largest, entry.grDb[ch]);
-
         g.setFont(legendFont(9.5f, false));
         g.setColour(legendDim);
-        const auto text = "now " + juce::String(-now, 1) + " dB   max " +
-                          juce::String(-largest, 1) + " dB";
+        const auto text = "now " + juce::String(-latestDb, 1) + " dB   max " +
+                          juce::String(-largestDb, 1) + " dB";
         g.drawText(text.replace("-0.0", "0.0"),
                    juce::Rectangle<float>(r.getX() + 262.0f, 6.0f, 220.0f, 16.0f),
                    juce::Justification::centredLeft, false);
@@ -599,8 +605,9 @@ AnalysisDrawer::AnalysisDrawer(EburklangLevelerProcessor& owner, Pictures& pictu
     addAndMakeVisible(body);
     body.addChildComponent(harmonics);
     body.addChildComponent(gainReduction);
-    harmonicsName.setTooltip("What the photocell and the valves add (amber), next to the same signal, reduced as much, without it (grey).");
-    gainReductionName.setTooltip("The last 10 seconds of gain reduction, over the input's level; left and right apart in Dual-Mono.");
+    harmonicsName.setTooltip("What the photocell and the valves add (amber), next to the same signal, reduced as much, without it (grey). In stereo both are the "
+                             "mean of left and right, where opposite parts cancel.");
+    gainReductionName.setTooltip("The last 10 seconds of gain reduction, over the input's level; left and right apart, except in Mono.");
 
     for (int i = 0; i < 2; ++i)
     {
