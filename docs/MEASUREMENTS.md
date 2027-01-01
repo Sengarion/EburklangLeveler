@@ -139,7 +139,7 @@ Eburklang Opto's 0.82 dB belongs to another unit, another dataset half and anoth
 
 From `leveler-synthetic`, 1 kHz.
 
-- **Local ratio**, Compress: rises to about 4.4 to 1. Limit: to between 5 and 13 to 1, more at higher Peak Reduction. Both fall again at very high drive, where the driver limit
+- **Local ratio** (recalculated for 0.3.0, settled, -45 to -3 dBFS in 1 dB steps, Peak Reduction 3 to 10), Compress: rises to about 4.5 to 1. Limit: to between 5 and 16 to 1, more at higher Peak Reduction. Both fall again at very high drive, where the driver limit
   takes over.
 - **Bursts** at Peak Reduction 7, -15 dBFS: 2.2 dB of reduction after 1 ms, 7.0 after 3 ms, 10.0 after 10 ms, 13.4 after 100 ms. Half
   recovery 15 ms after 3 and 10 ms bursts, 40 to 60 ms after 0.1 s or more. Left 1 / 3 / 5 / 10 s after a long burst: 0.9 / 0.27 / 0.14 / 0.05 dB.
