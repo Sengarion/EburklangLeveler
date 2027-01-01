@@ -5,6 +5,7 @@
 
 #include "Parameters.h"
 #include "PluginEditor.h"
+#include "UnitPool.h"
 
 #include <algorithm>
 #include <array>
@@ -33,6 +34,14 @@ dsp::Pair oneUnit(dsp::Pair x, double amount) noexcept
 }
 
 constexpr int oversamplingChoiceCount = 3;
+
+/** The state's own entries for the two units. Saved projects have them: never change. */
+constexpr std::array<const char*, 2> unitAttributes{"unitA", "unitB"};
+
+double toleranceOf(const std::atomic<float>* value) noexcept
+{
+    return std::clamp(static_cast<double>(value->load(std::memory_order_relaxed)) / 100.0, 0.0, 1.0);
+}
 } // namespace
 
 EburklangLevelerProcessor::EburklangLevelerProcessor()
@@ -46,13 +55,36 @@ EburklangLevelerProcessor::EburklangLevelerProcessor()
     modeValue = state.getRawParameterValue(params::mode);
     stereoValue = state.getRawParameterValue(params::stereo);
     monoValue = state.getRawParameterValue(params::mono);
+    toleranceValue = state.getRawParameterValue(params::tolerance);
     oversamplingValue = state.getRawParameterValue(params::oversampling);
+    setUnits(UnitPool::get().draw());
     startTimerHz(ticksPerSecond);
 }
 
 EburklangLevelerProcessor::~EburklangLevelerProcessor()
 {
     stopTimer();
+    UnitPool::get().release(getUnits());
+}
+
+dsp::UnitPair EburklangLevelerProcessor::getUnits() const noexcept
+{
+    const int both = unitPair.load();
+    return {both & 0xff, both >> 8};
+}
+
+void EburklangLevelerProcessor::setUnits(dsp::UnitPair pair) noexcept
+{
+    unitPair.store(pair.first | (pair.second << 8));
+}
+
+void EburklangLevelerProcessor::redrawUnits()
+{
+    // The old pair is still held, so the new one is two others.
+    const auto old = getUnits();
+    setUnits(UnitPool::get().draw());
+    UnitPool::get().release(old);
+    updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true)); // the project has something to save
 }
 
 int EburklangLevelerProcessor::engineFor(double sampleRate, int choice) noexcept
@@ -159,6 +191,7 @@ void EburklangLevelerProcessor::prepareToPlay(double sampleRate, int maximumBloc
             ramp->reset(sampleRate, rampSeconds);
 
         controls.bypassAmount.reset(sampleRate, rampSeconds);
+        controls.spread.reset(sampleRate, unitRampSeconds);
         handoff.warm = std::max(1, juce::roundToInt(warmSeconds * sampleRate));
         handoff.fade = std::max(1, juce::roundToInt(fadeSeconds * sampleRate));
         handoff.slide = std::max(1, juce::roundToInt(slideSeconds * sampleRate));
@@ -201,6 +234,7 @@ void EburklangLevelerProcessor::resetEverything() noexcept
     for (auto* ramp : {&controls.sidechainGain, &controls.audioGain, &controls.limitOhms, &controls.link, &controls.mono})
         ramp->setCurrentAndTargetValue(ramp->getTargetValue());
 
+    settleUnits();
     handoff.next = -1;
     engine(current).reset();
     applyControls(current);
@@ -346,8 +380,28 @@ void EburklangLevelerProcessor::setTargets() noexcept
     controls.limitOhms.setTargetValue(choiceOf(modeValue, 2) == static_cast<int>(params::Mode::Limit)
                                  ? dsp::FittedConstants::limitOhms
                                  : 0.0);
-    controls.link.setTargetValue(choiceOf(stereoValue, 2) == static_cast<int>(params::Stereo::Linked) ? 1.0 : 0.0);
-    controls.mono.setTargetValue(monoValue->load(std::memory_order_relaxed) > 0.5f ? 1.0 : 0.0);
+    // One unit works alone: a second one, unheard, would still pull at it through the link.
+    const bool alone = monoValue->load(std::memory_order_relaxed) > 0.5f || getMainBusNumInputChannels() < 2;
+    controls.link.setTargetValue(!alone && choiceOf(stereoValue, 2) == static_cast<int>(params::Stereo::Linked) ? 1.0 : 0.0);
+    controls.mono.setTargetValue(alone ? 1.0 : 0.0);
+
+    const auto wanted = getUnits();
+
+    if (controls.spread.getCurrentValue() <= 0.0)
+        units = wanted;
+
+    controls.spread.setTargetValue(units == wanted ? toleranceOf(toleranceValue) : 0.0);
+}
+
+void EburklangLevelerProcessor::settleUnits() noexcept
+{
+    units = getUnits();
+    controls.spread.setCurrentAndTargetValue(toleranceOf(toleranceValue));
+}
+
+void EburklangLevelerProcessor::applyUnits(int index, double spread) noexcept
+{
+    engine(index).setUnits(dsp::unitCharacter(units.first, spread), dsp::unitCharacter(units.second, spread));
 }
 
 void EburklangLevelerProcessor::applyControls(int index) noexcept
@@ -357,6 +411,7 @@ void EburklangLevelerProcessor::applyControls(int index) noexcept
     model.setGain(controls.audioGain.getCurrentValue());
     model.setLimitResistance(controls.limitOhms.getCurrentValue());
     model.setLink(controls.link.getCurrentValue());
+    applyUnits(index, controls.spread.getCurrentValue());
 }
 
 void EburklangLevelerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -428,7 +483,13 @@ void EburklangLevelerProcessor::process(juce::AudioBuffer<float>& buffer, bool b
     controls.bypassAmount.setTargetValue(bypassed ? 1.0f : 0.0f);
 
     if (firstBlock)
+    {
         controls.bypassAmount.setCurrentAndTargetValue(controls.bypassAmount.getTargetValue());
+
+        // A project's units may have come after prepareToPlay(); it has to sound the same from its first sample on.
+        settleUnits();
+        applyUnits(current, controls.spread.getCurrentValue());
+    }
 
     firstBlock = false;
 
@@ -502,6 +563,9 @@ void EburklangLevelerProcessor::render(int index, const float* const* in, float*
 
         if (moves.link.isSmoothing())
             model.setLink(moves.link.getNextValue());
+
+        if (moves.spread.isSmoothing())
+            applyUnits(index, moves.spread.getNextValue());
 
         Pair in2{static_cast<double>(left[i]), static_cast<double>(right[i])};
         Pair wet;
@@ -670,7 +734,12 @@ juce::AudioProcessorEditor* EburklangLevelerProcessor::createEditor()
 void EburklangLevelerProcessor::getStateInformation(juce::MemoryBlock& destination)
 {
     if (const auto xml = state.copyState().createXml())
+    {
+        const auto pair = getUnits();
+        xml->setAttribute(unitAttributes[0], pair.first + 1); // 1 to 25, as the front shows them
+        xml->setAttribute(unitAttributes[1], pair.second + 1);
         copyXmlToBinary(*xml, destination);
+    }
 }
 
 bool EburklangLevelerProcessor::restoreState(const void* data, int size)
@@ -687,6 +756,23 @@ bool EburklangLevelerProcessor::restoreState(const void* data, int size)
 
     if (xml == nullptr || !xml->hasTagName(stateType))
         return false;
+
+    if (const dsp::UnitPair saved{xml->getIntAttribute(unitAttributes[0]) - 1, xml->getIntAttribute(unitAttributes[1]) - 1};
+        saved.isValid())
+    {
+        const auto old = getUnits();
+        UnitPool::get().hold(saved);
+        setUnits(saved);
+        UnitPool::get().release(old);
+    }
+
+    // Made before there were units: as it sounded then.
+    if (xml->getChildByAttribute("id", params::tolerance) == nullptr)
+    {
+        auto* const none = xml->createNewChildElement("PARAM");
+        none->setAttribute("id", params::tolerance);
+        none->setAttribute("value", 0.0);
+    }
 
     state.replaceState(juce::ValueTree::fromXml(*xml));
     updateHostDisplay(ChangeDetails().withProgramChanged(true)); // CLAP hosts then read the values again

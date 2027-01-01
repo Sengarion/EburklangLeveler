@@ -95,6 +95,9 @@ TEST_CASE("Processing allocates nothing while every control moves", "[realtime]"
         for (auto* parameter : p.getParameters())
             parameter->setValueNotifyingHost(static_cast<float>((block * 7 + parameter->getParameterIndex()) % 11) / 10.0f);
 
+        if (block % 9 == 4)
+            p.redrawUnits(); // message thread
+
         const int before = p.getActiveEngine();
         allocations = 0;
         armed = true;

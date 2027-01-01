@@ -7,6 +7,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include "FittedProcessor.h"
 #include "Parameters.h"
 #include "PluginProcessor.h"
 #include "TestPlayHead.h"
@@ -74,7 +75,7 @@ struct Host
     }
 
     eburklangleveler::test::TestPlayHead transport;
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     double rate;
     int block, made = 0, sinceTick = 0;
     bool bypassed = false;

@@ -405,7 +405,7 @@ void GainReductionView::read()
     const auto* const stereo = processor.getValueTreeState().getRawParameterValue(params::stereo);
     const auto* const mono = processor.getValueTreeState().getRawParameterValue(params::mono);
     const int channels = processor.getMainBusNumInputChannels() > 1 && mono->load(std::memory_order_relaxed) < 0.5f &&
-                                 juce::roundToInt(stereo->load(std::memory_order_relaxed)) == static_cast<int>(params::Stereo::Separate)
+                                 juce::roundToInt(stereo->load(std::memory_order_relaxed)) == static_cast<int>(params::Stereo::DualMono)
                              ? 2
                              : 1;
 
@@ -600,7 +600,7 @@ AnalysisDrawer::AnalysisDrawer(EburklangLevelerProcessor& owner, Pictures& pictu
     body.addChildComponent(harmonics);
     body.addChildComponent(gainReduction);
     harmonicsName.setTooltip("What the photocell and the valves add (amber), next to the same signal, reduced as much, without it (grey).");
-    gainReductionName.setTooltip("The last 10 seconds of gain reduction, over the input's level; left and right apart in Separate.");
+    gainReductionName.setTooltip("The last 10 seconds of gain reduction, over the input's level; left and right apart in Dual-Mono.");
 
     for (int i = 0; i < 2; ++i)
     {

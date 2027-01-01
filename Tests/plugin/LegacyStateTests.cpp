@@ -38,8 +38,9 @@ TEST_CASE("States saved by Lustre Leveler load whole", "[state][legacy]")
             CHECK_THAT(value->load(), Catch::Matchers::WithinAbs(child->getDoubleAttribute("value"), 1e-3));
             ++parameters;
         }
-        CHECK(parameters == 6); // all there were; Mono came with 0.3.0 and stays off
-        CHECK_THAT(processor.getValueTreeState().getRawParameterValue("mono")->load(), Catch::Matchers::WithinAbs(0.0, 0.0));
+        CHECK(parameters == 6); // all there were; Mono and Tolerance came with 0.3.0
+        for (const auto* id : {"mono", "tolerance"}) // both off, so that the project sounds as it did
+            CHECK_THAT(processor.getValueTreeState().getRawParameterValue(id)->load(), Catch::Matchers::WithinAbs(0.0, 0.0));
 
         // Saved again it has the same root tag, so the older version can read it too.
         juce::MemoryBlock again;

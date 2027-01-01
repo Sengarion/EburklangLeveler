@@ -7,6 +7,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include "FittedProcessor.h"
 #include "Parameters.h"
 #include "PluginEditor.h"
 #include "TestPlayHead.h"
@@ -66,7 +67,7 @@ float near(const std::array<float, eburklangleveler::ui::HarmonicsView::numPoint
 TEST_CASE("Watching the harmonics changes no sample, also while the oversampling changes", "[analysis]")
 {
     eburklangleveler::test::TestPlayHead stopped;
-    EburklangLevelerProcessor watched, plain;
+    FittedProcessor watched, plain;
     juce::AudioBuffer<float> a(2, 480), b(2, 480);
     int ahead = 0, behind = 0;
     bool same = true;
@@ -101,7 +102,7 @@ TEST_CASE("The harmonics view reads a tone's level and harmonics right", "[analy
     const juce::ScopedJuceInitialiser_GUI gui;
     const double rate = GENERATE(44100.0, 48000.0, 96000.0, 192000.0);
     CAPTURE(rate);
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     set(p, params::peakReduction, 50.0f);
     p.prepareToPlay(rate, 512);
     EburklangLevelerEditor editor(p);
@@ -139,7 +140,7 @@ TEST_CASE("The harmonics view reads a tone's level and harmonics right", "[analy
 
 TEST_CASE("The history agrees with the meter; channels apart when separate; nothing while bypassed", "[analysis]")
 {
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     set(p, params::peakReduction, 60.0f);
     set(p, params::stereo, 1.0f);
     p.prepareToPlay(48000.0, 512);
@@ -176,7 +177,7 @@ TEST_CASE("The history agrees with the meter; channels apart when separate; noth
 TEST_CASE("The tab opens the drawer beneath the front; the title line picks the view; both are remembered", "[analysis]")
 {
     const juce::ScopedJuceInitialiser_GUI gui;
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     p.prepareToPlay(48000.0, 512);
     constexpr int low = EburklangLevelerEditor::baseHeight, high = EburklangLevelerEditor::openHeight;
 
@@ -230,7 +231,7 @@ TEST_CASE("The tab opens the drawer beneath the front; the title line picks the 
 TEST_CASE("The drawer slides: the window grows first, and shrinks when it is in", "[analysis]")
 {
     const juce::ScopedJuceInitialiser_GUI gui;
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     p.prepareToPlay(48000.0, 512);
     EburklangLevelerEditor editor(p);
     auto& drawer = editor.getDrawer();
@@ -284,7 +285,7 @@ TEST_CASE("Processor load of the analysis (hidden)", "[.][load]")
     for (const int choice : {0, 1, 2})
         for (const bool wanted : {false, true})
         {
-            EburklangLevelerProcessor p;
+            FittedProcessor p;
             set(p, params::peakReduction, 60.0f);
             set(p, params::oversampling, static_cast<float>(choice));
             p.prepareToPlay(48000.0, 512);

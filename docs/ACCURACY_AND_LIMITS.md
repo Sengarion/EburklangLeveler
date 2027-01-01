@@ -22,7 +22,8 @@ second, at dial positions left out of the fit) are somewhat optimistic for the s
 - That it is indistinguishable from the hardware, or matches *every* unit. The two recorded units differ in distortion, in
   how much their slow recovery holds, and a little in treble. Their revisions and ages are unknown.
 - That SignalTrain is an independent test. It was for models A to D; model E is fitted on a part of it.
-- That the stereo link was measured. It follows from the schematic (docs/CIRCUIT.md); two equal units are assumed.
+- That the stereo link was measured. It follows from the schematic (docs/CIRCUIT.md).
+- That the 25 units are real ones, or that real ones differ by as much. They are design values around the fitted model (docs/ARCHITECTURE.md). All figures of accuracy hold at Tolerance 0.
 - That attack times, recovery beyond about 2 s, or stereo behaviour were measured. They weren't.
 - That the photocell was measured, or that the model's traps are the cell's real physics.
 - That the amplifier's distortion is calibrated in volts. See below.

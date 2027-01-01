@@ -116,17 +116,58 @@ void LevelerLook::drawRotarySlider(juce::Graphics& g, int x, int y, int width, i
     }
 }
 
+void LevelerLook::drawLit(juce::Graphics& g, const juce::Component& part, float opacity)
+{
+    const auto* const content = part.findParentComponentOfClass<juce::AudioProcessorEditor>()->getChildComponent(0);
+    pictures.draw(g, Pictures::frontLit, part.getLocalBounds().toFloat(), content->getLocalArea(&part, part.getLocalBounds()).toFloat(),
+                  opacity);
+}
+
+void LevelerLook::drawLinearSlider(juce::Graphics& g, int, int, int, int, float, float, float, juce::Slider::SliderStyle,
+                                   juce::Slider& slider)
+{
+    const auto area = slider.getLocalBounds().toFloat();
+    const auto cap = area.reduced(4.8f, 3.8f).translated(0.0f, -buttonRise);
+    const auto set = static_cast<float>(slider.valueToProportionOfLength(slider.getValue()));
+    const float edge = set <= 0.0f ? area.getX() : set >= 1.0f ? area.getRight() : cap.getX() + set * cap.getWidth();
+    const auto text = slider.getTitle().toUpperCase() + "  " + slider.getTextFromValue(slider.getValue());
+
+    const auto part = [&](juce::Rectangle<float> visible, bool lit)
+    {
+        const juce::Graphics::ScopedSaveState state(g);
+        g.reduceClipRegion(visible.toNearestIntEdges());
+
+        if (lit)
+            drawLit(g, slider, 1.0f);
+
+        g.setFont(font(12.5f, true));
+        g.setColour(lit ? juce::Colour(0xff2b1805) : ink.withAlpha(0.88f));
+        g.drawText(text, area.translated(0.0f, -buttonRise), juce::Justification::centred, false);
+    };
+    const auto middle = std::round(edge); // the two parts meet on a whole unit, so that no letter is drawn twice
+    part(area.withRight(middle), true);
+    part(area.withLeft(middle), false);
+
+    if (slider.isMouseOverOrDragging())
+    {
+        g.setColour(juce::Colours::white.withAlpha(0.07f));
+        g.fillRoundedRectangle(cap, 2.2f);
+    }
+
+    if (slider.hasKeyboardFocus(false))
+    {
+        g.setColour(ink);
+        g.drawRoundedRectangle(cap.expanded(1.0f), 3.0f, 1.4f);
+    }
+}
+
 void LevelerLook::drawButtonBackground(juce::Graphics& g, juce::Button& button, const juce::Colour&, bool over, bool down)
 {
     const auto area = button.getLocalBounds().toFloat();
     const auto cap = area.reduced(4.8f, 3.8f).translated(0.0f, -buttonRise);
 
     if (button.getToggleState()) // the unlit ones are in the front's picture
-    {
-        const auto* const content = button.findParentComponentOfClass<juce::AudioProcessorEditor>()->getChildComponent(0);
-        pictures.draw(g, Pictures::frontLit, area, content->getLocalArea(&button, button.getLocalBounds()).toFloat(),
-                      button.isEnabled() ? 1.0f : 0.35f);
-    }
+        drawLit(g, button, button.isEnabled() ? 1.0f : 0.35f);
 
     if (down || over)
     {
@@ -255,8 +296,10 @@ void VuMeter::paint(juce::Graphics& g)
 
 //==============================================================================
 ChoiceButtons::ChoiceButtons(juce::RangedAudioParameter& parameter, const juce::StringArray& captions, const juce::StringArray& help,
-                             juce::RangedAudioParameter* lastSwitch)
+                             juce::RangedAudioParameter* lastSwitch, const juce::Array<int>& buttonWidths)
+    : widths(buttonWidths)
 {
+    jassert(widths.isEmpty() || widths.size() == captions.size());
     setTitle(parameter.getName(64));
     const int choices = captions.size() - (lastSwitch != nullptr ? 1 : 0);
 
@@ -314,7 +357,10 @@ void ChoiceButtons::light()
 
 void ChoiceButtons::resized()
 {
-    for (int i = 0; i < buttons.size(); ++i)
+    for (int i = 0, x = 0; i < widths.size(); x += widths[i++])
+        buttons[i]->setBounds(x, 0, widths[i], getHeight());
+
+    for (int i = 0; widths.isEmpty() && i < buttons.size(); ++i)
         buttons[i]->setBounds(getWidth() * i / buttons.size(), 0,
                               getWidth() * (i + 1) / buttons.size() - getWidth() * i / buttons.size(), getHeight());
 }
@@ -324,19 +370,19 @@ EburklangLevelerEditor::EburklangLevelerEditor(EburklangLevelerProcessor& p)
     : AudioProcessorEditor(p), plugin(p), meter(p, look.getPictures()),
       mode(*p.getValueTreeState().getParameter(params::mode), {"COMPRESS", "LIMIT"},
            {"The gentler curve.", "Flattens the curve at heavy settings: up to a few dB more reduction."}),
-      stereo(*p.getValueTreeState().getParameter(params::stereo), {"LINKED", "SEPARATE", "MONO"},
+      stereo(*p.getValueTreeState().getParameter(params::stereo), {"LINKED", "DUAL-MONO", "MONO"},
              {"As two original units joined by their stereo link: both channels are reduced alike, by the mean of left and right. "
               "A sound on one side only counts half, and sounds of opposite polarity cancel, so very wide material is reduced less.",
-              "Each channel is reduced by its own sound only. The stereo image can shift.",
+              "Two units, each on its own: every channel is reduced by its own sound only. The stereo image can shift.",
               "One unit: the mean of left and right goes in and comes out on both sides. What is opposite in the two cancels."},
-             p.getValueTreeState().getParameter(params::mono)),
+             p.getValueTreeState().getParameter(params::mono), {layout::stereoWidths[0], layout::stereoWidths[1], layout::stereoWidths[2]}),
       meterChoice(*p.getValueTreeState().getParameter(params::meter), {"REDUCTION", "OUTPUT"},
                   {"The needle rests on 0 and falls by the reduction in dB.", "Output level: 0 is -18 dBFS."}),
       oversampling(*p.getValueTreeState().getParameter(params::oversampling), params::oversamplingChoices(),
                    {"Least processor load. Loud treble at heavy settings is a little less exact.",
                     "Recommended: distortion that folds back stays far below hearing.", "For the most demanding cases, at twice the load of 4x."}),
       drawer(p, look.getPictures()), drawerTab(drawer), peakReductionAttachment(p.getValueTreeState(), params::peakReduction, peakReduction),
-      gainAttachment(p.getValueTreeState(), params::gain, gain)
+      gainAttachment(p.getValueTreeState(), params::gain, gain), toleranceAttachment(p.getValueTreeState(), params::tolerance, tolerance)
 {
     setLookAndFeel(&look);
     addAndMakeVisible(content);
@@ -357,6 +403,15 @@ EburklangLevelerEditor::EburklangLevelerEditor(EburklangLevelerProcessor& p)
     knob(peakReduction, params::peakReduction,
          "How much the light sees of the signal: more gives more reduction. At 0 nothing is reduced.");
 
+    content.addAndMakeVisible(tolerance);
+    tolerance.setSliderStyle(juce::Slider::LinearBar);
+    tolerance.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0); // the look prints the value
+    tolerance.setDoubleClickReturnValue(true, params::toleranceDefault);
+    tolerance.setTitle(p.getValueTreeState().getParameter(params::tolerance)->getName(64));
+    tolerance.setTooltip("No two units are quite alike. This sets how much left and right, and one instance and the next, differ in light "
+                         "sensitivity, attack, release and distortion. At 0 % all are the same.");
+    tolerance.setWantsKeyboardFocus(true);
+
     const auto title = [this](juce::Label& label, const juce::String& text, float size)
     {
         label.setText(text, juce::dontSendNotification);
@@ -372,10 +427,21 @@ EburklangLevelerEditor::EburklangLevelerEditor(EburklangLevelerProcessor& p)
     title(meterTitle, "METER", 12.0f);
     title(oversamplingTitle, "OVERSAMPLING", 12.0f);
     title(oversamplingStatus, {}, 11.5f);
+    title(units, {}, 12.0f);
 
     for (auto* label : {&modeTitle, &stereoTitle, &meterTitle})
         label->setJustificationType(juce::Justification::centredLeft);
 
+    units.setJustificationType(juce::Justification::centredLeft);
+    units.setInterceptsMouseClicks(true, false); // for its tooltip
+    units.setTooltip("Which of the 25 modelled units this instance has: left / right. They are saved with the project.");
+    redraw.setTitle("Redraw the units");
+    redraw.setTooltip("Gives this instance two other units. For a copied plugin, which has the same ones as the original.");
+    redraw.onClick = [this]
+    {
+        plugin.redrawUnits();
+        update();
+    };
     oversamplingTitle.setJustificationType(juce::Justification::centredRight);
     oversamplingStatus.setTitle("Oversampling status");
     oversamplingStatus.setFont(font(11.5f));
@@ -383,7 +449,7 @@ EburklangLevelerEditor::EburklangLevelerEditor(EburklangLevelerProcessor& p)
     oversamplingStatus.setJustificationType(juce::Justification::centredRight);
     oversamplingStatus.setMinimumHorizontalScale(1.0f);
 
-    for (auto* one : std::initializer_list<juce::Component*>{&meter, &mode, &stereo, &meterChoice, &oversampling, &drawer, &drawerTab})
+    for (auto* one : std::initializer_list<juce::Component*>{&meter, &mode, &stereo, &meterChoice, &oversampling, &redraw, &drawer, &drawerTab})
         content.addAndMakeVisible(one);
 
     stereo.setEnabled(p.getMainBusNumInputChannels() > 1); // nothing to link on a mono track
@@ -422,6 +488,12 @@ void EburklangLevelerEditor::update()
 {
     meter.update();
     oversamplingStatus.setText(describe(plugin.getOversamplingStatus()), juce::dontSendNotification);
+    const auto pair = plugin.getUnits();
+    const bool one = plugin.getMainBusNumInputChannels() < 2 ||
+                     plugin.getValueTreeState().getRawParameterValue(params::mono)->load() > 0.5f;
+    units.setText(one ? "UNIT " + juce::String(pair.first + 1)
+                      : "UNITS " + juce::String(pair.first + 1) + " / " + juce::String(pair.second + 1),
+                  juce::dontSendNotification);
 }
 
 juce::String EburklangLevelerEditor::describe(const EburklangLevelerProcessor::OversamplingStatus& status)
@@ -501,6 +573,9 @@ void EburklangLevelerEditor::resized()
     mode.setBounds(layout::mode);
     stereo.setBounds(layout::stereo);
     meterChoice.setBounds(layout::meterChoice);
+    tolerance.setBounds(layout::tolerance);
+    redraw.setBounds(layout::redraw);
+    units.setBounds(2 * layout::peakKnob.x - layout::redraw.getRight() - 5, layout::redraw.getY() - 1, 97, layout::redraw.getHeight());
     drawer.setBounds(0, baseHeight, baseWidth, layout::drawerHeight);
     drawerTab.setBounds(layout::tab);
 }

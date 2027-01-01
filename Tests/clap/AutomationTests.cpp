@@ -51,7 +51,8 @@ std::vector<int> timesOf(const std::vector<Change>& changes)
     return times;
 }
 
-const std::vector<Change> settings{{0, "Peak Reduction", 0.6}, {0, "Gain", 0.4}};
+// Tolerance 0: every instance draws units of its own, and these tests compare instances.
+const std::vector<Change> settings{{0, "Peak Reduction", 0.6}, {0, "Gain", 0.4}, {0, "Tolerance", 0.0}};
 
 std::vector<Change> with(std::vector<Change> more)
 {

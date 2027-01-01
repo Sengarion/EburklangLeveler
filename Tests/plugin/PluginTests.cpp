@@ -7,6 +7,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include "FittedProcessor.h"
 #include "Parameters.h"
 #include "PluginProcessor.h"
 #include "TestPlayHead.h"
@@ -108,7 +109,7 @@ TEST_CASE("Without reduction the plugin passes a tone at its level, at the laten
     const int choice = GENERATE(0, 1, 2), channels = GENERATE(1, 2);
     CAPTURE(rate, choice, channels);
 
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     setLayout(p, channels);
     set(p, params::oversampling, static_cast<float>(choice));
     p.prepareToPlay(rate, 256);
@@ -134,7 +135,7 @@ TEST_CASE("The plugin is the reference model: same samples, whatever the block s
     const bool limit = GENERATE(false, true);
     CAPTURE(block, limit);
 
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     set(p, params::peakReduction, 60.0f);
     set(p, params::gain, 6.0f);
     set(p, params::mode, limit ? 1.0f : 0.0f);
@@ -165,9 +166,9 @@ TEST_CASE("The plugin is the reference model: same samples, whatever the block s
     CHECK(p.getGainReductionDb() > 3.0f);
 }
 
-TEST_CASE("Separate channels don't share their reduction; mono gives what a stereo channel gives", "[plugin]")
+TEST_CASE("Dual-Mono channels don't share their reduction; mono gives what a stereo channel gives", "[plugin]")
 {
-    EburklangLevelerProcessor stereo, mono;
+    FittedProcessor stereo, mono;
     setLayout(mono, 1);
 
     for (auto* p : {&stereo, &mono})
@@ -205,7 +206,7 @@ TEST_CASE("Mono: one unit hears the mean and plays on both sides, whatever came 
     };
 
     // On from the start: a mono track of the mean, on both sides.
-    EburklangLevelerProcessor one, track, same;
+    FittedProcessor one, track, same;
     prepared(one, 2, 1.0f);
     prepared(track, 1, 0.0f);
     prepared(same, 1, 1.0f);
@@ -222,14 +223,14 @@ TEST_CASE("Mono: one unit hears the mean and plays on both sides, whatever came 
     CHECK(run(same, mean, 24000, 512) == reference); // nothing to add up on a mono track
 
     // Turned on while the two units are reduced very differently: alike as soon as the ramp is over.
-    EburklangLevelerProcessor later;
+    FittedProcessor later;
     prepared(later, 2, 0.0f);
     const auto changed = run(later, [&](int ch, int i) { return ch == 0 ? left(0, i) : 0.01f * right(0, i); }, 48000, 480,
                              [&](int start) { set(later, params::mono, start >= 24000 ? 1.0f : 0.0f); });
     CHECK_FALSE(std::equal(changed[0].begin(), changed[0].begin() + 24000, changed[1].begin()));
     CHECK(std::equal(changed[0].begin() + 24960, changed[0].end(), changed[1].begin() + 24960));
 
-    EburklangLevelerProcessor bypassed;
+    FittedProcessor bypassed;
     prepared(bypassed, 2, 1.0f);
     const auto dry = run(bypassed, wide, 4800, 480, {}, true);
     const auto late = static_cast<std::size_t>(bypassed.getLatencySamples());
@@ -241,7 +242,7 @@ TEST_CASE("Mono: one unit hears the mean and plays on both sides, whatever came 
 
 TEST_CASE("Linked channels keep the stereo image", "[plugin]")
 {
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     set(p, params::peakReduction, 70.0f);
     p.prepareToPlay(48000.0, 512);
     const auto left = sine(500.0, 0.5, 48000.0), right = sine(500.0, 0.05, 48000.0);
@@ -253,7 +254,7 @@ TEST_CASE("Linked channels keep the stereo image", "[plugin]")
 
 TEST_CASE("Layouts: mono or stereo, the same in and out", "[plugin]")
 {
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     const auto allowed = [&](juce::AudioChannelSet in, juce::AudioChannelSet out)
     {
         juce::AudioProcessor::BusesLayout layout;
@@ -271,7 +272,7 @@ TEST_CASE("Layouts: mono or stereo, the same in and out", "[plugin]")
 
 TEST_CASE("Bypass is the input itself, late by the reported latency, and fades in and out", "[plugin]")
 {
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     set(p, params::peakReduction, 80.0f);
     p.prepareToPlay(48000.0, 300);
     const auto signal = sine(440.0, 0.4, 48000.0);
@@ -314,7 +315,7 @@ TEST_CASE("Moving any control during a tone makes no click", "[plugin]")
 {
     const auto* id = GENERATE(params::peakReduction, params::gain, params::mode, params::stereo, params::mono);
     CAPTURE(id);
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     set(p, params::peakReduction, 50.0f);
     p.prepareToPlay(48000.0, 480);
 
@@ -346,7 +347,7 @@ TEST_CASE("Moving any control during a tone makes no click", "[plugin]")
 
 TEST_CASE("Samples that aren't numbers never reach the output and leave nothing behind", "[plugin]")
 {
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     set(p, params::peakReduction, 60.0f);
     p.prepareToPlay(48000.0, 256);
     const auto good = sine(300.0, 0.3, 48000.0);
@@ -374,7 +375,7 @@ TEST_CASE("Oversampling waits for the transport to stop, and the reduction carri
 {
     eburklangleveler::test::TestPlayHead transport;
     transport.playing = true;
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     p.setPlayHead(&transport);
     set(p, params::peakReduction, 60.0f);
     p.prepareToPlay(48000.0, 480);
@@ -401,7 +402,7 @@ TEST_CASE("Oversampling waits for the transport to stop, and the reduction carri
 TEST_CASE("Oversampling changes from the message thread once the host has stopped calling", "[plugin]")
 {
     eburklangleveler::test::TestPlayHead transport;
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     p.setPlayHead(&transport);
     p.prepareToPlay(48000.0, 480);
     run(p, sine(400.0, 0.1, 48000.0), 480, 480);
@@ -424,7 +425,7 @@ TEST_CASE("The processing rate stays within 384 kHz", "[plugin]")
 
 TEST_CASE("Meter: the output reads its RMS in dBFS, the reduction what the model takes away", "[plugin]")
 {
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     p.prepareToPlay(48000.0, 512);
     const double level = std::sqrt(2.0) * std::pow(10.0, -18.0 / 20.0);
     run(p, sine(1000.0, level, 48000.0), 96000, 512);
@@ -439,9 +440,9 @@ TEST_CASE("Meter: the output reads its RMS in dBFS, the reduction what the model
 }
 
 //==============================================================================
-TEST_CASE("Parameters: these seven, with their ranges, defaults and texts", "[parameters]")
+TEST_CASE("Parameters: these eight, with their ranges, defaults and texts", "[parameters]")
 {
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
     REQUIRE(p.getParameters().size() == static_cast<int>(std::size(params::allIds)));
 
     for (const auto* id : params::allIds)
@@ -462,16 +463,20 @@ TEST_CASE("Parameters: these seven, with their ranges, defaults and texts", "[pa
     CHECK(mono->getCurrentValueAsText() == "Off");
     CHECK(mono->getValueForText("On") > 0.5f);
 
-    // Hosts number them in this order, and keep automation as 0 to 1: 1 has meant "Separate" since 0.1.0.
-    CHECK(p.getParameters().getLast() == mono);
+    // Hosts number them in this order, and keep automation as 0 to 1: 1 has meant two units apart since 0.1.0 ("Separate" up to 0.2.1).
+    auto* const tolerance = p.getValueTreeState().getParameter(params::tolerance);
+    CHECK(p.getParameters()[6] == mono);
+    CHECK(p.getParameters()[7] == tolerance);
+    CHECK_THAT(tolerance->getDefaultValue(), WithinAbs(1.0, 0.0));
+    CHECK(tolerance->getText(0.5f, 64) == "50 %");
     auto* const stereo = p.getValueTreeState().getParameter(params::stereo);
     stereo->setValueNotifyingHost(1.0f);
-    CHECK(stereo->getCurrentValueAsText() == "Separate");
+    CHECK(stereo->getCurrentValueAsText() == "Dual-Mono");
 }
 
 TEST_CASE("Value to text to value to text is stable for every parameter", "[parameters]")
 {
-    EburklangLevelerProcessor p;
+    FittedProcessor p;
 
     for (auto* parameter : p.getParameters())
         for (int i = 0; i <= 1000; ++i)
@@ -483,7 +488,7 @@ TEST_CASE("Value to text to value to text is stable for every parameter", "[para
 
 TEST_CASE("State comes back whole; data that isn't a state changes nothing", "[state]")
 {
-    EburklangLevelerProcessor source, target;
+    FittedProcessor source, target;
     set(source, params::peakReduction, 43.2f);
     set(source, params::gain, -7.5f);
     set(source, params::mode, 1.0f);
@@ -491,6 +496,7 @@ TEST_CASE("State comes back whole; data that isn't a state changes nothing", "[s
     set(source, params::meter, 1.0f);
     set(source, params::oversampling, 2.0f);
     set(source, params::mono, 1.0f);
+    set(source, params::tolerance, 37.0f);
     juce::MemoryBlock saved;
     source.getStateInformation(saved);
     const int size = static_cast<int>(saved.getSize());
@@ -508,13 +514,14 @@ TEST_CASE("State comes back whole; data that isn't a state changes nothing", "[s
     for (const auto* id : params::allIds)
         CHECK_THAT(get(target, id), WithinAbs(get(source, id), 1e-4));
 
-    // What a state doesn't mention goes to its default.
+    // What a state doesn't mention goes to its default, but Tolerance to 0 (UnitTests.cpp).
     juce::MemoryBlock empty;
     juce::AudioProcessor::copyXmlToBinary(juce::XmlElement(EburklangLevelerProcessor::stateType), empty);
     REQUIRE(target.restoreState(empty.getData(), static_cast<int>(empty.getSize())));
     CHECK_THAT(get(target, params::gain), WithinAbs(0.0, 1e-5));
     CHECK_THAT(get(target, params::oversampling), WithinAbs(1.0, 0.0));
     CHECK_THAT(get(target, params::mono), WithinAbs(0.0, 0.0));
+    CHECK_THAT(get(target, params::tolerance), WithinAbs(0.0, 0.0));
 }
 
 // EburklangLevelerPluginTests "[speed]": what a stereo instance costs on one core.
@@ -523,7 +530,7 @@ TEST_CASE("Speed of the whole plugin (hidden)", "[.][speed]")
     for (const int block : {32, 512})
         for (const int choice : {0, 1, 2})
         {
-            EburklangLevelerProcessor p;
+            FittedProcessor p;
             set(p, params::peakReduction, 70.0f);
             set(p, params::oversampling, static_cast<float>(choice));
             p.prepareToPlay(48000.0, block);

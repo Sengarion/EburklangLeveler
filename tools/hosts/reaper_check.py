@@ -54,7 +54,8 @@ def peak_db(x):
 def main():
     plugins, work = (pathlib.Path(a).resolve() for a in sys.argv[1:3])
     work.mkdir(parents=True, exist_ok=True)
-    settings = "Peak Reduction=0.6,Gain=0.4"
+    # Every instance draws units of its own; at Tolerance 0 they are all the same, so that renders can be compared.
+    settings = "Peak Reduction=0.6,Gain=0.4,Tolerance=0"
     jobs = []
 
     for rate in (44100, 48000, 96000, 192000):
@@ -65,10 +66,11 @@ def main():
     for fmt in ("VST3", "CLAP"):
         for rate in (44100, 48000, 96000, 192000):
             job(f"{fmt}-{rate}", fmt, rate, again=rate == 48000)
-            job(f"{fmt}-{rate}-neutral", fmt, rate, values="Peak Reduction=0")
+            job(f"{fmt}-{rate}-neutral", fmt, rate, values="Peak Reduction=0,Tolerance=0")
         job(f"{fmt}-bypass", fmt, bypass=1)
         job(f"{fmt}-sixteen", fmt, instances=16)
-        job(f"{fmt}-all", fmt, values="Peak Reduction=0.7,Gain=0.5,Mode=1,Stereo=1,Oversampling=1", again=1)
+        job(f"{fmt}-all", fmt, values="Peak Reduction=0.7,Gain=0.5,Mode=1,Stereo=1,Oversampling=1,Tolerance=0", again=1)
+        job(f"{fmt}-units", fmt, values="Peak Reduction=0.6,Gain=0.4", again=1)  # its own two, which the project has to keep
         for offset in OFFSETS:
             job(f"{fmt}-step{offset}", fmt, moves=f"Gain@{(48000 + offset) / 48000:.9f}=0.8")
 

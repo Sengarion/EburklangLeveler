@@ -34,8 +34,9 @@ METER = (250, 62, 300, 176)
 METER_FRAME = 17                     # the bezel's width
 BADGE = (34, 15, 230, 30)
 BUTTONS = [(330 + 110 * i, y, 110, 28) for y in (256, 328) for i in range(2)] + \
-          [(330, 292, 73, 28), (403, 292, 73, 28), (476, 292, 74, 28)] + \
-          [(596 + 56 * i, 16, 56, 28) for i in range(3)]
+          [(330, 292, 66, 28), (396, 292, 88, 28), (484, 292, 66, 28)] + \
+          [(596 + 56 * i, 16, 56, 28) for i in range(3)] + \
+          [(46, 354, 168, 28), (678, 354, 76, 28)]  # Tolerance, a bar that is lit as far as it is set, and REDRAW
 SCREWS = [(15, 15), (785, 15), (15, 385), (785, 385)]
 SCREEN = (26, 14, 748, 198)          # in the drawer
 TAB = (368, 381, 64, 40)             # opens the drawer; runs on below the front's edge

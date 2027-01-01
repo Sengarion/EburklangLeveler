@@ -67,7 +67,7 @@ signals** (theory, from the drawing). Consequences:
 - The two photocells are still two: with equal light they follow each other but for the voltage effect of docs/OPTICAL_MODEL.md.
 
 `ControlPath::setLink` does this. No linked pair was ever recorded for this project, so it follows from the drawing and isn't checked by measurement.
-The model assumes two equal units; the real adjustment R3 exists because they aren't.
+The valves' resistances at the common point are taken as equal. Behind it the plugin's two units differ a little (docs/ARCHITECTURE.md, "The 25 units"); the real adjustment R3 exists because real ones do.
 
 ## Input loading (a check on the attenuator)
 

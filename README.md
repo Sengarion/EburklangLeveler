@@ -49,7 +49,8 @@ Turn up Peak Reduction until the meter moves, then set the level with Gain. That
 | **Peak Reduction** (0 to 100) | How much the unit reduces. It drives the sidechain harder; there is no separate threshold or ratio |
 | **Gain** (-20 to +40 dB) | The level afterwards. It doesn't change the reduction |
 | **Compress / Limit** | Limit flattens the curve at heavy settings: up to a few dB more reduction |
-| **Linked / Separate / Mono** | See below. Linked is the default |
+| **Linked / Dual-Mono / Mono** | See below. Linked is the default |
+| **Tolerance, units, Redraw** | How much the two units differ, as real ones do. See below |
 | **Meter** | Gain reduction, or output level with 0 VU at -18 dBFS |
 | **Tab at the lower edge** | Opens the analysis: the harmonics, or the gain reduction over time. See below |
 | **Oversampling** | 4x is recommended. 2x saves processor load, 8x is for the most demanding cases |
@@ -62,21 +63,30 @@ It only shows: the sound is the same, bit for bit, with it open or closed.
 - **Harmonics:** what the circuit adds (amber), next to the clean signal (grey). Clean means: the same sound, turned down just as much, by a circuit that adds nothing. Two
   parts of the circuit add something. The valves make mostly the second harmonic. The photocell follows each cycle of a low note a little, which makes mostly the third, and changes the
   note itself by as much. Sudden starts of a reduction show up for a moment too. Below about 30 Hz the photocell's part is shown too small.
-- **Gain Reduction:** the gain reduction of the last 10 seconds over the input's level; left and right apart when Stereo is on Separate.
+- **Gain Reduction:** the gain reduction of the last 10 seconds over the input's level; left and right apart when Stereo is on Dual-Mono.
 
-### Stereo: Linked, Separate and Mono
+### Stereo: Linked, Dual-Mono and Mono
 
 A stereo track runs through two units. **Linked** joins them the way the original's schematic does: both hear the *mean* of left and right and are reduced alike,
-so the image stays where it is. This has two consequences that differ from most modern compressors:
+so the image stays where it is, but for the small differences below. This has two consequences that differ from most modern compressors:
 
 - A sound on **one side only** counts half, so it is reduced less than the same sound in the middle.
 - Sounds of **opposite polarity cancel**. Very wide material, or a track with one channel inverted, may hardly be reduced at all, however loud it is.
 
-If a wide track doesn't react as it should, choose **Separate**: each channel then follows its own level, and the image can move a little.
+If a wide track doesn't react as it should, choose **Dual-Mono** (called Separate up to 0.2.1): each channel then follows its own level, and the image can move a little.
 
 **Mono** is one unit: it hears the mean of left and right, and both sides play the same. Sounds of opposite polarity cancel here too, and then they are gone. Bypass stays stereo.
 
-The two units are exactly alike. Real ones never are, but how much two of them differ hasn't been measured here.
+### No two units are alike
+
+Every new instance draws two of 25 modelled units, one for the left and one for the right; Mono and mono tracks use the first. They differ a little in light sensitivity, attack, release and distortion, never
+in level while nothing is reduced. Their numbers stand at the lower right and are saved with the project, which therefore always sounds the same.
+
+- **Tolerance** sets how far they differ. At 100 % two units are 0.1 to 0.2 dB of gain reduction apart on average, at most about 0.5 dB, and for a moment up to 1.2 dB (at the first sound after silence up to 2.6 dB). At 0 % all are the same.
+- **Redraw** gives an instance two others. A copied plugin keeps the original's units until you do.
+- Projects made before there were units open at 0 % and sound as they did.
+
+The differences are design values, not measurements: how much real units usually differ isn't known here. On a linked stereo track they can move the image a little; set Tolerance to 0 % if it mustn't.
 
 ### Automation: VST3 or CLAP
 

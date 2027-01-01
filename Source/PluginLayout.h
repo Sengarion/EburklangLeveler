@@ -17,7 +17,8 @@ inline const juce::Point<int> gainKnob{130, 216}, peakKnob{670, 216};
 inline const juce::Rectangle<int> meter{250, 62, 300, 176}, badge{34, 15, 230, 30};
 inline constexpr int meterFrame = 17;
 inline const juce::Rectangle<int> mode{330, 256, 220, 28}, stereo{330, 292, 220, 28}, meterChoice{330, 328, 220, 28},
-    oversampling{596, 16, 168, 28};
+    oversampling{596, 16, 168, 28}, tolerance{46, 354, 168, 28}, redraw{678, 354, 76, 28};
+inline constexpr int stereoWidths[] = {66, 88, 66}; ///< the other rows' buttons are equally wide
 inline const juce::Rectangle<int> screen{26, 14, 748, 198}; ///< in the drawer
 inline const juce::Rectangle<int> tab{368, 381, 64, 19};
 

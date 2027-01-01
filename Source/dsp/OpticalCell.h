@@ -328,7 +328,25 @@ struct TrappingCell
         }
 
         quickStep = onePole(p.quickSeconds, sampleRate);
+        fitted.taken = taken;
+        fitted.bound = p.bound;
+
+        for (int j = 0; j <= slowTraps; ++j)
+            fitted.capacity[j] = capacity[j];
+
         reset();
+    }
+
+    /** For a unit of its own (UnitVariations.h), at any sample: factors on tau, on B and on the traps' number. They
+        don't move the settled conductance. tau is so many samples long that dividing the step by a factor is the same as
+        multiplying the time by it. The deep trap stays as it is. */
+    void setUnit(T cellTime, T onset, T trapDensity) noexcept
+    {
+        taken = fitted.taken / cellTime;
+        p.bound = fitted.bound * onset;
+
+        for (int j = 0; j <= slowTraps; ++j)
+            capacity[j] = fitted.capacity[j] * trapDensity;
     }
 
     void reset() noexcept
@@ -413,5 +431,11 @@ struct TrappingCell
     T taken{}, gain{}, quickStep{};
     T capacity[traps]{}, escape[traps]{}, take[traps]{};
     T mobile{}, free{}, slope{}, extra{}, quick{}, ladder[traps]{};
+
+private:
+    struct
+    {
+        T taken{}, bound{}, capacity[slowTraps + 1]{};
+    } fitted; ///< what setUnit() starts from
 };
 } // namespace eburklangleveler::dsp

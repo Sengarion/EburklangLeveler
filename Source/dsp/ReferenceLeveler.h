@@ -6,12 +6,13 @@
 // The whole reference model: input -> attenuator with its light loop -> Gain -> output amplifier
 // -> the unit's own frequency response.
 // T is double for one channel, or Pair for two that share the settings but not the light: two units
-// side by side, for hardly more work than one. No JUCE in Source/dsp/.
+// side by side, for hardly more work than one; setUnits() gives each its own small differences. No JUCE in Source/dsp/.
 
 #include "FittedConstants.h"
 #include "OutputAmplifier.h"
 #include "OutputResponse.h"
 #include "Oversampler.h"
+#include "UnitVariations.h"
 
 #include <algorithm>
 #include <array>
@@ -73,6 +74,9 @@ public:
         // the amplifier's output for digital full scale.
         outputVoltsAtFullScale =
             std::sqrt(2.0) * std::sqrt(0.6) * std::pow(10.0, settings.fullScaleDbu / 20.0) * 5.0;
+        amplifierIn = splat<T>(outputVoltsAtFullScale / amplifier.getSmallSignalGain());
+        amplifierOut = splat<T>(1.0 / outputVoltsAtFullScale);
+        limitOhms = settings.mode == Mode::Limit ? FittedConstants::limitOhms : 0.0;
         gain = std::pow(10.0, settings.gainDb / 20.0);
         response.prepare(FittedConstants::output(), sampleRate * oversampler.getFactor());
     }
@@ -82,7 +86,30 @@ public:
     void setSidechainGain(double newGain) noexcept { control.setSidechainGain(splat<T>(newGain)); }
     void setGain(double newGain) noexcept { gain = newGain; }
     void setLink(double amount) noexcept { control.setLink(amount); }
-    void setLimitResistance(double ohms) noexcept { control.setLimitResistance(splat<T>(ohms)); }
+    void setLimitResistance(double ohms) noexcept
+    {
+        limitOhms = ohms;
+        control.setLimitResistance(ohms * limitFactor);
+    }
+
+    /** Which units the two channels are (one channel: `first`). Without this both are the fitted model. */
+    void setUnits(const UnitCharacter& first, const UnitCharacter& second) noexcept
+    {
+        const auto lanes = [&](double UnitCharacter::*value)
+        {
+            if constexpr (Vector<T>)
+                return T{first.*value, second.*value};
+            else
+                return first.*value;
+        };
+        control.setUnit(lanes(&UnitCharacter::lightSensitivity), lanes(&UnitCharacter::cellBend),
+                        lanes(&UnitCharacter::cellTime), lanes(&UnitCharacter::onset), lanes(&UnitCharacter::trapDensity));
+        limitFactor = lanes(&UnitCharacter::limitOhms);
+        setLimitResistance(limitOhms);
+        const T drive = lanes(&UnitCharacter::tubeDrive);
+        amplifierIn = outputVoltsAtFullScale / amplifier.getSmallSignalGain() * drive;
+        amplifierOut = 1.0 / outputVoltsAtFullScale / drive;
+    }
 
     /** Goes on with another one's gain reduction, whatever its oversampling. The filters start from rest. */
     void copyEnvelope(const ReferenceLevelerOf& other) noexcept
@@ -163,18 +190,15 @@ private:
         if (!settings.amplifier)
             return v;
 
-        const double in = outputVoltsAtFullScale / amplifier.getSmallSignalGain();
-        const double out = 1.0 / outputVoltsAtFullScale;
-
         if constexpr (Vector<T>)
         {
             for (std::size_t k = 0; k < sizeof(T) / sizeof(double); ++k)
-                v[k] = amplifier.process(v[k] * in) * out;
+                v[k] = amplifier.process(v[k] * amplifierIn[k]) * amplifierOut[k];
 
             return v;
         }
         else
-            return amplifier.process(v * in) * out;
+            return amplifier.process(v * amplifierIn) * amplifierOut;
     }
 
     ReferenceSettings settings;
@@ -182,7 +206,8 @@ private:
     Oversampler<T> oversampler;
     const OutputAmplifier& amplifier = sharedAmplifier();
     OutputResponse<T> response;
-    double outputVoltsAtFullScale = 1.0, gain = 1.0;
+    double outputVoltsAtFullScale = 1.0, gain = 1.0, limitOhms = 0.0;
+    T amplifierIn{}, amplifierOut{}, limitFactor = splat<T>(1.0);
     T lastGain = splat<T>(1.0);
 };
 

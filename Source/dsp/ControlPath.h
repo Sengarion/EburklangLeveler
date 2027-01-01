@@ -88,6 +88,8 @@ public:
     {
         constexpr double period = 0.5 / std::numbers::pi;
         sidechain = newSidechain;
+        fittedScale = sidechain.scale;
+        fittedBend = sidechain.nonOhmic;
         inverseLimit = 1.0 / sidechain.driverLimit;
         cell.prepare(cellParams, sampleRate);
         high = onePole<T>(period / sidechain.highpassHz, sampleRate);
@@ -142,6 +144,15 @@ public:
         The model's filters and gain are linear up to the driver's limit, so taking the mean in front of
         them is the same thing. The two valves' own output resistances are taken as equal. */
     void setLink(double amount) noexcept { link = 0.5 * amount; }
+
+    /** For a unit of its own (UnitVariations.h), at any sample: factors on the light's effect, on the photocell's bend and
+        on its time, onset and traps. A lane each. */
+    void setUnit(T lightSensitivity, T cellBend, T cellTime, T onset, T trapDensity) noexcept
+    {
+        sidechain.scale = fittedScale * lightSensitivity;
+        sidechain.nonOhmic = fittedBend * cellBend;
+        cell.setUnit(cellTime, onset, trapDensity);
+    }
 
     /** For cells with a deep trap: as after minutes of music instead of minutes of darkness. */
     void fillDeepTrap() noexcept
@@ -293,7 +304,7 @@ private:
         return current * pick(fall > splat<T>(1.0e-6), naturalLog(1.0 + fall) / (fall + 1.0e-30), 1.0 - 0.5 * fall);
     }
 
-    /** Both lanes of a Pair share their constants. */
+    /** Both lanes of a Pair share the constants in here; what setUnit() changes isn't among them. */
     void fillTables() noexcept
     {
         cubeRoot.prepare([](double u) { return std::cbrt(u) - std::cbrt(powerOfTwo(-30)); }); // 0 at 0
@@ -338,6 +349,7 @@ private:
     };
 
     SidechainParams<T> sidechain;
+    T fittedScale{}, fittedBend{}; ///< what setUnit() starts from
     using Table = std::conditional_t<tabulated, PanelTable<>, Nothing>;
     PanelTable<-30, 10> cubeRoot; ///< of a conductance
     Table limit;

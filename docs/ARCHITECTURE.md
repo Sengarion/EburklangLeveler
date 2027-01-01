@@ -46,10 +46,15 @@ data/                  recordings, converted arrays, results: never in version c
 
 - **Signal path:** exactly `StereoReferenceLeveler`; a test compares the two sample by sample at five block sizes. Mono runs the same code with both halves alike.
 - **Stereo is two units with the same settings.** Linked (default), both hear the mean of the two channels, as the original's link does it
-  (docs/CIRCUIT.md): the image stays, and what cancels between the channels isn't heard. Separate, each has its own reduction. Both have the same constants: there are no tolerances between them.
-- **Mono** is a parameter of its own (`mono`, since 0.3.0), not a third choice of `stereo`: VST3 automation is stored as 0 to 1, and a third choice would turn "Separate" (1) into "Mono". The mean of left and
+  (docs/CIRCUIT.md): the image stays, and what cancels between the channels isn't heard. Dual-Mono ("Separate" up to 0.2.1; same ID, same place), each has its own reduction.
+- **Mono** is a parameter of its own (`mono`, since 0.3.0), not a third choice of `stereo`: VST3 automation is stored as 0 to 1, and a third choice would turn "Dual-Mono" (1) into "Mono". The mean of left and
   right goes in, and the first unit's output, gain and meter go to both sides. So both are equal to the last bit 20 ms after the switch, however differently the two were reduced before. Bypass stays stereo.
-- **Controls:** Peak Reduction 0 to 100 (the dial's numbers; the model counts 0 to 10), Gain -20 to +40 dB, Compress or Limit, stereo, mono, meter,
+  The link is off in Mono and on a mono track: through it the unheard second unit would pull at the first.
+- **Units** (`dsp/UnitVariations.h`, `UnitPool.h`; since 0.3.0, after Eburklang Opto). A new instance draws two of 25 units, from those the fewest open instances in the process hold, and saves their numbers as `unitA` and `unitB`
+  (1 to 25) in its state. `Tolerance` (`tolerance`, default 100 %) scales how far they are from the fitted model. At 0 the output is bit-identical to the model without units. New units, or a new Tolerance, come in over 50 ms; for other
+  units Tolerance goes to 0 first, where all are the same, and back. A state without `tolerance` is from before and opens at 0. The table is part of the saved projects: never change it. Tests of the model run at Tolerance 0
+  (`Tests/plugin/FittedProcessor.h`).
+- **Controls:** Peak Reduction 0 to 100 (the dial's numbers; the model counts 0 to 10), Gain -20 to +40 dB, Compress or Limit, stereo, mono, tolerance, meter,
   oversampling 2x, 4x (default) or 8x. No "off": the loop needs 2x. The processing rate stays within 384 kHz, so high session rates get less.
 - **Moving controls** ramp over 20 ms. Limit is a resistance of 0 or R7, so the switch ramps too.
 - **Oversampling** has four engines, one per factor, all prepared in advance. A change waits while the transport plays or a render runs, because it moves the latency (96, 108 or
@@ -138,6 +143,39 @@ The tests also pass as an Intel build and with address and undefined-behaviour c
 denormal numbers off while it works: after long silence the filters run into them.
 
 What is left is the loop itself: every sample has to wait for the one before.
+
+## The 25 units
+
+**Design values, not a fit and not measured.** Two hardware units were recorded. They differ in light sensitivity, slow recovery, R7 and distortion (docs/DEEP_REDUCTION.md), which is why these are the things that vary here;
+how much units usually differ can't be told from two. The sizes are chosen so that two units are about as far apart as those of Eburklang Opto.
+
+| Varies | At most | What it does |
+|---|---|---|
+| The photocell's conductance for the same light | 3 % | The settled reduction |
+| Its time constant | 7 % | Attack, and the first part of the release |
+| The bound electrons a dark cell takes up first | 7 % | The first milliseconds of an attack |
+| How much the traps hold | 8 % | The slow part of the release |
+| R7 | 10 % | Limit at heavy settings |
+| The output amplifier's drive | 15 % | Second harmonic |
+| The photocell's bend | 45 % | Third harmonic |
+
+Each column holds 25 evenly spaced levels once, so the average unit is the fitted model. None changes the gain of a small signal (test: within 0.0005 dB between two units), so channels stay balanced while nothing is reduced.
+How long the traps hold was tried and left out: 15 % moves the release by no more than 0.03 dB, because the traps cover all times anyway.
+
+All 300 pairs at 100 %, linked, the same beats and tones on both channels (`EburklangLevelerDSPTests "[units][report]"`); smallest / middle / largest:
+
+| Compress, Peak Reduction | Reduced by | Mean gain difference, dB | Largest at any moment, dB | Side against mid, dB |
+|---|---|---|---|---|
+| 30 | 3.5 dB | 0.00 / 0.09 / 0.33 | 0.05 / 0.49 / 1.16 | -60 / -40 / -31 |
+| 50 | 10.1 dB | 0.00 / 0.12 / 0.39 | 0.05 / 0.31 / 0.82 | -63 / -42 / -32 |
+| 70 | 16.3 dB | 0.00 / 0.14 / 0.44 | 0.04 / 0.24 / 0.56 | -62 / -41 / -32 |
+| 100 | 23.9 dB | 0.02 / 0.17 / 0.51 | 0.03 / 0.27 / 0.76 | -63 / -41 / -30 |
+
+Limit gives nearly the same. The harmonics of a steady 200 Hz tone at Peak Reduction 60 lie within 1 dB of each other over all units.
+
+The table leaves out the first half second. At the first sound after silence, while the cells fill, two units part further: 0.7 to 0.9 dB for the middle pair and up to 2.6 dB. Most pairs never pass 1 dB there;
+the worst stay above it for up to about 0.1 s. With 10 and 15 % instead of 7 and 8 % it was up to 3.5 dB, which is why those ranges are narrower than Opto's.
+The units cost no measurable processor time.
 
 ## Automation timing (CLAP)
 

@@ -7,6 +7,7 @@
 #include "dsp/BlockDelay.h"
 #include "dsp/ReferenceLeveler.h"
 #include "dsp/SlidingDelay.h"
+#include "dsp/UnitVariations.h"
 #include "dsp/VUMeterBallistics.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -21,6 +22,9 @@
     A mono or stereo bus, the same in and out. Stereo is two units side by side with the same settings,
     either joined as the original's link joins them (dsp::ControlPath::setLink) or each on its own. Mono is one
     unit: it hears the mean of left and right and is heard on both sides, whatever Stereo says. Bypass stays stereo.
+
+    Units: each instance draws two of dsp::UnitVariations' 25 units when it is made, one per channel, and saves their numbers
+    with its state. Tolerance scales how far they differ from the fitted model. A mono track and Mono run on the first.
 
     Moving controls never click: Peak Reduction, Gain, Mode, Stereo and Mono ramp over rampSeconds, and bypass
     fades to the input, delayed by the reported latency, while the model keeps running.
@@ -69,10 +73,19 @@ public:
     void setStateInformation(const void* data, int size) override { restoreState(data, size); }
 
     /** False, with everything left as it was, if the data isn't a complete state of this plugin.
-        Parameters it doesn't mention go to their defaults. */
+        Parameters it doesn't mention go to their defaults, except Tolerance, which goes to 0: such a project was made before
+        there were units, and opens as it sounded. Without valid unit numbers the instance keeps its own. */
     bool restoreState(const void* data, int size);
 
     juce::AudioProcessorValueTreeState& getValueTreeState() noexcept { return state; }
+
+    /** This instance's two units (0 to 24 each). Any thread. */
+    eburklangleveler::dsp::UnitPair getUnits() const noexcept;
+
+    /** Changes both units for two others, at random. Message thread; the sound moves over in 2 x unitRampSeconds. For a copied
+        plugin, which arrives with the original's units. */
+    void redrawUnits();
+    static constexpr double unitRampSeconds = 0.05;
 
     /** Largest gain reduction over the last block, dB, >= 0. */
     float getGainReductionDb() const noexcept { return gainReductionDb.load(std::memory_order_acquire); }
@@ -145,6 +158,9 @@ private:
     struct Controls
     {
         juce::SmoothedValue<double> sidechainGain, audioGain, limitOhms, link, mono;
+
+        /** Tolerance, 0 to 1. To change the units it goes to 0, where all are the same, and back. */
+        juce::SmoothedValue<double> spread;
         juce::SmoothedValue<float> bypassAmount;
     };
 
@@ -173,6 +189,8 @@ private:
     int idleTicksToCommit() const noexcept;
     void setTargets() noexcept;
     void applyControls(int index) noexcept;
+    void applyUnits(int index, double spread) noexcept;
+    void settleUnits() noexcept; ///< at once to the wanted units and Tolerance
     void startHandoff(int target) noexcept;
     void changeAtOnce(int target) noexcept;
     void advanceHandoff(int numSamples) noexcept;
@@ -192,7 +210,12 @@ private:
 
     juce::AudioProcessorValueTreeState state;
     std::atomic<float>*peakReductionValue = nullptr, *gainValue = nullptr, *modeValue = nullptr, *stereoValue = nullptr,
-                      *oversamplingValue = nullptr, *monoValue = nullptr;
+                      *oversamplingValue = nullptr, *monoValue = nullptr, *toleranceValue = nullptr;
+
+    /** Held in UnitPool. One number, so that both units change together: first + 256 second. */
+    std::atomic<int> unitPair{0};
+    void setUnits(eburklangleveler::dsp::UnitPair) noexcept;
+    eburklangleveler::dsp::UnitPair units; ///< audio side: the ones that are heard
 
     std::array<std::optional<Engine>, numEngines> engines;
     int current = 2;

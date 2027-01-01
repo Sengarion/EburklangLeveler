@@ -25,6 +25,7 @@ Windows and Linux: nothing tried in a host; both are built, tested and validated
 
 `<python with NumPy> -I tools/hosts/reaper_check.py <folder with the .vst3 and .clap> <work folder> [out.json]`, 15 seconds, macOS. It starts a REAPER of its own with separate settings, plays nothing, and
 checks that the intended files were loaded. Numbers: `docs/validation/reaper-0.1.2.json` and `reaper-0.1.3.json`; 0.2.0 and 0.2.1 give the same numbers as 0.1.3.
+Since 0.3.0 it runs at Tolerance 0, because every instance draws its own units; the numbers are still the same. One more project keeps its units at 100 %: saved, reopened and rendered again it is bit-identical in both formats.
 
 | | 0.1.2 | 0.1.3 |
 |---|---|---|
@@ -54,9 +55,10 @@ Write down host, version, system, format, sample rate, buffer size and the plugi
 6. **Sample rate:** change the project's rate with the plugin loaded. It keeps working, and the text beside the oversampling says what is running.
 7. **Bypass** during a tone: no click, no shift against a parallel dry track.
 8. **Oversampling while playing:** the change waits, the plugin says so, and it is carried out after the stop.
-9. **Stereo bus:** Linked, Separate and Mono on a wide mix; a mono track; a track with one side inverted (Linked hardly reduces it, as documented).
-10. **Many instances:** 32 of them, with the interface of several open. No dropouts at the usual buffer size.
-11. **Analysis:** open and close it with the tab at the lower edge, change between its two views, resize the window with it open, close and reopen the plugin's window. The window grows and shrinks with it, nothing is cut off. (If the host
+9. **Stereo bus:** Linked, Dual-Mono and Mono on a wide mix; a mono track; a track with one side inverted (Linked hardly reduces it, as documented).
+10. **Units:** two instances show different numbers; save and reopen the project, they are still there. Redraw and Tolerance during a sound: no click.
+11. **Many instances:** 32 of them, with the interface of several open. No dropouts at the usual buffer size.
+12. **Analysis:** open and close it with the tab at the lower edge, change between its two views, resize the window with it open, close and reopen the plugin's window. The window grows and shrinks with it, nothing is cut off. (If the host
     gives no more room, the whole front gets smaller instead.)
 
 ## Listening

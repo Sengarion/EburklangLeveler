@@ -46,22 +46,27 @@ TEST_CASE("The interface moves the parameters and follows them", "[editor]")
     auto& state = p.getValueTreeState();
 
     const auto sliders = all<juce::Slider>(*editor);
-    REQUIRE(sliders.size() == 2);
+    REQUIRE(sliders.size() == 3);
 
     for (auto* slider : sliders)
     {
-        const auto* id = slider->getTitle() == "Gain" ? params::gain : params::peakReduction;
+        const auto* id = slider->getTitle() == "Gain"        ? params::gain
+                         : slider->getTitle() == "Tolerance" ? params::tolerance
+                                                             : params::peakReduction;
         slider->setValue(12.0, juce::sendNotificationSync);
         CHECK_THAT(state.getRawParameterValue(id)->load(), WithinAbs(12.0, 1e-3));
     }
 
     const auto buttons = all<juce::TextButton>(*editor);
-    REQUIRE(buttons.size() == 10);
+    REQUIRE(buttons.size() == 11);
 
     for (auto* button : buttons)
     {
+        const auto units = p.getUnits();
         button->onClick();
-        CHECK(button->getToggleState());
+        const bool redraws = button->getButtonText() == "REDRAW";
+        CHECK(button->getToggleState() != redraws);
+        CHECK((p.getUnits() == units) != redraws);
     }
 
     CHECK_THAT(state.getRawParameterValue(params::mode)->load(), WithinAbs(1.0, 0.0));
@@ -74,10 +79,10 @@ TEST_CASE("The interface moves the parameters and follows them", "[editor]")
     const auto values = [&]
     { return std::pair(state.getRawParameterValue(params::stereo)->load(), state.getRawParameterValue(params::mono)->load()); };
     const auto lit = [&]
-    { return std::array{named("LINKED")->getToggleState(), named("SEPARATE")->getToggleState(), named("MONO")->getToggleState()}; };
+    { return std::array{named("LINKED")->getToggleState(), named("DUAL-MONO")->getToggleState(), named("MONO")->getToggleState()}; };
     CHECK(values() == std::pair(1.0f, 1.0f));
     CHECK(lit() == std::array{false, false, true});
-    named("SEPARATE")->onClick();
+    named("DUAL-MONO")->onClick();
     CHECK(values() == std::pair(1.0f, 0.0f));
     CHECK(lit() == std::array{false, true, false});
     named("MONO")->onClick();
@@ -86,6 +91,18 @@ TEST_CASE("The interface moves the parameters and follows them", "[editor]")
     CHECK(lit() == std::array{true, false, false});
     state.getParameter(params::mono)->setValueNotifyingHost(1.0f); // from the host
     CHECK(lit() == std::array{false, false, true});
+
+    // The front says which units these are; in Mono only the first is at work.
+    const auto says = [&](const juce::String& text)
+    {
+        dynamic_cast<EburklangLevelerEditor&>(*editor).update();
+        const auto labels = all<juce::Label>(*editor);
+        return std::any_of(labels.begin(), labels.end(), [&](auto* label) { return label->getText() == text; });
+    };
+    const auto first = juce::String(p.getUnits().first + 1), second = juce::String(p.getUnits().second + 1);
+    CHECK(says("UNIT " + first));
+    named("LINKED")->onClick();
+    CHECK(says("UNITS " + first + " / " + second));
 }
 
 TEST_CASE("The needle: 0 dB of reduction on 0, half the voltage at half the way", "[editor]")
@@ -165,6 +182,9 @@ TEST_CASE("Snapshot of the interface (hidden)", "[.][snapshot]")
         p.prepareToPlay(std::atof(rate), 512);
         p.getValueTreeState().getParameter(params::oversampling)->setValueNotifyingHost(1.0f);
     }
+
+    if (const char* tolerance = std::getenv("EBURKLANGLEVELER_SNAPSHOT_TOLERANCE")) // 0 to 1
+        p.getValueTreeState().getParameter(params::tolerance)->setValueNotifyingHost(static_cast<float>(std::atof(tolerance)));
 
     auto* dial = p.getValueTreeState().getParameter(params::peakReduction);
     dial->setValueNotifyingHost(0.6f);

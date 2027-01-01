@@ -23,6 +23,10 @@ public:
                           float startAngle, float endAngle, juce::Slider&) override;
     void drawButtonBackground(juce::Graphics&, juce::Button&, const juce::Colour&, bool over, bool down) override;
     void drawButtonText(juce::Graphics&, juce::TextButton&, bool over, bool down) override;
+
+    /** A bar: a button's cap, lit as far as it is set, with the slider's title and value on it. */
+    void drawLinearSlider(juce::Graphics&, int x, int y, int width, int height, float position, float least, float most,
+                          juce::Slider::SliderStyle, juce::Slider&) override;
     juce::Label* createSliderTextBox(juce::Slider&) override;
 
     Pictures& getPictures() noexcept { return pictures; }
@@ -33,6 +37,9 @@ public:
     static const juce::Colour panel, panelEdge, ink, brass, face, faceInk, warning;
 
 private:
+    /** The front with its lamps on, where this component lies. */
+    void drawLit(juce::Graphics&, const juce::Component&, float opacity);
+
     Pictures pictures;
 };
 
@@ -72,9 +79,9 @@ public:
 class ChoiceButtons : public juce::Component
 {
 public:
-    /** help: a tooltip per choice. */
+    /** help: a tooltip per choice. widths: of the buttons, if they aren't all alike. */
     ChoiceButtons(juce::RangedAudioParameter&, const juce::StringArray& captions, const juce::StringArray& help,
-                  juce::RangedAudioParameter* lastSwitch = nullptr);
+                  juce::RangedAudioParameter* lastSwitch = nullptr, const juce::Array<int>& widths = {});
 
     void resized() override;
 
@@ -82,6 +89,7 @@ private:
     void light();
 
     juce::OwnedArray<PanelButton> buttons;
+    juce::Array<int> widths;
     std::unique_ptr<juce::ParameterAttachment> attachment, switchAttachment;
     int chosen = 0;
     bool switchedOn = false;
@@ -105,9 +113,11 @@ public:
 
     eburklangleveler::ui::AnalysisDrawer& getDrawer() noexcept { return drawer; }
 
+    /** Reads the processor again, as the timer does. */
+    void update();
+
 private:
     void timerCallback() override { update(); }
-    void update();
     int contentHeight() const noexcept { return drawer.needsRoom() ? openHeight : baseHeight; }
     void fitToDrawer();
     float contentScale() const noexcept;
@@ -117,13 +127,14 @@ private:
     EburklangLevelerProcessor& plugin;
     LevelerLook look;
     juce::Component content; ///< laid out at the base size, then scaled as a whole
-    juce::Slider peakReduction, gain;
-    juce::Label peakReductionTitle, gainTitle, modeTitle, stereoTitle, meterTitle, oversamplingTitle, oversamplingStatus;
+    juce::Slider peakReduction, gain, tolerance;
+    juce::Label peakReductionTitle, gainTitle, modeTitle, stereoTitle, meterTitle, oversamplingTitle, oversamplingStatus, units;
+    PanelButton redraw{"REDRAW"};
     VuMeter meter;
     ChoiceButtons mode, stereo, meterChoice, oversampling;
     eburklangleveler::ui::AnalysisDrawer drawer;
     eburklangleveler::ui::DrawerTab drawerTab;
-    SliderAttachment peakReductionAttachment, gainAttachment;
+    SliderAttachment peakReductionAttachment, gainAttachment, toleranceAttachment;
     juce::TooltipWindow tooltips{this, 700};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EburklangLevelerEditor)

@@ -24,13 +24,17 @@ inline constexpr auto meter = "meter";
 inline constexpr auto oversampling = "oversampling";
 
 /** Since 0.3.0. A switch of its own, not a third choice of `stereo`: VST3 hosts keep automation as 0 to 1, where a third
-    choice would turn every "Separate" (1) in existing projects into "Mono". */
+    choice would turn every "Dual-Mono" (1) in existing projects into "Mono". */
 inline constexpr auto mono = "mono";
 
-/** Every ID, in layout order. New ones go to the end. */
-inline constexpr const char* allIds[] = {peakReduction, gain, mode, stereo, meter, oversampling, mono};
+/** Since 0.3.0, in percent: how far this instance's two units differ from the fitted model (dsp/UnitVariations.h). 0 is the
+    model as it was before, and what a project saved without this parameter opens with. */
+inline constexpr auto tolerance = "tolerance";
 
-inline constexpr int versionHint = 1, versionHintMono = 2;
+/** Every ID, in layout order. New ones go to the end. */
+inline constexpr const char* allIds[] = {peakReduction, gain, mode, stereo, meter, oversampling, mono, tolerance};
+
+inline constexpr int versionHint = 1, versionHint030 = 2;
 
 /** Choice indices. Never append one to an automatable choice (see `mono`). */
 enum class Mode
@@ -39,11 +43,12 @@ enum class Mode
     Limit
 };
 
-/** Linked: both channels are reduced alike, by the mean of the two (the original's link). */
+/** Linked: both channels are reduced alike, by the mean of the two (the original's link). DualMono was called "Separate" up to
+    0.2.1. */
 enum class Stereo
 {
     Linked = 0,
-    Separate
+    DualMono
 };
 
 enum class Meter
@@ -70,8 +75,10 @@ inline constexpr float gainMinDb = -20.0f;
 inline constexpr float gainMaxDb = 40.0f;
 inline constexpr float gainDefaultDb = 0.0f;
 
+inline constexpr float toleranceDefault = 100.0f;
+
 inline juce::StringArray modeChoices() { return {"Compress", "Limit"}; }
-inline juce::StringArray stereoChoices() { return {"Linked", "Separate"}; }
+inline juce::StringArray stereoChoices() { return {"Linked", "Dual-Mono"}; }
 inline juce::StringArray meterChoices() { return {"Gain Reduction", "Output"}; }
 inline juce::StringArray oversamplingChoices() { return {"2x", "4x", "8x"}; }
 
@@ -95,10 +102,10 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
 
     const auto addFloat = [&](const char* id, const char* name, float least, float most, float start,
-                              const juce::AudioParameterFloatAttributes& attributes)
+                              const juce::AudioParameterFloatAttributes& attributes, int hint = versionHint)
     {
         layout.add(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID{id, versionHint}, name, juce::NormalisableRange<float>{least, most}, start,
+            juce::ParameterID{id, hint}, name, juce::NormalisableRange<float>{least, most}, start,
             attributes));
     };
     const auto addChoice = [&](const char* id, const char* name, const juce::StringArray& choices, int start,
@@ -117,10 +124,12 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     addChoice(meter, "Meter", meterChoices(), static_cast<int>(Meter::GainReduction), false);
     addChoice(oversampling, "Oversampling", oversamplingChoices(), static_cast<int>(Oversampling::x4), false);
     layout.add(std::make_unique<juce::AudioParameterBool>(
-        juce::ParameterID{mono, versionHintMono}, "Mono", false,
+        juce::ParameterID{mono, versionHint030}, "Mono", false,
         juce::AudioParameterBoolAttributes()
             .withStringFromValueFunction([](bool on, int) { return String(on ? "On" : "Off"); })
             .withValueFromStringFunction([](const String& text) { return text.trim().equalsIgnoreCase("on") || text.getIntValue() != 0; })));
+    addFloat(tolerance, "Tolerance", 0.0f, 100.0f, toleranceDefault,
+             withText([](float v) { return String(juce::roundToInt(v)) + " %"; }), versionHint030);
     return layout;
 }
 } // namespace eburklangleveler::params
