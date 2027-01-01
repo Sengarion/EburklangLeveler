@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// The analysis panel: it never touches the sound, shows what is there, and opens and closes.
+// The analysis drawer: it never touches the sound, shows what is there, and opens and closes.
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -20,7 +20,6 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using Page = EburklangLevelerEditor::Page;
 namespace params = eburklangleveler::params;
 namespace dsp = eburklangleveler::dsp;
 
@@ -106,7 +105,7 @@ TEST_CASE("The harmonics view reads a tone's level and harmonics right", "[analy
     set(p, params::peakReduction, 50.0f);
     p.prepareToPlay(rate, 512);
     EburklangLevelerEditor editor(p);
-    editor.showPage(Page::Harmonics);
+    editor.getDrawer().setOpen(true, false);
     juce::AudioBuffer<float> buffer(2, 512);
     int position = 0;
     std::vector<float> out;
@@ -117,7 +116,7 @@ TEST_CASE("The harmonics view reads a tone's level and harmonics right", "[analy
         out.insert(out.end(), buffer.getReadPointer(0), buffer.getReadPointer(0) + 512);
     }
 
-    auto& view = editor.getAnalysis().getHarmonics();
+    auto& view = editor.getDrawer().getHarmonics();
     view.updateNow();
 
     const auto heard = [&](double hz)
@@ -167,37 +166,109 @@ TEST_CASE("The history agrees with the meter; channels apart when separate; noth
     CHECK_THAT(resting.inputPeak, WithinAbs(0.5, 0.01));
 }
 
-TEST_CASE("The analysis opens below the front, keeps the scale, and is remembered", "[analysis]")
+TEST_CASE("The tab opens the drawer beneath the front; the title line picks the view; both are remembered", "[analysis]")
 {
     const juce::ScopedJuceInitialiser_GUI gui;
     EburklangLevelerProcessor p;
     p.prepareToPlay(48000.0, 512);
-    constexpr int wide = EburklangLevelerEditor::baseWidth, low = EburklangLevelerEditor::baseHeight,
-                  high = EburklangLevelerEditor::openHeight;
+    constexpr int low = EburklangLevelerEditor::baseHeight, high = EburklangLevelerEditor::openHeight;
+
+    for (const int width : {600, 601, 800, 1037, 2000})
     {
         EburklangLevelerEditor editor(p);
-        CHECK((editor.getWidth() == wide && editor.getHeight() == low));
-        editor.setSize(wide * 3 / 2, low * 3 / 2);
-        editor.showPage(Page::GainReduction);
-        CHECK((editor.getWidth() == wide * 3 / 2 && editor.getHeight() == high * 3 / 2));
-        editor.showPage(Page::Harmonics);
-        CHECK((editor.getWidth() == wide * 3 / 2 && editor.getHeight() == high * 3 / 2));
-        editor.showPage(Page::Closed);
-        CHECK((editor.getWidth() == wide * 3 / 2 && editor.getHeight() == low * 3 / 2));
-        CHECK_FALSE(editor.getAnalysis().isVisible());
-        editor.showPage(Page::Harmonics);
+        auto& drawer = editor.getDrawer();
+        REQUIRE_FALSE(drawer.isOpen());
+        const int closed = juce::roundToInt(width * low / 800.0), open = juce::roundToInt(width * high / 800.0);
+        editor.setSize(width, closed);
+
+        for (int round = 0; round < 5; ++round) // no size creeps in
+        {
+            drawer.setOpen(true, false);
+            CHECK((editor.getWidth() == width && editor.getHeight() == open));
+            CHECK((drawer.isVisible() && juce::exactlyEqual(drawer.getAmount(), 1.0f)));
+            CHECK(p.areHarmonicsWanted());
+            drawer.setOpen(false, false);
+            CHECK((editor.getWidth() == width && editor.getHeight() == closed));
+            CHECK_FALSE(drawer.isVisible());
+            CHECK_FALSE(p.areHarmonicsWanted());
+        }
+    }
+
+    {
+        EburklangLevelerEditor editor(p);
+        auto& drawer = editor.getDrawer();
+        drawer.setOpen(true, false);
+        drawer.getPageButton(1).onClick();
+        CHECK((drawer.getPage() == 1 && drawer.getGainReduction().isVisible() && !drawer.getHarmonics().isVisible()));
+        CHECK_FALSE(p.areHarmonicsWanted());
+        drawer.setOpen(false, false);
+        CHECK(drawer.getPage() == 1); // the view stays chosen while closed
+        drawer.setOpen(true, false);
+        drawer.getPageButton(0).onClick();
         CHECK(p.areHarmonicsWanted());
 
-        editor.setSize(wide, low); // a host that gives no more room: everything gets smaller instead
-        const auto screen = editor.getLocalArea(&editor.getAnalysis(), editor.getAnalysis().getLocalBounds());
-        CHECK(editor.getLocalBounds().contains(screen));
-        CHECK(screen.getWidth() > wide / 2);
+        editor.setSize(800, low); // a host that gives no more room: everything gets smaller instead
+        const auto area = editor.getLocalArea(&drawer, drawer.getLocalBounds());
+        CHECK(editor.getLocalBounds().contains(area));
+        CHECK(area.getWidth() > 400);
     }
+
     CHECK_FALSE(p.areHarmonicsWanted()); // no interface, no work
     const std::unique_ptr<EburklangLevelerEditor> again(new EburklangLevelerEditor(p));
-    CHECK(again->getAnalysis().getPage() == Page::Harmonics);
-    CHECK((again->getWidth() == wide && again->getHeight() == high));
+    CHECK((again->getDrawer().isOpen() && again->getDrawer().getPage() == 0));
+    CHECK((again->getWidth() == 800 && again->getHeight() == high));
     CHECK(p.areHarmonicsWanted());
+}
+
+TEST_CASE("The drawer slides: the window grows first, and shrinks when it is in", "[analysis]")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    EburklangLevelerProcessor p;
+    p.prepareToPlay(48000.0, 512);
+    EburklangLevelerEditor editor(p);
+    auto& drawer = editor.getDrawer();
+    int sizes = 0;
+    const auto room = drawer.onRoom;
+    drawer.onRoom = [&]
+    {
+        ++sizes;
+        room();
+    };
+    juce::Button* tab = nullptr;
+
+    for (auto* child : editor.getChildComponent(0)->getChildren())
+        if (auto* one = dynamic_cast<eburklangleveler::ui::DrawerTab*>(child))
+            tab = one;
+
+    REQUIRE(tab != nullptr);
+    CHECK(tab->getTooltip().isNotEmpty());
+    const auto wait = [](int milliseconds)
+    {
+        for (int passed = 0; passed < milliseconds; passed += 10)
+        {
+            juce::Thread::sleep(10);
+            juce::Timer::callPendingTimersSynchronously();
+        }
+    };
+
+    tab->onClick();
+    CHECK((drawer.isOpen() && juce::exactlyEqual(drawer.getAmount(), 0.0f)));
+    CHECK(editor.getHeight() == EburklangLevelerEditor::openHeight);
+    CHECK(tab->getTooltip().isEmpty());
+    wait(400);
+    CHECK(juce::exactlyEqual(drawer.getAmount(), 1.0f));
+
+    tab->onClick();
+    CHECK_FALSE(drawer.isOpen());
+    CHECK(editor.getHeight() == EburklangLevelerEditor::openHeight); // until it is in
+    tab->onClick(); // a change of mind
+    wait(400);
+    CHECK((drawer.isOpen() && juce::exactlyEqual(drawer.getAmount(), 1.0f) && sizes == 1));
+    tab->onClick();
+    wait(400);
+    CHECK(juce::exactlyEqual(drawer.getAmount(), 0.0f));
+    CHECK(editor.getHeight() == EburklangLevelerEditor::baseHeight);
+    CHECK(sizes == 2); // one request to the host each way
 }
 
 // EburklangLevelerPluginTests "[load]": nanoseconds per stereo sample, the fastest of several passes

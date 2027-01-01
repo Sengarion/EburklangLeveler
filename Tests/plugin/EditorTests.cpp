@@ -53,7 +53,7 @@ TEST_CASE("The interface moves the parameters and follows them", "[editor]")
     }
 
     const auto buttons = all<juce::TextButton>(*editor);
-    REQUIRE(buttons.size() == 11); // nine choices, two that open the analysis
+    REQUIRE(buttons.size() == 9);
 
     for (auto* button : buttons)
     {
@@ -178,10 +178,11 @@ TEST_CASE("Snapshot of the interface (hidden)", "[.][snapshot]")
     if (page != nullptr)
     {
         auto& leveler = dynamic_cast<EburklangLevelerEditor&>(*editor);
-        leveler.showPage(static_cast<EburklangLevelerEditor::Page>(std::atoi(page)));
+        leveler.getDrawer().setPage(std::atoi(page));
+        leveler.getDrawer().setOpen(true, false);
         play(200);
-        leveler.getAnalysis().getHarmonics().updateNow();
-        leveler.getAnalysis().getGainReduction().updateNow();
+        leveler.getDrawer().getHarmonics().updateNow();
+        leveler.getDrawer().getGainReduction().updateNow();
     }
 
     const auto image = editor->createComponentSnapshot(editor->getLocalBounds(), true, size != nullptr ? static_cast<float>(std::atof(size)) : 2.0f);

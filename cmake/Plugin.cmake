@@ -52,7 +52,7 @@ if (APPLE)
     endforeach()
 endif()
 
-target_sources(EburklangLeveler PRIVATE Source/AnalysisPanel.cpp Source/PluginEditor.cpp Source/PluginProcessor.cpp)
+target_sources(EburklangLeveler PRIVATE Source/AnalysisDrawer.cpp Source/Pictures.cpp Source/PluginEditor.cpp Source/PluginProcessor.cpp)
 
 # The interface's pictures, rendered by tools/ui/render_ui.py.
 file(GLOB EBURKLANGLEVELER_PICTURES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Resources/ui/*.jpg"

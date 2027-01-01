@@ -3,44 +3,15 @@
 
 #pragma once
 
-#include "AnalysisPanel.h"
+#include "AnalysisDrawer.h"
+#include "Pictures.h"
 #include "PluginLayout.h"
 #include "PluginProcessor.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-#include <array>
 #include <memory>
 #include <vector>
-
-/** The rendered pictures, each kept at the size it was last drawn at, so that drawing is a plain copy. */
-class Pictures
-{
-public:
-    enum Name
-    {
-        front,
-        frontLit,
-        drawer,
-        glass,
-        gainKnob,
-        peakKnob = gainKnob + eburklangleveler::layout::knobSteps,
-        count = peakKnob + eburklangleveler::layout::knobSteps
-    };
-
-    Pictures();
-
-    /** The part of a picture that shows `source` (in editor units, from the picture's corner), into target. */
-    void draw(juce::Graphics&, int name, juce::Rectangle<float> target, juce::Rectangle<float> source, float alpha = 1.0f);
-
-private:
-    struct One
-    {
-        juce::Image original, fitted;
-    };
-
-    std::array<One, count> pictures;
-};
 
 /** Colours, knobs and buttons: the pictures, and on them whatever moves or is lettered. */
 class LevelerLook : public juce::LookAndFeel_V4
@@ -126,16 +97,13 @@ public:
     static constexpr int baseWidth = eburklangleveler::layout::width, baseHeight = eburklangleveler::layout::height,
                          openHeight = baseHeight + eburklangleveler::layout::drawerHeight;
 
-    using Page = eburklangleveler::ui::AnalysisPanel::Page;
-
-    /** Opens the analysis panel below the front, or closes it. The front keeps its size. */
-    void showPage(Page);
-    eburklangleveler::ui::AnalysisPanel& getAnalysis() noexcept { return analysis; }
+    eburklangleveler::ui::AnalysisDrawer& getDrawer() noexcept { return drawer; }
 
 private:
     void timerCallback() override { update(); }
     void update();
-    int contentHeight() const noexcept { return analysis.getPage() == Page::Closed ? baseHeight : openHeight; }
+    int contentHeight() const noexcept { return drawer.needsRoom() ? openHeight : baseHeight; }
+    void fitToDrawer();
     float contentScale() const noexcept;
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
@@ -144,11 +112,11 @@ private:
     LevelerLook look;
     juce::Component content; ///< laid out at the base size, then scaled as a whole
     juce::Slider peakReduction, gain;
-    juce::Label peakReductionTitle, gainTitle, modeTitle, stereoTitle, meterTitle, analysisTitle, oversamplingTitle, oversamplingStatus;
+    juce::Label peakReductionTitle, gainTitle, modeTitle, stereoTitle, meterTitle, oversamplingTitle, oversamplingStatus;
     VuMeter meter;
     ChoiceButtons mode, stereo, meterChoice, oversampling;
-    PanelButton harmonicsButton{"HARMONICS"}, historyButton{"GR HISTORY"};
-    eburklangleveler::ui::AnalysisPanel analysis;
+    eburklangleveler::ui::AnalysisDrawer drawer;
+    eburklangleveler::ui::DrawerTab drawerTab;
     SliderAttachment peakReductionAttachment, gainAttachment;
     juce::TooltipWindow tooltips{this, 700};
 

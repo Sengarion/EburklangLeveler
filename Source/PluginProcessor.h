@@ -89,8 +89,9 @@ public:
     bool areHarmonicsWanted() const noexcept { return harmonicsWanted.load(); }
     double getPreparedRate() const noexcept { return preparedRate.load(); }
 
-    /** The panel's state while the plugin is loaded, so that a reopened interface looks as it was left. Not saved. */
-    std::atomic<int> panelPage{-1}; ///< ui::AnalysisPanel::Page
+    /** The analysis drawer's state while the plugin is loaded, so that a reopened interface looks as it was left. Not saved. */
+    std::atomic<bool> drawerOpen{false};
+    std::atomic<int> drawerPage{0}; ///< 0 harmonics, 1 gain reduction
 
     static constexpr int maxChunkSize = 512;
     static constexpr double rampSeconds = 0.02;

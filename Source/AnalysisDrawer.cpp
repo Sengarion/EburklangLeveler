@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-#include "AnalysisPanel.h"
+#include "AnalysisDrawer.h"
 
 #include "Parameters.h"
 #include "PluginProcessor.h"
@@ -260,7 +260,7 @@ void HarmonicsView::paint(juce::Graphics& g)
         gg.addTransform(juce::AffineTransform::scale(scale));
         const auto r = plotArea();
 
-        // The title line is the panel's (the views' names).
+        // The title line's left part is the drawer's (the views' names).
         gg.setFont(legendFont(9.5f, false));
         LegendWriter keys{gg, r.getRight()};
         keys.key("added by the circuit", amber);
@@ -444,7 +444,7 @@ void GainReductionView::paint(juce::Graphics& g)
         juce::Graphics gg(grid);
         gg.addTransform(juce::AffineTransform::scale(scale));
 
-        // The title line is the panel's (the views' names).
+        // The title line's left part is the drawer's (the views' names).
         gg.setFont(legendFont(9.5f, false));
         LegendWriter keys{gg, r.getRight()};
 
@@ -591,42 +591,181 @@ void GainReductionView::paint(juce::Graphics& g)
 }
 
 //==============================================================================
-AnalysisPanel::AnalysisPanel(EburklangLevelerProcessor& owner) : processor(owner), harmonics(owner), gainReduction(owner)
+AnalysisDrawer::AnalysisDrawer(EburklangLevelerProcessor& owner, Pictures& pictures)
+    : processor(owner), body(pictures), harmonics(owner), gainReduction(owner), page(std::clamp(owner.drawerPage.load(), 0, 1))
 {
-    addChildComponent(harmonics);
-    addChildComponent(gainReduction);
-    setVisible(false);
+    setInterceptsMouseClicks(false, true);
+    addAndMakeVisible(body);
+    body.addChildComponent(harmonics);
+    body.addChildComponent(gainReduction);
+    harmonicsName.setTooltip("What the photocell and the valves add (amber), next to the same signal, reduced as much, without it (grey).");
+    gainReductionName.setTooltip("The last 10 seconds of gain reduction, over the input's level; left and right apart in Separate.");
+
+    for (int i = 0; i < 2; ++i)
+    {
+        auto& name = getPageButton(i);
+        body.addAndMakeVisible(name);
+        name.setMouseClickGrabsKeyboardFocus(false);
+        name.onClick = [this, i] { setPage(i); };
+    }
+
+    amount = target = owner.drawerOpen.load() ? 1.0f : 0.0f;
+    setVisible(needsRoom());
+    updateViews();
 }
 
-AnalysisPanel::~AnalysisPanel()
+AnalysisDrawer::~AnalysisDrawer()
 {
     processor.setHarmonicsWanted(false);
 }
 
-void AnalysisPanel::resized()
+void AnalysisDrawer::setOpen(bool open, bool animate)
 {
-    harmonics.setBounds(getLocalBounds());
-    gainReduction.setBounds(getLocalBounds());
+    if (open == isOpen() && (animate || !isTimerRunning()))
+        return;
+
+    const bool hadRoom = needsRoom();
+    target = open ? 1.0f : 0.0f;
+    from = amount;
+    slideStart = juce::Time::getMillisecondCounterHiRes();
+    updateViews();
+
+    if (needsRoom() && !hadRoom)
+    {
+        setVisible(true);
+
+        if (onRoom)
+            onRoom();
+    }
+
+    if (animate)
+        startTimerHz(60);
+    else
+        moveTo(target);
 }
 
-void AnalysisPanel::show(Page newPage)
+void AnalysisDrawer::setPage(int newPage)
 {
-    page = newPage;
-    const bool first = page == Page::Harmonics, second = page == Page::GainReduction;
-    processor.setHarmonicsWanted(first);
-    setVisible(first || second);
-    setTitle(first ? "Harmonics" : "Gain reduction over time");
-    harmonics.setVisible(first);
-    gainReduction.setVisible(second);
-    harmonics.setRunning(first);
-    gainReduction.setRunning(second);
-    repaint();
+    page = std::clamp(newPage, 0, 1);
+    updateViews();
 }
 
-void AnalysisPanel::paint(juce::Graphics& g)
+void AnalysisDrawer::updateViews()
 {
+    processor.drawerPage.store(page);
+    processor.drawerOpen.store(isOpen());
+    processor.setHarmonicsWanted(isOpen() && page == 0);
+    harmonics.setVisible(page == 0);
+    gainReduction.setVisible(page == 1);
+    harmonics.setRunning(isOpen() && page == 0);
+    gainReduction.setRunning(isOpen() && page == 1);
+    harmonicsName.setToggleState(page == 0, juce::dontSendNotification);
+    gainReductionName.setToggleState(page == 1, juce::dontSendNotification);
+}
+
+void AnalysisDrawer::timerCallback()
+{
+    const double t = std::clamp((juce::Time::getMillisecondCounterHiRes() - slideStart) / slideMilliseconds, 0.0, 1.0);
+
+    if (t >= 1.0)
+        moveTo(target);
+    else
+    {
+        amount = from + (target - from) * (1.0f - static_cast<float>(std::pow(1.0 - t, 3.0))); // ease out
+        resized();
+    }
+}
+
+void AnalysisDrawer::moveTo(float newAmount)
+{
+    stopTimer();
+    amount = newAmount;
+    resized();
+
+    if (!needsRoom())
+    {
+        setVisible(false);
+
+        if (onRoom)
+            onRoom();
+    }
+}
+
+void AnalysisDrawer::resized()
+{
+    body.setBounds(getLocalBounds().translated(0, juce::roundToInt((amount - 1.0f) * static_cast<float>(getHeight()))));
+    harmonics.setBounds(layout::screen);
+    gainReduction.setBounds(layout::screen);
+    const auto title = layout::screen.getPosition().translated(40, 3); // over the plots' left edge
+    harmonicsName.setBounds(title.x, title.y, 96, 22);
+    gainReductionName.setBounds(title.x + 112, title.y, 128, 22);
+}
+
+void AnalysisDrawer::paintOverChildren(juce::Graphics& g)
+{
+    // The front lies on top of the drawer: its edge's shadow.
+    g.setGradientFill({juce::Colours::black.withAlpha(0.55f), 0.0f, 0.0f, juce::Colours::transparentBlack, 0.0f, 7.0f, false});
+    g.fillRect(body.getBounds().getIntersection(getLocalBounds().withHeight(7)));
+}
+
+void AnalysisDrawer::Body::paint(juce::Graphics& g)
+{
+    const auto area = getLocalBounds().toFloat();
+    pictures.draw(g, Pictures::drawer, area, area);
+}
+
+void AnalysisDrawer::Name::paintButton(juce::Graphics& g, bool over, bool)
+{
+    const bool shown = getToggleState(), focused = hasKeyboardFocus(false);
     g.setFont(legendFont(11.0f));
-    g.setColour(legend.withAlpha(0.9f));
-    g.drawText(page == Page::Harmonics ? "HARMONICS" : "GAIN REDUCTION", 40, 4, 200, 20, juce::Justification::centredLeft, false);
+    g.setColour(legend.withAlpha(shown ? 1.0f : over || focused ? 0.75f : 0.45f));
+    g.drawText(getName(), getLocalBounds(), juce::Justification::centredLeft, false);
+
+    if (shown || focused)
+    {
+        g.setColour(shown ? amber : legend.withAlpha(0.75f));
+        g.fillRect(0.0f, static_cast<float>(getHeight()) - 2.0f,
+                   juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), getName()) - 1.5f, 1.5f);
+    }
+}
+
+//==============================================================================
+DrawerTab::DrawerTab(AnalysisDrawer& theDrawer) : juce::Button("Analysis"), drawer(theDrawer)
+{
+    setTitle("Analysis");
+    setMouseClickGrabsKeyboardFocus(false);
+    onClick = [this]
+    {
+        drawer.setOpen(!drawer.isOpen(), true);
+        repaint();
+    };
+}
+
+juce::String DrawerTab::getTooltip()
+{
+    return drawer.isOpen() ? juce::String() : "ANALYSIS - the harmonics the circuit adds, and the gain reduction of the last 10 seconds";
+}
+
+void DrawerTab::paintButton(juce::Graphics& g, bool over, bool)
+{
+    const auto area = getLocalBounds().toFloat();
+    const bool bright = over || hasKeyboardFocus(false);
+
+    if (bright)
+    {
+        juce::Path shape;
+        shape.addRoundedRectangle(area.getX() + 0.5f, area.getY(), area.getWidth() - 1.0f, area.getHeight(), 5.0f, 5.0f, true, true, false, false);
+        g.setColour(juce::Colours::white.withAlpha(0.08f));
+        g.fillPath(shape);
+    }
+
+    // Down when closed, up when open.
+    const float x = area.getCentreX(), y = area.getCentreY(), w = 9.0f, h = drawer.isOpen() ? -3.5f : 3.5f;
+    juce::Path chevron;
+    chevron.startNewSubPath(x - w, y - h);
+    chevron.lineTo(x, y + h);
+    chevron.lineTo(x + w, y - h);
+    g.setColour(legend.withAlpha(bright ? 1.0f : 0.8f));
+    g.strokePath(chevron, juce::PathStrokeType(1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 } // namespace eburklangleveler::ui

@@ -3,7 +3,6 @@
 
 #include "PluginEditor.h"
 
-#include "EburklangLevelerPictures.h"
 #include "Parameters.h"
 
 #include <algorithm>
@@ -35,61 +34,6 @@ void engrave(juce::Graphics& g, const juce::String& text, juce::Rectangle<float>
     g.drawText(text, area, juce::Justification::centred, false);
 }
 } // namespace
-
-//==============================================================================
-Pictures::Pictures()
-{
-    const auto load = [this](int name, const juce::String& resource)
-    {
-        int size = 0;
-        const char* const data = EburklangLevelerPictures::getNamedResource(resource.toRawUTF8(), size);
-        jassert(data != nullptr);
-        pictures[static_cast<std::size_t>(name)].original = juce::ImageCache::getFromMemory(data, size); // one for all instances
-    };
-    load(front, "panel_jpg");
-    load(frontLit, "panel_lit_jpg");
-    load(drawer, "drawer_jpg");
-    load(glass, "glass_png");
-
-    for (int step = 0; step < layout::knobSteps; ++step)
-    {
-        load(gainKnob + step, "knob_" + juce::String(step) + "_jpg");
-        load(peakKnob + step, "peak_" + juce::String(step) + "_jpg");
-    }
-}
-
-void Pictures::draw(juce::Graphics& g, int name, juce::Rectangle<float> target, juce::Rectangle<float> source, float alpha)
-{
-    auto& [original, fitted] = pictures[static_cast<std::size_t>(name)];
-
-    if (original.isNull() || target.isEmpty() || source.isEmpty())
-        return;
-
-    constexpr float rendered = 3.0f; // pixels per unit: SCALE in tools/ui/render_ui.py
-    const float scale = g.getInternalContext().getPhysicalPixelScaleFactor() * target.getWidth() / source.getWidth();
-    const int width = std::max(1, juce::roundToInt(static_cast<float>(original.getWidth()) * scale / rendered)),
-              height = std::max(1, juce::roundToInt(static_cast<float>(original.getHeight()) * scale / rendered));
-
-    if (fitted.getWidth() != width || fitted.getHeight() != height)
-    {
-        fitted = original;
-
-        while (fitted.getWidth() > 2 * width) // by halves, so that no pixel is skipped
-            fitted = fitted.rescaled(fitted.getWidth() / 2, fitted.getHeight() / 2, juce::Graphics::highResamplingQuality);
-
-        if (fitted.getWidth() != width || fitted.getHeight() != height)
-            fitted = fitted.rescaled(width, height, juce::Graphics::highResamplingQuality);
-    }
-
-    const float across = static_cast<float>(width) * rendered / static_cast<float>(original.getWidth()),
-                down = static_cast<float>(height) * rendered / static_cast<float>(original.getHeight());
-    const juce::Graphics::ScopedSaveState state(g);
-    g.reduceClipRegion(target.getSmallestIntegerContainer());
-    g.setOpacity(alpha);
-    g.drawImageTransformed(fitted, juce::AffineTransform::translation(-source.getX() * across, -source.getY() * down)
-                                       .scaled(target.getWidth() / (source.getWidth() * across), target.getHeight() / (source.getHeight() * down))
-                                       .translated(target.getX(), target.getY()));
-}
 
 //==============================================================================
 LevelerLook::LevelerLook()
@@ -354,7 +298,7 @@ EburklangLevelerEditor::EburklangLevelerEditor(EburklangLevelerProcessor& p)
       oversampling(*p.getValueTreeState().getParameter(params::oversampling), params::oversamplingChoices(),
                    {"Least processor load. Loud treble at heavy settings is a little less exact.",
                     "Recommended: distortion that folds back stays far below hearing.", "For the most demanding cases, at twice the load of 4x."}),
-      analysis(p), peakReductionAttachment(p.getValueTreeState(), params::peakReduction, peakReduction),
+      drawer(p, look.getPictures()), drawerTab(drawer), peakReductionAttachment(p.getValueTreeState(), params::peakReduction, peakReduction),
       gainAttachment(p.getValueTreeState(), params::gain, gain)
 {
     setLookAndFeel(&look);
@@ -389,11 +333,10 @@ EburklangLevelerEditor::EburklangLevelerEditor(EburklangLevelerProcessor& p)
     title(modeTitle, "MODE", 12.0f);
     title(stereoTitle, "STEREO", 12.0f);
     title(meterTitle, "METER", 12.0f);
-    title(analysisTitle, "ANALYSIS", 12.0f);
     title(oversamplingTitle, "OVERSAMPLING", 12.0f);
     title(oversamplingStatus, {}, 11.5f);
 
-    for (auto* label : {&modeTitle, &stereoTitle, &meterTitle, &analysisTitle})
+    for (auto* label : {&modeTitle, &stereoTitle, &meterTitle})
         label->setJustificationType(juce::Justification::centredLeft);
 
     oversamplingTitle.setJustificationType(juce::Justification::centredRight);
@@ -403,44 +346,33 @@ EburklangLevelerEditor::EburklangLevelerEditor(EburklangLevelerProcessor& p)
     oversamplingStatus.setJustificationType(juce::Justification::centredRight);
     oversamplingStatus.setMinimumHorizontalScale(1.0f);
 
-    for (auto* one : std::initializer_list<juce::Component*>{&meter, &mode, &stereo, &meterChoice, &harmonicsButton, &historyButton, &oversampling, &analysis})
+    for (auto* one : std::initializer_list<juce::Component*>{&meter, &mode, &stereo, &meterChoice, &oversampling, &drawer, &drawerTab})
         content.addAndMakeVisible(one);
 
     stereo.setEnabled(p.getMainBusNumInputChannels() > 1); // nothing to link on a mono track
 
-    const auto opens = [this](PanelButton& button, Page page, const juce::String& name, const juce::String& help)
-    {
-        button.setTitle(name);
-        button.setTooltip(help + " Press again to close.");
-        button.onClick = [this, page] { showPage(analysis.getPage() == page ? Page::Closed : page); };
-    };
-    opens(harmonicsButton, Page::Harmonics, "Analysis: Harmonics",
-          "What the photocell and the valves add to the sound (amber), next to the same signal without it (grey).");
-    opens(historyButton, Page::GainReduction, "Analysis: Gain reduction over time",
-          "The last 10 seconds of gain reduction, over the input's level.");
-
     setResizable(true, true);
     setSize(baseWidth, baseHeight);
     setResizeLimits(baseWidth * 3 / 4, baseHeight * 3 / 4, baseWidth * 5 / 2, baseHeight * 5 / 2);
-    showPage(static_cast<Page>(std::clamp(p.panelPage.load(), -1, 1)));
+    drawer.onRoom = [this] { fitToDrawer(); };
+
+    if (drawer.needsRoom()) // it was open when the interface was last closed
+        fitToDrawer();
+
     update();
     startTimerHz(30);
 }
 
-void EburklangLevelerEditor::showPage(Page page)
+void EburklangLevelerEditor::fitToDrawer()
 {
-    const float scale = contentScale();
-    analysis.show(page);
-    plugin.panelPage.store(static_cast<int>(page));
-    harmonicsButton.setToggleState(page == Page::Harmonics, juce::dontSendNotification);
-    historyButton.setToggleState(page == Page::GainReduction, juce::dontSendNotification);
-
-    // Not by setResizeLimits(), which would also resize: the host is to be asked once.
+    // The width stays, and with it the front's size. Not by setResizeLimits(), which would also resize: the host is to be
+    // asked once.
+    const float scale = static_cast<float>(getWidth()) / baseWidth;
     const int height = contentHeight();
     getConstrainer()->setFixedAspectRatio(static_cast<double>(baseWidth) / height);
     getConstrainer()->setSizeLimits(baseWidth * 3 / 4, height * 3 / 4, baseWidth * 5 / 2, height * 5 / 2);
-    setSize(juce::roundToInt(scale * baseWidth), juce::roundToInt(scale * static_cast<float>(height)));
-    resized(); // the size may be the same, and a host may refuse another
+    setSize(getWidth(), juce::roundToInt(scale * static_cast<float>(height)));
+    resized(); // a host may refuse another size
     repaint();
 }
 
@@ -498,12 +430,6 @@ void EburklangLevelerEditor::paint(juce::Graphics& g)
     const juce::Rectangle<float> front{baseWidth, baseHeight};
     look.getPictures().draw(g, Pictures::front, front, front);
 
-    if (analysis.getPage() != Page::Closed)
-    {
-        const juce::Rectangle<float> drawer{baseWidth, layout::drawerHeight};
-        look.getPictures().draw(g, Pictures::drawer, drawer.translated(0.0f, baseHeight), drawer);
-    }
-
     g.setFont(font(15.5f, true).withExtraKerningFactor(0.10f));
     engrave(g, "EBURKLANG LEVELER", layout::badge.toFloat().translated(0.0f, -0.6f));
 }
@@ -535,11 +461,9 @@ void EburklangLevelerEditor::resized()
     row(modeTitle, layout::mode);
     row(stereoTitle, layout::stereo);
     row(meterTitle, layout::meterChoice);
-    row(analysisTitle, layout::analysis);
     mode.setBounds(layout::mode);
     stereo.setBounds(layout::stereo);
     meterChoice.setBounds(layout::meterChoice);
-    harmonicsButton.setBounds(layout::analysis.withTrimmedRight(layout::analysis.getWidth() / 2));
-    historyButton.setBounds(layout::analysis.withTrimmedLeft(layout::analysis.getWidth() / 2));
-    analysis.setBounds(layout::screen);
+    drawer.setBounds(0, baseHeight, baseWidth, layout::drawerHeight);
+    drawerTab.setBounds(layout::tab);
 }

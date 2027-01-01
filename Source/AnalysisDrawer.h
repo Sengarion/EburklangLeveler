@@ -3,15 +3,17 @@
 
 #pragma once
 
-// The analysis panel below the front: the harmonics the circuit adds, and the gain reduction over time. The two views come
-// from Eburklang Opto.
+// The analysis drawer beneath the front: the harmonics the circuit adds, and the gain reduction over time. It works as in the
+// sister projects Eburklang TX and Opto, where it covers the lower part of the front; the two views come from Opto.
 
+#include "Pictures.h"
 #include "dsp/Analysis.h"
 
 #include <juce_dsp/juce_dsp.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -100,34 +102,77 @@ private:
     juce::Image grid;
 };
 
-/** The screen: one of the two views under its name. The buttons on the front choose (PluginEditor.cpp). */
-class AnalysisPanel final : public juce::Component
+/** The space beneath the front, and the drawer that slides down into it from under the front's edge. Its title line chooses
+    the view: HARMONICS or GAIN REDUCTION. Open and view are kept in the processor while the plugin is loaded. */
+class AnalysisDrawer final : public juce::Component, private juce::Timer
 {
 public:
-    enum class Page
-    {
-        Closed = -1,
-        Harmonics,
-        GainReduction
-    };
+    AnalysisDrawer(EburklangLevelerProcessor&, Pictures&);
+    ~AnalysisDrawer() override;
 
-    explicit AnalysisPanel(EburklangLevelerProcessor&);
-    ~AnalysisPanel() override;
+    void setOpen(bool open, bool animate);
+    bool isOpen() const noexcept { return target > 0.5f; }
 
-    void paint(juce::Graphics&) override;
-    void resized() override;
+    /** 0 harmonics, 1 gain reduction. Kept while closed. */
+    void setPage(int page);
+    int getPage() const noexcept { return page; }
 
-    /** Also tells the processor whether the harmonics are wanted. */
-    void show(Page);
-    Page getPage() const noexcept { return page; }
+    /** Whether the window has to be taller: from the start of opening to the end of closing. onRoom: this has changed. */
+    bool needsRoom() const noexcept { return isOpen() || amount > 0.0f; }
+    std::function<void()> onRoom;
 
+    /** How far it is out, 0 to 1. */
+    float getAmount() const noexcept { return amount; }
+
+    juce::Button& getPageButton(int index) noexcept { return index == 0 ? harmonicsName : gainReductionName; }
     HarmonicsView& getHarmonics() noexcept { return harmonics; }
     GainReductionView& getGainReduction() noexcept { return gainReduction; }
 
+    static constexpr double slideMilliseconds = 180.0;
+
+    void resized() override;
+    void paintOverChildren(juce::Graphics&) override;
+
 private:
+    /** A view's name in the title line; the shown one is bright and underlined. */
+    struct Name final : juce::Button
+    {
+        explicit Name(const juce::String& text) : juce::Button(text) {}
+        void paintButton(juce::Graphics&, bool over, bool down) override;
+    };
+
+    /** What slides. */
+    struct Body final : juce::Component
+    {
+        explicit Body(Pictures& rendered) : pictures(rendered) {}
+        void paint(juce::Graphics&) override;
+        Pictures& pictures;
+    };
+
+    void timerCallback() override;
+    void moveTo(float newAmount);
+    void updateViews();
+
     EburklangLevelerProcessor& processor;
+    Body body;
     HarmonicsView harmonics;
     GainReductionView gainReduction;
-    Page page = Page::Closed;
+    Name harmonicsName{"HARMONICS"}, gainReductionName{"GAIN REDUCTION"};
+    int page = 0;
+    float amount = 0.0f, from = 0.0f, target = 0.0f; ///< 0 closed ... 1 open
+    double slideStart = 0.0;
+};
+
+/** The tab on the front's lower edge (rendered), with a chevron that points where the drawer will go. */
+class DrawerTab final : public juce::Button
+{
+public:
+    explicit DrawerTab(AnalysisDrawer&);
+
+    void paintButton(juce::Graphics&, bool over, bool down) override;
+    juce::String getTooltip() override;
+
+private:
+    AnalysisDrawer& drawer;
 };
 } // namespace eburklangleveler::ui

@@ -12,9 +12,9 @@ Source/dsp/            header-only model, no JUCE
   Lanes.h              eight numbers as one for the fitting tool, two for stereo
   FittedConstants.h    GENERATED from tools/fit/params
   ReferenceLeveler.h   everything together, one sample in, one out; StereoReferenceLeveler: two channels, two light loops
-  Analysis.h           what the analysis panel shows: the clean twin, and the rings that carry it to the interface
+  Analysis.h           what the analysis drawer shows: the clean twin, and the rings that carry it to the interface
   BlockDelay.h, SlidingDelay.h, VUMeterBallistics.h   the dry path's delay, the delay that slides after a change of oversampling, the meter's movement
-Source/                the plugin: Parameters.h, PluginProcessor, PluginEditor, AnalysisPanel, PluginLayout.h (where things are)
+Source/                the plugin: Parameters.h, PluginProcessor, PluginEditor, AnalysisDrawer, Pictures, PluginLayout.h (where things are)
 Resources/ui/          the front's pictures, rendered by tools/ui/render_ui.py and built into the plugin
 cmake/                 Plugin.cmake (only with -DEBURKLANGLEVELER_BUILD_PLUGIN=ON), EburklangClapState.cmake
 Tests/dsp/             Catch2 tests of the model, without JUCE; AliasingTests.cpp holds the limits for aliasing and intermodulation
@@ -70,11 +70,12 @@ data/                  recordings, converted arrays, results: never in version c
   buttons. The editor adds what moves or is lettered: needle, pointers, scales, text. A knob has 32 flutes, so eight pictures of one flute's turn are a whole turn, and the light stays where it is. Lit
   buttons are cut from a second picture with every lamp on. Render again after a change of `PluginLayout.h` or the script, about two minutes on a recent Mac:
   `<blender> -b --factory-startup --python tools/ui/render_ui.py -- --out Resources/ui`. Each picture is scaled once per window size.
-- **Analysis:** a screen below the front. It isn't a parameter and isn't saved; a reopened interface shows it as it was left.
+- **Analysis:** a drawer beneath the front, with the tab, chevron, title line and 180 ms slide of the sister plugins. There it covers the lower part of the front; here the window grows before it slides out
+  and shrinks once it is in, so the host is asked for one new size each way. Open and view aren't parameters and aren't saved; a reopened interface shows them as they were left.
   - *Harmonics* come from a clean twin (`dsp::CleanTwin`): the same input through a straight amplifier and the same output filter, its gain the real one averaged over 25 ms (a triangle, lined up in time).
     Added = real output minus twin. So the second and third harmonic shown are those in the output, within 0.3 dB in the tests (200 Hz and 1 kHz, 2x to 8x), and the twin has none. Under 40 Hz the average
     follows the ripple partly: the third harmonic shows 1 dB low at 30 Hz and 4 dB low at 20 Hz. Both channels' mean. It runs only while the view is open.
-  - *GR history*: the largest reduction and the input's peak of every 5 ms, always kept.
+  - *Gain reduction*: the largest reduction and the input's peak of every 5 ms, always kept.
   - Tests: the output is bit-identical with the harmonics shown or not, also through changes of oversampling; nothing is allocated.
 - **State:** JUCE's parameter tree as XML. Data that isn't a whole state is refused and changes nothing; the CLAP wrapper is adapted at build time so that it says so to the host.
 - **No allocation and no waiting** in processing (tested). Nothing is installed by the build.

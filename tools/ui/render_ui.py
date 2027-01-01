@@ -33,10 +33,11 @@ KNOB_CROP, KNOB_STEPS, FLUTES = 148, 8, 32
 METER = (250, 62, 300, 176)
 METER_FRAME = 17                     # the bezel's width
 BADGE = (34, 15, 230, 30)
-BUTTONS = [(330 + 110 * i, y, 110, 28) for y in (252, 288, 324, 360) for i in range(2)] + \
+BUTTONS = [(330 + 110 * i, y, 110, 28) for y in (256, 292, 328) for i in range(2)] + \
           [(596 + 56 * i, 16, 56, 28) for i in range(3)]
 SCREWS = [(15, 15), (785, 15), (15, 385), (785, 385)]
-SCREEN = (26, 18, 748, 192)          # in the drawer
+SCREEN = (26, 14, 748, 198)          # in the drawer
+TAB = (368, 381, 64, 40)             # opens the drawer; runs on below the front's edge
 
 
 def srgb_to_lin(c):
@@ -551,6 +552,14 @@ def button(sc, x, y, w, h, lit):
     bevel(cap, 0.03, 4)
 
 
+def tab(sc):
+    """The drawer's tab: of the drawer's own material, so that the two look like one piece."""
+    x, y, w, h = TAB
+    px, py = at(x + w / 2, y + h / 2)
+    ob = link(sc, 'tab', prism_mesh('tab', rounded_rect_poly(w / UNITS, h / UNITS, 0.11), -0.1, 0.10), (px, py, 0), [phenolic('tab', 0.27)])
+    bevel(ob, 0.025, 4)
+
+
 def front(sc, lit, turned=0.0):
     x, y, w, h = METER
     holes = [(x + 4, y + 4, w - 8, h - 8, 6)] + [(bx + 3, by + 2, bw - 6, bh - 4, 3) for bx, by, bw, bh in BUTTONS]
@@ -558,6 +567,7 @@ def front(sc, lit, turned=0.0):
     screws(sc, SCREWS, HEIGHT)
     meter(sc)
     badge(sc)
+    tab(sc)
     for place in KNOBS.values():
         knob(sc, *place, turned)
     for place in BUTTONS:
@@ -566,13 +576,20 @@ def front(sc, lit, turned=0.0):
 
 
 def drawer(sc):
+    """A phenolic frame that comes out from under the front (so it has no upper edge of its own), with a screen behind glass."""
     x, y, w, h = SCREEN
-    plate(sc, DRAWER, [(x - 6, y - 6, w + 12, h + 12, 7)])
+    above = 40
     px, py = at(x + w / 2, y + h / 2, DRAWER)
-    frame = link(sc, 'frame', prism_mesh('frame', rounded_rect_poly((w + 16) / UNITS, (h + 16) / UNITS, 0.18), -0.2, 0.08), (px, py, 0), [phenolic('frame', 0.27)])
-    cut_out(frame, prism_mesh('window', rounded_rect_poly(w / UNITS, h / UNITS, 0.10), -1, 1), (px, py, 0))
-    bevel(frame, 0.03, 3)
+    fx, fy = at(WIDTH / 2, (DRAWER - above) / 2, DRAWER)
+    frame = link(sc, 'frame', prism_mesh('frame', rounded_rect_poly((WIDTH - 1) / UNITS, (DRAWER + above - 1) / UNITS, 0.10), -0.2, 0.10),
+                 (fx, fy, 0), [phenolic('frame', 0.27)])
+    cut_out(frame, prism_mesh('window', rounded_rect_poly(w / UNITS, h / UNITS, 0.12), -1, 1), (px, py, 0))
+    bevel(frame, 0.03, 4)
     link(sc, 'screen', prism_mesh('screen', rounded_rect_poly((w + 8) / UNITS, (h + 8) / UNITS, 0.1), -0.16, -0.08), (px, py, 0), [screen_material()])
+    steel = brushed('small', (0.62, 0.61, 0.58), 0.30)
+    head = screw_head_mesh(sc, 'small', 0.15, steel)
+    for i, (sx, sy) in enumerate(((13, 16), (WIDTH - 13, 16), (13, DRAWER - 12), (WIDTH - 13, DRAWER - 12))):
+        link(sc, 'small', head, (*at(sx, sy, DRAWER), 0.10)).rotation_euler = (0, 0, 0.4 + 1.3 * i)
     lean(sc)
 
 
