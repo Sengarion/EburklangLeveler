@@ -92,7 +92,7 @@ private:
     OutputResponse<Pair> response;
     std::size_t length, at = 0, waiting = 0;
     std::vector<Pair> gains, means, straight, real;
-    std::array<Pair, 8> made{};
+    alignas(Pair) std::array<Pair, 8> made{}; // alignas: as in ReferenceLeveler.h, for Microsoft's library
     Pair gainSum{}, meanSum{};
 };
 
