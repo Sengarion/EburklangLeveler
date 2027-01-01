@@ -254,27 +254,62 @@ void VuMeter::paint(juce::Graphics& g)
 }
 
 //==============================================================================
-ChoiceButtons::ChoiceButtons(juce::RangedAudioParameter& parameter, const juce::StringArray& captions, const juce::StringArray& help)
+ChoiceButtons::ChoiceButtons(juce::RangedAudioParameter& parameter, const juce::StringArray& captions, const juce::StringArray& help,
+                             juce::RangedAudioParameter* lastSwitch)
 {
     setTitle(parameter.getName(64));
+    const int choices = captions.size() - (lastSwitch != nullptr ? 1 : 0);
 
     for (int i = 0; i < captions.size(); ++i)
     {
         auto* button = buttons.add(new PanelButton(captions[i]));
-        button->setTitle(parameter.getName(64) + ": " + parameter.getText(parameter.convertTo0to1(static_cast<float>(i)), 64));
-        button->onClick = [this, i] { attachment->setValueAsCompleteGesture(static_cast<float>(i)); };
         button->setTooltip(help[i]);
         addAndMakeVisible(button);
+
+        if (i == choices)
+        {
+            button->setTitle(parameter.getName(64) + ": " + lastSwitch->getName(64));
+            button->onClick = [this] { switchAttachment->setValueAsCompleteGesture(1.0f); };
+            continue;
+        }
+
+        button->setTitle(parameter.getName(64) + ": " + parameter.getText(parameter.convertTo0to1(static_cast<float>(i)), 64));
+        button->onClick = [this, i]
+        {
+            attachment->setValueAsCompleteGesture(static_cast<float>(i));
+
+            if (switchAttachment != nullptr)
+                switchAttachment->setValueAsCompleteGesture(0.0f);
+        };
     }
 
-    attachment = std::make_unique<juce::ParameterAttachment>(
-        parameter,
-        [this](float value)
-        {
-            for (int i = 0; i < buttons.size(); ++i)
-                buttons[i]->setToggleState(i == juce::roundToInt(value), juce::dontSendNotification);
-        });
+    attachment = std::make_unique<juce::ParameterAttachment>(parameter,
+                                                             [this](float value)
+                                                             {
+                                                                 chosen = juce::roundToInt(value);
+                                                                 light();
+                                                             });
+
+    if (lastSwitch != nullptr)
+        switchAttachment = std::make_unique<juce::ParameterAttachment>(*lastSwitch,
+                                                                       [this](float value)
+                                                                       {
+                                                                           switchedOn = value > 0.5f;
+                                                                           light();
+                                                                       });
+
     attachment->sendInitialUpdate();
+
+    if (switchAttachment != nullptr)
+        switchAttachment->sendInitialUpdate();
+}
+
+void ChoiceButtons::light()
+{
+    const int lit = switchedOn ? buttons.size() - 1 : chosen;
+
+    for (int i = 0; i < buttons.size(); ++i)
+        buttons[i]->setToggleState(i == lit, juce::dontSendNotification);
 }
 
 void ChoiceButtons::resized()
@@ -289,10 +324,12 @@ EburklangLevelerEditor::EburklangLevelerEditor(EburklangLevelerProcessor& p)
     : AudioProcessorEditor(p), plugin(p), meter(p, look.getPictures()),
       mode(*p.getValueTreeState().getParameter(params::mode), {"COMPRESS", "LIMIT"},
            {"The gentler curve.", "Flattens the curve at heavy settings: up to a few dB more reduction."}),
-      stereo(*p.getValueTreeState().getParameter(params::stereo), {"LINKED", "SEPARATE"},
+      stereo(*p.getValueTreeState().getParameter(params::stereo), {"LINKED", "SEPARATE", "MONO"},
              {"As two original units joined by their stereo link: both channels are reduced alike, by the mean of left and right. "
               "A sound on one side only counts half, and sounds of opposite polarity cancel, so very wide material is reduced less.",
-              "Each channel is reduced by its own sound only. The stereo image can shift."}),
+              "Each channel is reduced by its own sound only. The stereo image can shift.",
+              "One unit: the mean of left and right goes in and comes out on both sides. What is opposite in the two cancels."},
+             p.getValueTreeState().getParameter(params::mono)),
       meterChoice(*p.getValueTreeState().getParameter(params::meter), {"REDUCTION", "OUTPUT"},
                   {"The needle rests on 0 and falls by the reduction in dB.", "Output level: 0 is -18 dBFS."}),
       oversampling(*p.getValueTreeState().getParameter(params::oversampling), params::oversamplingChoices(),

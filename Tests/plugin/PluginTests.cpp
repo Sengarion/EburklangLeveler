@@ -185,6 +185,60 @@ TEST_CASE("Separate channels don't share their reduction; mono gives what a ster
     CHECK(db(std::abs(tone(both[0], 500.0, 48000.0, 14400, 9600)) / 0.5) < -6.0);
 }
 
+TEST_CASE("Mono: one unit hears the mean and plays on both sides, whatever came before; bypass stays stereo", "[plugin]")
+{
+    const float separate = GENERATE(0.0f, 1.0f);
+    const bool harmonics = GENERATE(false, true);
+    CAPTURE(separate, harmonics);
+    const auto left = sine(500.0, 0.6, 48000.0), right = sine(730.0, 0.2, 48000.0);
+    const Signal wide = [&](int ch, int i) { return ch == 0 ? left(0, i) : right(0, i); };
+    const Signal mean = [&](int, int i) { return 0.5f * (left(0, i) + right(0, i)); };
+
+    const auto prepared = [&](EburklangLevelerProcessor& p, int channels, float mono)
+    {
+        setLayout(p, channels);
+        set(p, params::peakReduction, 70.0f);
+        set(p, params::stereo, separate);
+        set(p, params::mono, mono);
+        p.setHarmonicsWanted(harmonics);
+        p.prepareToPlay(48000.0, 512);
+    };
+
+    // On from the start: a mono track of the mean, on both sides.
+    EburklangLevelerProcessor one, track, same;
+    prepared(one, 2, 1.0f);
+    prepared(track, 1, 0.0f);
+    prepared(same, 1, 1.0f);
+    const auto out = run(one, wide, 24000, 512), reference = run(track, mean, 24000, 512);
+    CHECK(out[0] == out[1]);
+    double worst = 0.0;
+
+    for (std::size_t i = 0; i < 24000; ++i)
+        worst = std::max(worst, static_cast<double>(std::abs(out[0][i] - reference[0][i])));
+
+    CHECK(worst < 1.0e-6);
+    CHECK_THAT(one.getGainReductionReading(), WithinAbs(track.getGainReductionReading(), 1e-3));
+    CHECK(one.getGainReductionReading() < -3.0f);
+    CHECK(run(same, mean, 24000, 512) == reference); // nothing to add up on a mono track
+
+    // Turned on while the two units are reduced very differently: alike as soon as the ramp is over.
+    EburklangLevelerProcessor later;
+    prepared(later, 2, 0.0f);
+    const auto changed = run(later, [&](int ch, int i) { return ch == 0 ? left(0, i) : 0.01f * right(0, i); }, 48000, 480,
+                             [&](int start) { set(later, params::mono, start >= 24000 ? 1.0f : 0.0f); });
+    CHECK_FALSE(std::equal(changed[0].begin(), changed[0].begin() + 24000, changed[1].begin()));
+    CHECK(std::equal(changed[0].begin() + 24960, changed[0].end(), changed[1].begin() + 24960));
+
+    EburklangLevelerProcessor bypassed;
+    prepared(bypassed, 2, 1.0f);
+    const auto dry = run(bypassed, wide, 4800, 480, {}, true);
+    const auto late = static_cast<std::size_t>(bypassed.getLatencySamples());
+
+    for (std::size_t ch = 0; ch < 2; ++ch)
+        for (std::size_t i = late; i < 4800; ++i)
+            REQUIRE(juce::exactlyEqual(dry[ch][i], wide(static_cast<int>(ch), static_cast<int>(i - late))));
+}
+
 TEST_CASE("Linked channels keep the stereo image", "[plugin]")
 {
     EburklangLevelerProcessor p;
@@ -258,7 +312,7 @@ TEST_CASE("Bypass is the input itself, late by the reported latency, and fades i
 
 TEST_CASE("Moving any control during a tone makes no click", "[plugin]")
 {
-    const auto* id = GENERATE(params::peakReduction, params::gain, params::mode, params::stereo);
+    const auto* id = GENERATE(params::peakReduction, params::gain, params::mode, params::stereo, params::mono);
     CAPTURE(id);
     EburklangLevelerProcessor p;
     set(p, params::peakReduction, 50.0f);
@@ -275,7 +329,7 @@ TEST_CASE("Moving any control during a tone makes no click", "[plugin]")
                                      return;
 
                                  const bool up = (start / 4800) % 2 == 0;
-                                 set(p, id, id == params::mode || id == params::stereo ? (up ? 1.0f : 0.0f) : id == params::gain ? (up ? 6.0f : 0.0f)
+                                 set(p, id, id == params::mode || id == params::stereo || id == params::mono ? (up ? 1.0f : 0.0f) : id == params::gain ? (up ? 6.0f : 0.0f)
                                                                                                     : (up ? 70.0f : 50.0f));
                              })[0];
         double worst = 0.0;
@@ -385,7 +439,7 @@ TEST_CASE("Meter: the output reads its RMS in dBFS, the reduction what the model
 }
 
 //==============================================================================
-TEST_CASE("Parameters: these six, with their ranges, defaults and texts", "[parameters]")
+TEST_CASE("Parameters: these seven, with their ranges, defaults and texts", "[parameters]")
 {
     EburklangLevelerProcessor p;
     REQUIRE(p.getParameters().size() == static_cast<int>(std::size(params::allIds)));
@@ -402,6 +456,17 @@ TEST_CASE("Parameters: these six, with their ranges, defaults and texts", "[para
     CHECK(p.getValueTreeState().getParameter(params::gain)->getCurrentValueAsText() == "+12.5 dB");
     set(p, params::oversampling, 2.0f);
     CHECK(p.getValueTreeState().getParameter(params::oversampling)->getCurrentValueAsText() == "8x");
+
+    auto* const mono = p.getValueTreeState().getParameter(params::mono);
+    CHECK_THAT(get(p, params::mono), WithinAbs(0.0, 0.0));
+    CHECK(mono->getCurrentValueAsText() == "Off");
+    CHECK(mono->getValueForText("On") > 0.5f);
+
+    // Hosts number them in this order, and keep automation as 0 to 1: 1 has meant "Separate" since 0.1.0.
+    CHECK(p.getParameters().getLast() == mono);
+    auto* const stereo = p.getValueTreeState().getParameter(params::stereo);
+    stereo->setValueNotifyingHost(1.0f);
+    CHECK(stereo->getCurrentValueAsText() == "Separate");
 }
 
 TEST_CASE("Value to text to value to text is stable for every parameter", "[parameters]")
@@ -425,6 +490,7 @@ TEST_CASE("State comes back whole; data that isn't a state changes nothing", "[s
     set(source, params::stereo, 1.0f);
     set(source, params::meter, 1.0f);
     set(source, params::oversampling, 2.0f);
+    set(source, params::mono, 1.0f);
     juce::MemoryBlock saved;
     source.getStateInformation(saved);
     const int size = static_cast<int>(saved.getSize());
@@ -448,6 +514,7 @@ TEST_CASE("State comes back whole; data that isn't a state changes nothing", "[s
     REQUIRE(target.restoreState(empty.getData(), static_cast<int>(empty.getSize())));
     CHECK_THAT(get(target, params::gain), WithinAbs(0.0, 1e-5));
     CHECK_THAT(get(target, params::oversampling), WithinAbs(1.0, 0.0));
+    CHECK_THAT(get(target, params::mono), WithinAbs(0.0, 0.0));
 }
 
 // EburklangLevelerPluginTests "[speed]": what a stereo instance costs on one core.

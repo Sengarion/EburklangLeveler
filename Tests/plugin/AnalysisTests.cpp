@@ -161,6 +161,13 @@ TEST_CASE("The history agrees with the meter; channels apart when separate; noth
     CHECK_THAT(working.grDb[1], WithinAbs(0.0, 0.1));
     CHECK_THAT(working.inputPeak, WithinAbs(0.5, 0.01));
 
+    set(p, params::mono, 1.0f); // one unit, on half the level: what is on one side only
+    const auto one = last(false);
+    CHECK_THAT(one.grDb[1], WithinAbs(one.grDb[0], 1e-6));
+    CHECK(one.grDb[0] > 1.0f);
+    CHECK(one.grDb[0] < working.grDb[0]);
+    CHECK_THAT(one.inputPeak, WithinAbs(0.25, 0.01));
+
     const auto resting = last(true);
     CHECK_THAT(resting.grDb[0], WithinAbs(0.0, 1e-6));
     CHECK_THAT(resting.inputPeak, WithinAbs(0.5, 0.01));

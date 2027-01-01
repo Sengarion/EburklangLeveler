@@ -403,7 +403,8 @@ void GainReductionView::read()
     history.readLatest(entries.data(), n);
 
     const auto* const stereo = processor.getValueTreeState().getRawParameterValue(params::stereo);
-    const int channels = processor.getMainBusNumInputChannels() > 1 &&
+    const auto* const mono = processor.getValueTreeState().getRawParameterValue(params::mono);
+    const int channels = processor.getMainBusNumInputChannels() > 1 && mono->load(std::memory_order_relaxed) < 0.5f &&
                                  juce::roundToInt(stereo->load(std::memory_order_relaxed)) == static_cast<int>(params::Stereo::Separate)
                              ? 2
                              : 1;

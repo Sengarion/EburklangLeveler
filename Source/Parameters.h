@@ -23,12 +23,16 @@ inline constexpr auto stereo = "stereo";
 inline constexpr auto meter = "meter";
 inline constexpr auto oversampling = "oversampling";
 
-/** Every ID, in layout order. */
-inline constexpr const char* allIds[] = {peakReduction, gain, mode, stereo, meter, oversampling};
+/** Since 0.3.0. A switch of its own, not a third choice of `stereo`: VST3 hosts keep automation as 0 to 1, where a third
+    choice would turn every "Separate" (1) in existing projects into "Mono". */
+inline constexpr auto mono = "mono";
 
-inline constexpr int versionHint = 1;
+/** Every ID, in layout order. New ones go to the end. */
+inline constexpr const char* allIds[] = {peakReduction, gain, mode, stereo, meter, oversampling, mono};
 
-/** Choice indices; only ever append. */
+inline constexpr int versionHint = 1, versionHintMono = 2;
+
+/** Choice indices. Never append one to an automatable choice (see `mono`). */
 enum class Mode
 {
     Compress = 0,
@@ -112,6 +116,11 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     addChoice(stereo, "Stereo", stereoChoices(), static_cast<int>(Stereo::Linked), true);
     addChoice(meter, "Meter", meterChoices(), static_cast<int>(Meter::GainReduction), false);
     addChoice(oversampling, "Oversampling", oversamplingChoices(), static_cast<int>(Oversampling::x4), false);
+    layout.add(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{mono, versionHintMono}, "Mono", false,
+        juce::AudioParameterBoolAttributes()
+            .withStringFromValueFunction([](bool on, int) { return String(on ? "On" : "Off"); })
+            .withValueFromStringFunction([](const String& text) { return text.trim().equalsIgnoreCase("on") || text.getIntValue() != 0; })));
     return layout;
 }
 } // namespace eburklangleveler::params

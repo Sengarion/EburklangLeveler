@@ -19,9 +19,10 @@
 /** The plugin around the reference model (dsp::ReferenceLevelerOf).
 
     A mono or stereo bus, the same in and out. Stereo is two units side by side with the same settings,
-    either joined as the original's link joins them (dsp::ControlPath::setLink) or each on its own.
+    either joined as the original's link joins them (dsp::ControlPath::setLink) or each on its own. Mono is one
+    unit: it hears the mean of left and right and is heard on both sides, whatever Stereo says. Bypass stays stereo.
 
-    Moving controls never click: Peak Reduction, Gain, Mode and Stereo ramp over rampSeconds, and bypass
+    Moving controls never click: Peak Reduction, Gain, Mode, Stereo and Mono ramp over rampSeconds, and bypass
     fades to the input, delayed by the reported latency, while the model keeps running.
 
     Oversampling: every factor within maxProcessingRate is built in prepareToPlay(). A new choice waits
@@ -143,7 +144,7 @@ private:
     /** The moving controls, sample by sample. A copy lets a second engine follow the same moves. */
     struct Controls
     {
-        juce::SmoothedValue<double> sidechainGain, audioGain, limitOhms, link;
+        juce::SmoothedValue<double> sidechainGain, audioGain, limitOhms, link, mono;
         juce::SmoothedValue<float> bypassAmount;
     };
 
@@ -191,7 +192,7 @@ private:
 
     juce::AudioProcessorValueTreeState state;
     std::atomic<float>*peakReductionValue = nullptr, *gainValue = nullptr, *modeValue = nullptr, *stereoValue = nullptr,
-                      *oversamplingValue = nullptr;
+                      *oversamplingValue = nullptr, *monoValue = nullptr;
 
     std::array<std::optional<Engine>, numEngines> engines;
     int current = 2;

@@ -46,8 +46,10 @@ data/                  recordings, converted arrays, results: never in version c
 
 - **Signal path:** exactly `StereoReferenceLeveler`; a test compares the two sample by sample at five block sizes. Mono runs the same code with both halves alike.
 - **Stereo is two units with the same settings.** Linked (default), both hear the mean of the two channels, as the original's link does it
-  (docs/CIRCUIT.md): the image stays, and what cancels between the channels isn't heard. Separate, each has its own reduction.
-- **Controls:** Peak Reduction 0 to 100 (the dial's numbers; the model counts 0 to 10), Gain -20 to +40 dB, Compress or Limit, stereo, meter,
+  (docs/CIRCUIT.md): the image stays, and what cancels between the channels isn't heard. Separate, each has its own reduction. Both have the same constants: there are no tolerances between them.
+- **Mono** is a parameter of its own (`mono`, since 0.3.0), not a third choice of `stereo`: VST3 automation is stored as 0 to 1, and a third choice would turn "Separate" (1) into "Mono". The mean of left and
+  right goes in, and the first unit's output, gain and meter go to both sides. So both are equal to the last bit 20 ms after the switch, however differently the two were reduced before. Bypass stays stereo.
+- **Controls:** Peak Reduction 0 to 100 (the dial's numbers; the model counts 0 to 10), Gain -20 to +40 dB, Compress or Limit, stereo, mono, meter,
   oversampling 2x, 4x (default) or 8x. No "off": the loop needs 2x. The processing rate stays within 384 kHz, so high session rates get less.
 - **Moving controls** ramp over 20 ms. Limit is a resistance of 0 or R7, so the switch ramps too.
 - **Oversampling** has four engines, one per factor, all prepared in advance. A change waits while the transport plays or a render runs, because it moves the latency (96, 108 or

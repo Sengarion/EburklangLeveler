@@ -67,18 +67,24 @@ public:
     using juce::TextButton::TextButton;
 };
 
-/** One button per choice of a parameter; the chosen one is lit. */
+/** One button per choice of a parameter; the chosen one is lit. A switch may add one more button at the end: while it is
+    on, only that one is lit, and a click on a choice turns it off. */
 class ChoiceButtons : public juce::Component
 {
 public:
     /** help: a tooltip per choice. */
-    ChoiceButtons(juce::RangedAudioParameter&, const juce::StringArray& captions, const juce::StringArray& help);
+    ChoiceButtons(juce::RangedAudioParameter&, const juce::StringArray& captions, const juce::StringArray& help,
+                  juce::RangedAudioParameter* lastSwitch = nullptr);
 
     void resized() override;
 
 private:
+    void light();
+
     juce::OwnedArray<PanelButton> buttons;
-    std::unique_ptr<juce::ParameterAttachment> attachment;
+    std::unique_ptr<juce::ParameterAttachment> attachment, switchAttachment;
+    int chosen = 0;
+    bool switchedOn = false;
 };
 
 class EburklangLevelerEditor : public juce::AudioProcessorEditor, private juce::Timer

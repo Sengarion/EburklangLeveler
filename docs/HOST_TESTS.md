@@ -54,7 +54,7 @@ Write down host, version, system, format, sample rate, buffer size and the plugi
 6. **Sample rate:** change the project's rate with the plugin loaded. It keeps working, and the text beside the oversampling says what is running.
 7. **Bypass** during a tone: no click, no shift against a parallel dry track.
 8. **Oversampling while playing:** the change waits, the plugin says so, and it is carried out after the stop.
-9. **Stereo bus:** Linked and Separate on a wide mix; a mono track; a track with one side inverted (Linked hardly reduces it, as documented).
+9. **Stereo bus:** Linked, Separate and Mono on a wide mix; a mono track; a track with one side inverted (Linked hardly reduces it, as documented).
 10. **Many instances:** 32 of them, with the interface of several open. No dropouts at the usual buffer size.
 11. **Analysis:** open and close it with the tab at the lower edge, change between its two views, resize the window with it open, close and reopen the plugin's window. The window grows and shrinks with it, nothing is cut off. (If the host
     gives no more room, the whole front gets smaller instead.)

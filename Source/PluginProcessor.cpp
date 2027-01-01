@@ -26,6 +26,12 @@ float zeroIfNotFinite(float x) noexcept
     return std::isfinite(x) ? x : 0.0f;
 }
 
+/** The first channel on both sides, by this much; exactly so at 1. */
+dsp::Pair oneUnit(dsp::Pair x, double amount) noexcept
+{
+    return amount <= 0.0 ? x : dsp::Pair{x[0], amount >= 1.0 ? x[0] : std::lerp(x[1], x[0], amount)};
+}
+
 constexpr int oversamplingChoiceCount = 3;
 } // namespace
 
@@ -39,6 +45,7 @@ EburklangLevelerProcessor::EburklangLevelerProcessor()
     gainValue = state.getRawParameterValue(params::gain);
     modeValue = state.getRawParameterValue(params::mode);
     stereoValue = state.getRawParameterValue(params::stereo);
+    monoValue = state.getRawParameterValue(params::mono);
     oversamplingValue = state.getRawParameterValue(params::oversampling);
     startTimerHz(ticksPerSecond);
 }
@@ -148,7 +155,7 @@ void EburklangLevelerProcessor::prepareToPlay(double sampleRate, int maximumBloc
         scope.clear();
         twinRunning = -1;
 
-        for (auto* ramp : {&controls.sidechainGain, &controls.audioGain, &controls.limitOhms, &controls.link})
+        for (auto* ramp : {&controls.sidechainGain, &controls.audioGain, &controls.limitOhms, &controls.link, &controls.mono})
             ramp->reset(sampleRate, rampSeconds);
 
         controls.bypassAmount.reset(sampleRate, rampSeconds);
@@ -191,7 +198,7 @@ void EburklangLevelerProcessor::resetEverything() noexcept
 
     setTargets();
 
-    for (auto* ramp : {&controls.sidechainGain, &controls.audioGain, &controls.limitOhms, &controls.link})
+    for (auto* ramp : {&controls.sidechainGain, &controls.audioGain, &controls.limitOhms, &controls.link, &controls.mono})
         ramp->setCurrentAndTargetValue(ramp->getTargetValue());
 
     handoff.next = -1;
@@ -340,6 +347,7 @@ void EburklangLevelerProcessor::setTargets() noexcept
                                  ? dsp::FittedConstants::limitOhms
                                  : 0.0);
     controls.link.setTargetValue(choiceOf(stereoValue, 2) == static_cast<int>(params::Stereo::Linked) ? 1.0 : 0.0);
+    controls.mono.setTargetValue(monoValue->load(std::memory_order_relaxed) > 0.5f ? 1.0 : 0.0);
 }
 
 void EburklangLevelerProcessor::applyControls(int index) noexcept
@@ -495,24 +503,33 @@ void EburklangLevelerProcessor::render(int index, const float* const* in, float*
         if (moves.link.isSmoothing())
             model.setLink(moves.link.getNextValue());
 
-        const Pair in2{static_cast<double>(left[i]), static_cast<double>(right[i])};
+        Pair in2{static_cast<double>(left[i]), static_cast<double>(right[i])};
         Pair wet;
+        const double mono = moves.mono.getNextValue();
+
+        if (mono > 0.0)
+        {
+            const double mean = 0.5 * (in2[0] + in2[1]);
+            in2 = mono >= 1.0 ? Pair{mean, mean} : Pair{std::lerp(in2[0], mean, mono), std::lerp(in2[1], mean, mono)};
+        }
 
         if (twin == nullptr)
             wet = model.process(in2);
         else
         {
-            wet = model.process(in2, [twin](Pair before, Pair gain, Pair after) { twin->take(before, gain, after); });
+            wet = model.process(in2, [twin, mono](Pair before, Pair gain, Pair after)
+                                { twin->take(oneUnit(before, mono), oneUnit(gain, mono), oneUnit(after, mono)); });
             const Pair heard = twin->finish();
             scope.push(zeroIfNotFinite(static_cast<float>(heard[0])), zeroIfNotFinite(static_cast<float>(heard[1])));
         }
 
+        wet = oneUnit(wet, mono);
         out[used - 1][i] = static_cast<float>(wet[1]);
         out[0][i] = static_cast<float>(wet[0]);
 
         if (gainsOut != nullptr)
         {
-            const Pair gain = model.getGain();
+            const Pair gain = oneUnit(model.getGain(), mono);
             (*gainsOut)[0][i] = static_cast<float>(gain[0]);
             (*gainsOut)[1][i] = static_cast<float>(gain[1]);
         }
@@ -566,9 +583,12 @@ void EburklangLevelerProcessor::processChunk(float* const* channels, int numChan
 
     const bool bypassed = !controls.bypassAmount.isSmoothing() && controls.bypassAmount.getTargetValue() > 0.5f;
 
+    const bool mono = controls.mono.getTargetValue() > 0.5;
+
     for (std::size_t i = 0; i < count; ++i) // before the input is overwritten
     {
-        inputPeaks[i] = std::max(std::abs(channels[0][i]), std::abs(channels[used - 1][i]));
+        inputPeaks[i] = mono && !bypassed ? std::abs(0.5f * (channels[0][i] + channels[used - 1][i]))
+                                          : std::max(std::abs(channels[0][i]), std::abs(channels[used - 1][i]));
 
         if (bypassed && harmonicsWanted.load(std::memory_order_relaxed))
             scope.push(0.5f * (channels[0][i] + channels[used - 1][i]), 0.0f);

@@ -49,7 +49,7 @@ Turn up Peak Reduction until the meter moves, then set the level with Gain. That
 | **Peak Reduction** (0 to 100) | How much the unit reduces. It drives the sidechain harder; there is no separate threshold or ratio |
 | **Gain** (-20 to +40 dB) | The level afterwards. It doesn't change the reduction |
 | **Compress / Limit** | Limit flattens the curve at heavy settings: up to a few dB more reduction |
-| **Linked / Separate** | See below. Linked is the default |
+| **Linked / Separate / Mono** | See below. Linked is the default |
 | **Meter** | Gain reduction, or output level with 0 VU at -18 dBFS |
 | **Tab at the lower edge** | Opens the analysis: the harmonics, or the gain reduction over time. See below |
 | **Oversampling** | 4x is recommended. 2x saves processor load, 8x is for the most demanding cases |
@@ -64,7 +64,7 @@ It only shows: the sound is the same, bit for bit, with it open or closed.
   note itself by as much. Sudden starts of a reduction show up for a moment too. Below about 30 Hz the photocell's part is shown too small.
 - **Gain Reduction:** the gain reduction of the last 10 seconds over the input's level; left and right apart when Stereo is on Separate.
 
-### Stereo: what Linked does
+### Stereo: Linked, Separate and Mono
 
 A stereo track runs through two units. **Linked** joins them the way the original's schematic does: both hear the *mean* of left and right and are reduced alike,
 so the image stays where it is. This has two consequences that differ from most modern compressors:
@@ -73,6 +73,10 @@ so the image stays where it is. This has two consequences that differ from most 
 - Sounds of **opposite polarity cancel**. Very wide material, or a track with one channel inverted, may hardly be reduced at all, however loud it is.
 
 If a wide track doesn't react as it should, choose **Separate**: each channel then follows its own level, and the image can move a little.
+
+**Mono** is one unit: it hears the mean of left and right, and both sides play the same. Sounds of opposite polarity cancel here too, and then they are gone. Bypass stays stereo.
+
+The two units are exactly alike. Real ones never are, but how much two of them differ hasn't been measured here.
 
 ### Automation: VST3 or CLAP
 

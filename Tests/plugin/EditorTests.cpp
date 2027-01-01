@@ -8,9 +8,12 @@
 #include "PluginEditor.h"
 #include "TestPlayHead.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <functional>
+#include <utility>
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
@@ -53,7 +56,7 @@ TEST_CASE("The interface moves the parameters and follows them", "[editor]")
     }
 
     const auto buttons = all<juce::TextButton>(*editor);
-    REQUIRE(buttons.size() == 9);
+    REQUIRE(buttons.size() == 10);
 
     for (auto* button : buttons)
     {
@@ -64,6 +67,25 @@ TEST_CASE("The interface moves the parameters and follows them", "[editor]")
     CHECK_THAT(state.getRawParameterValue(params::mode)->load(), WithinAbs(1.0, 0.0));
     CHECK_THAT(state.getRawParameterValue(params::meter)->load(), WithinAbs(1.0, 0.0));
     CHECK_THAT(state.getRawParameterValue(params::oversampling)->load(), WithinAbs(2.0, 0.0));
+
+    // MONO is a switch of its own: it alone is lit, keeps the choice beneath it, and a click on a choice ends it.
+    const auto named = [&](const char* text)
+    { return *std::find_if(buttons.begin(), buttons.end(), [&](auto* b) { return b->getButtonText() == text; }); };
+    const auto values = [&]
+    { return std::pair(state.getRawParameterValue(params::stereo)->load(), state.getRawParameterValue(params::mono)->load()); };
+    const auto lit = [&]
+    { return std::array{named("LINKED")->getToggleState(), named("SEPARATE")->getToggleState(), named("MONO")->getToggleState()}; };
+    CHECK(values() == std::pair(1.0f, 1.0f));
+    CHECK(lit() == std::array{false, false, true});
+    named("SEPARATE")->onClick();
+    CHECK(values() == std::pair(1.0f, 0.0f));
+    CHECK(lit() == std::array{false, true, false});
+    named("MONO")->onClick();
+    named("LINKED")->onClick();
+    CHECK(values() == std::pair(0.0f, 0.0f));
+    CHECK(lit() == std::array{true, false, false});
+    state.getParameter(params::mono)->setValueNotifyingHost(1.0f); // from the host
+    CHECK(lit() == std::array{false, false, true});
 }
 
 TEST_CASE("The needle: 0 dB of reduction on 0, half the voltage at half the way", "[editor]")

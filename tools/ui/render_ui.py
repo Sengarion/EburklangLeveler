@@ -33,7 +33,8 @@ KNOB_CROP, KNOB_STEPS, FLUTES = 148, 8, 32
 METER = (250, 62, 300, 176)
 METER_FRAME = 17                     # the bezel's width
 BADGE = (34, 15, 230, 30)
-BUTTONS = [(330 + 110 * i, y, 110, 28) for y in (256, 292, 328) for i in range(2)] + \
+BUTTONS = [(330 + 110 * i, y, 110, 28) for y in (256, 328) for i in range(2)] + \
+          [(330, 292, 73, 28), (403, 292, 73, 28), (476, 292, 74, 28)] + \
           [(596 + 56 * i, 16, 56, 28) for i in range(3)]
 SCREWS = [(15, 15), (785, 15), (15, 385), (785, 385)]
 SCREEN = (26, 14, 748, 198)          # in the drawer

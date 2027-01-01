@@ -38,7 +38,8 @@ TEST_CASE("States saved by Lustre Leveler load whole", "[state][legacy]")
             CHECK_THAT(value->load(), Catch::Matchers::WithinAbs(child->getDoubleAttribute("value"), 1e-3));
             ++parameters;
         }
-        CHECK(parameters == processor.getParameters().size());
+        CHECK(parameters == 6); // all there were; Mono came with 0.3.0 and stays off
+        CHECK_THAT(processor.getValueTreeState().getRawParameterValue("mono")->load(), Catch::Matchers::WithinAbs(0.0, 0.0));
 
         // Saved again it has the same root tag, so the older version can read it too.
         juce::MemoryBlock again;
