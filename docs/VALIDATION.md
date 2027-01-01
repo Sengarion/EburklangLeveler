@@ -9,7 +9,7 @@ a licence). An independent validation needs new recordings; "What an independent
 The model of release 0.1.0, commit `318c0df`: photocell, panel, sidechain valve, driver limit, filters, dial gains, Limit resistor, amplifier level and the unit's
 frequency response. `docs/validation/manifest-0.1.0.json` lists every fitted number with the checksums of the parameter file and of the model's source files.
 `tools/validation/frozen.py manifest` makes that list from a checkout of the tag. Later code counts as the same model only while its output is identical, sample for sample. An outside review compiled 0.1.0 and 0.1.2 separately and compared 5,282,400 output samples (both modes, four dial positions, 44.1 to
-192 kHz, every factor allowed): all bit-identical. Code has been added to `Source/dsp/` since, above all the 25 units of 0.3.0, but at Tolerance 0 % the sound is the same: 0.1.0 and 0.3.0, compiled separately, gave identical output in 100 combinations of sample rate (44.1 to 192 kHz), oversampling, mode and dial position. At other Tolerance settings the units differ from the frozen model on purpose.
+192 kHz, every factor allowed): all bit-identical. Code has been added to `Source/dsp/` since, above all the 25 units of 0.3.0, but at Tolerance 0 % the sound is the same: 0.1.0 and 0.3.0, compiled separately, gave identical output in 480 combinations of sample rate (44.1 to 192 kHz), oversampling, mode, stereo link, dial position and gain (81,048,000 samples, none different; `tools/validation/compare_versions.py`, report `docs/validation/identity-0.1.0-0.3.0.json`). At other Tolerance settings the units differ from the frozen model on purpose.
 
 ## Rules (written and committed before the run)
 

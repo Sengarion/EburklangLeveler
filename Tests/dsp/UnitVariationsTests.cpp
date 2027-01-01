@@ -142,6 +142,39 @@ TEST_CASE("No unit changes the level of a small signal", "[units]")
         }
 }
 
+TEST_CASE("A loud signal through the amplifier: units differ in level once it saturates, as tubes do", "[units]")
+{
+    // Units 12 and 16, no reduction, 1 kHz with a peak of 0.1. From +20 dB on the output passes digital full scale.
+    struct Step
+    {
+        double gainDb, least, most;
+    };
+
+    for (const auto [gainDb, least, most] : {Step{0.0, 0.0, 0.001}, {20.0, 0.0, 0.01}, {26.0, 0.01, 0.05}, {30.0, 0.2, 0.4}, {40.0, 0.7, 1.1}})
+    {
+        auto settings = settingsFor(0.0);
+        settings.gainDb = gainDb;
+        settings.oversampling = 4;
+        StereoReferenceLeveler model(settings, rate);
+        setUnits(model, 11, 15);
+        Pair sum{};
+
+        for (int n = 0; n < 24000; ++n)
+        {
+            const double x = 0.1 * sine(1000.0, n);
+            const Pair y = model.process(Pair{x, x});
+
+            if (n >= 12000)
+                sum += y * y;
+        }
+
+        const double apart = 10.0 * std::log10(sum[0] / sum[1]);
+        CAPTURE(gainDb, apart);
+        CHECK(apart >= least);
+        CHECK(apart <= most);
+    }
+}
+
 TEST_CASE("Each characteristic does what it says, and only to its own channel", "[units]")
 {
     // Left is the fitted model, right has one difference. A tone for 3 s, then silence.

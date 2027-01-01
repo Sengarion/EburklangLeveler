@@ -32,7 +32,8 @@ struct UnitVariations
     static constexpr int maxLevel = 12;
 
     /** The most a unit differs from the fitted model, as a fraction, in UnitCharacter's order. None of it changes
-        the gain of a small signal, so the channels stay balanced while nothing is reduced. */
+        the gain of a small signal, so the channels stay balanced while nothing is reduced and the tubes aren't
+        overdriven: deep in saturation tubeDrive changes the level too, as in real tubes. */
     static constexpr std::array<double, 7> range{0.03, 0.07, 0.07, 0.08, 0.10, 0.15, 0.45};
 
     /** FINAL: saved projects name a unit by its row, so never change or reorder one. Every column holds each level

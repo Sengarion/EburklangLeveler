@@ -1,0 +1,51 @@
+{
+ "tool": "tools/validation/compare_versions.py",
+ "before": {
+  "version": "v0.1.0",
+  "commit": "318c0dfea08fc3357e0c3607539af855ba5f01c8",
+  "tolerance": "none in this version"
+ },
+ "after": {
+  "version": "v0.3.0",
+  "commit": "a279ead7f8f2e2070d30307ba55e52561fa960cc",
+  "tolerance": 0
+ },
+ "compiler": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+ "flags": "-std=c++20 -O3 -DNDEBUG",
+ "system": "Darwin arm64",
+ "sample_rates_hz": [
+  44100,
+  48000,
+  88200,
+  96000,
+  176400,
+  192000
+ ],
+ "oversampling": "2, 4 and 8, as far as the processing rate stays within 384 kHz",
+ "modes": [
+  "Compress",
+  "Limit"
+ ],
+ "stereo": [
+  "Dual-Mono",
+  "Linked"
+ ],
+ "peak_reduction": [
+  0,
+  30,
+  50,
+  70,
+  100
+ ],
+ "gain_db": [
+  0,
+  20
+ ],
+ "input": "one second from silence, made by makeInput() in compare_versions.cpp: decaying beats, a rising tone, a 3.1 kHz tone and noise from a fixed xorshift generator, different on left and right",
+ "compared": "the model's output in double precision, both channels, bit for bit",
+ "combinations": 480,
+ "samples_compared": 81048000,
+ "non_identical_samples": 0,
+ "largest_difference": 0,
+ "loudest_output": 7.0962
+}
