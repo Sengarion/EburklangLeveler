@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Checks the plugin inside REAPER on macOS: python -I reaper_check.py <folder with the .vst3 and .clap> <work folder> [out.json]
 
+The exit code is 1 if a check under "failed" in the report didn't pass. REDRAW can't be pressed from here; Tests/plugin/UnitTests.cpp does that.
+
 REAPER runs with a configuration of its own in the work folder, so the user's settings and plugins stay out of it.
 Offline renders only: nothing is played. Needs NumPy.
 """
@@ -10,6 +12,11 @@ import numpy as np
 
 REAPER = "/Applications/REAPER.app/Contents/MacOS/REAPER"
 SECONDS = 3.0
+RATES = (44100, 48000, 96000, 192000)
+PROJECTS = {"8x": 1, "2x": 0}  # every control moved, and another oversampling than the default 4x
+SETTLE = 0.5   # seconds from the last change to a "settled" export
+SAME = -140.0  # dB: below 24 bits, so the same file
+STEPS = {1.0: 0.5, 1.25: 0.4, 1.5: 0.5, 1.75: 0.4}  # the gain's automation, 6 dB up and back again
 OFFSETS = [0, 1, 100, 385, 511, 777, 1023]  # samples after one second
 
 
@@ -47,6 +54,12 @@ def first_difference(a, b, threshold=1e-4):
     return int(where[0]) if len(where) else None
 
 
+def delay(source, rendered, rate):
+    """Samples by which the render lags its source, from half a second in."""
+    lags = range(-130, 131)
+    return int(lags[int(np.argmax([np.dot(source[rate // 2:rate], rendered[rate // 2 + k:rate + k]) for k in lags]))])
+
+
 def peak_db(x):
     return round(20 * np.log10(max(float(np.abs(x).max()), 1e-12)), 1)
 
@@ -58,80 +71,143 @@ def main():
     settings = "Peak Reduction=0.6,Gain=0.4,Tolerance=0"
     jobs = []
 
-    for rate in (44100, 48000, 96000, 192000):
+    for rate in RATES:
         write_wav(work / f"in{rate}.wav", music(rate), rate)
-    def job(name, fmt, rate=48000, instances=1, values=settings, moves="", bypass=0, again=0):
-        jobs.append(f"{name}|{fmt}|{rate}|{work}/in{rate}.wav|{instances}|{values}|{moves}|{bypass}|{int(again)}")
+    def job(name, fmt, rate=48000, instances=1, values=settings, moves="", bypass=0, again=0, wait=0):
+        jobs.append(f"{name}|{fmt}|{rate}|{work}/in{rate}.wav|{instances}|{values}|{moves}|{bypass}|{int(again)}|{wait}")
 
     for fmt in ("VST3", "CLAP"):
-        for rate in (44100, 48000, 96000, 192000):
+        for rate in RATES:
             job(f"{fmt}-{rate}", fmt, rate, again=rate == 48000)
             job(f"{fmt}-{rate}-neutral", fmt, rate, values="Peak Reduction=0,Tolerance=0")
         job(f"{fmt}-bypass", fmt, bypass=1)
         job(f"{fmt}-sixteen", fmt, instances=16)
-        job(f"{fmt}-all", fmt, values="Peak Reduction=0.7,Gain=0.5,Mode=1,Stereo=1,Oversampling=1,Tolerance=0", again=1)
-        job(f"{fmt}-units", fmt, values="Peak Reduction=0.6,Gain=0.4", again=1)  # its own two, which the project has to keep
+        moved = "Peak Reduction=0.7,Gain=0.5,Mode=1,Stereo=1,Tolerance=0"
+        job(f"{fmt}-4x", fmt, values=moved)  # the same at the default oversampling
+        for name, oversampling in PROJECTS.items():
+            values = f"{moved},Oversampling={oversampling}"
+            job(f"{fmt}-{name}", fmt, again=1, values=values)
+            job(f"{fmt}-{name}-settled", fmt, values=values, wait=SETTLE)
+            for rate in (48000, 192000):
+                job(f"{fmt}-{rate}-neutral-{name}", fmt, rate, values=f"Peak Reduction=0,Tolerance=0,Oversampling={oversampling}", wait=SETTLE)
+        # Tolerance 100 %: its own two units, which the project has to keep.
+        for name, values in {"units": "", "units-dual": ",Stereo=1", "units-mono": ",Mono=1"}.items():
+            job(f"{fmt}-{name}", fmt, values="Peak Reduction=0.6,Gain=0.4,Tolerance=1" + values, again=1)
+        job(f"{fmt}-dual", fmt, values=settings + ",Stereo=1")
         for offset in OFFSETS:
             job(f"{fmt}-step{offset}", fmt, moves=f"Gain@{(48000 + offset) / 48000:.9f}=0.8")
+        job(f"{fmt}-steps", fmt, moves=",".join(f"Gain@{at}={value}" for at, value in STEPS.items()))
 
-    (work / "jobs.txt").write_text("\n".join(jobs) + "\n")
-    (work / "empty.rpp").write_text('<REAPER_PROJECT 0.1 "7.0" 0\n>\n')
-    (work / "log.txt").unlink(missing_ok=True)
-    config = work / "config"
-    config.mkdir(exist_ok=True)
-    (config / "reaper.ini").write_text(
-        f"[REAPER]\nvstpath_arm64={plugins}\nvstpath64={plugins}\nclap_path_macos-aarch64={plugins}\n"
-        "verchk=0\nloadlastproj=0\n"
-        # Without these a first start stops to ask for an audio device, and adds the usual plugin folders.
-        "coreaudiobs=512\ncoreaudiobsuse=1\ncoreaudiosrate=48000\ncoreaudiosrateuse=1\n"
-        "coreaudioindevnew=<none>\ncoreaudiooutdevnew=<none>\nvstfullstate=33605\n")
-    run = subprocess.Popen([REAPER, "-cfgfile", str(config / "reaper.ini"), "-newinst", "-nosplash", "-noactivate",
-                            str(pathlib.Path(__file__).resolve().parent / "reaper_render.lua")],
-                           env={**os.environ, "LEVELER_CHECK": str(work), "CLAP_PATH": str(plugins)},
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    log = work / "log.txt"
-    end = time.time() + 60
-    while time.time() < end and run.poll() is None and not (log.exists() and "\nend " in "\n" + log.read_text()):
+    # Both formats at the same time, each in a REAPER of its own.
+    runs = {}
+    for fmt in ("VST3", "CLAP"):
+        folder = work / fmt
+        config = folder / "config"
+        config.mkdir(parents=True, exist_ok=True)
+        (folder / "jobs.txt").write_text("".join(line + "\n" for line in jobs if line.startswith(fmt)))
+        (folder / "empty.rpp").write_text('<REAPER_PROJECT 0.1 "7.0" 0\n>\n')
+        (folder / "log.txt").unlink(missing_ok=True)
+        (config / "reaper.ini").write_text(
+            f"[REAPER]\nvstpath_arm64={plugins}\nvstpath64={plugins}\nclap_path_macos-aarch64={plugins}\n"
+            "verchk=0\nloadlastproj=0\n"
+            # Without these a first start stops to ask for an audio device, and adds the usual plugin folders.
+            "coreaudiobs=512\ncoreaudiobsuse=1\ncoreaudiosrate=48000\ncoreaudiosrateuse=1\n"
+            "coreaudioindevnew=<none>\ncoreaudiooutdevnew=<none>\nvstfullstate=33605\n")
+        runs[fmt] = subprocess.Popen([REAPER, "-cfgfile", str(config / "reaper.ini"), "-newinst", "-nosplash", "-noactivate",
+                                      str(pathlib.Path(__file__).resolve().parent / "reaper_render.lua")],
+                                     env={**os.environ, "LEVELER_CHECK": str(folder), "CLAP_PATH": str(plugins)},
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    log = lambda fmt: (work / fmt / "log.txt").read_text() if (work / fmt / "log.txt").exists() else ""
+    done = lambda fmt: runs[fmt].poll() is not None or "\nend " in "\n" + log(fmt)
+    end = time.time() + 150
+    while time.time() < end and not all(map(done, runs)):
         time.sleep(0.5)
-    opened = subprocess.run(["lsof", "-p", str(run.pid), "-Fn"], capture_output=True, text=True).stdout
-    run.kill()  # only the instance started here; it has nothing to save
-    text = log.read_text() if log.exists() else "REAPER never ran the script"
-    if "FAILED" in text or "end " not in text:
-        sys.exit(text)
+    opened = subprocess.run(["lsof", "-p", str(runs["CLAP"].pid), "-Fn"], capture_output=True, text=True).stdout
+    for run in runs.values():
+        run.kill()  # only the instances started here; they have nothing to save
+    for fmt in runs:
+        if "FAILED" in log(fmt) or "end " not in log(fmt):
+            sys.exit(f"{fmt}: " + (log(fmt) or "REAPER never ran the script"))
+    text = log("VST3")
     # REAPER names a VST3's file, but only the ID of a CLAP; the last project still has that one open.
     files = {line.split(" ", 2)[2] for line in text.splitlines() if line.startswith("file VST3")}
     files |= {line[1:] for line in opened.splitlines() if "Eburklang Leveler.clap/Contents/MacOS" in line}
     if len(files) != 2 or not all(file.startswith(str(plugins)) for file in files):
         sys.exit(f"REAPER loaded another copy of the plugin: {files}")
 
-    out = {name.split("|")[0]: read_wav(work / f"{name.split('|')[0]}.wav") for name in jobs}
-    again = {name: read_wav(work / f"{name}-again.wav") for name in out if (work / f"{name}-again.wav").exists()}
+    names = [line.split("|")[0] for line in jobs]
+    file = lambda name: work / name.split("-")[0] / f"{name}.wav"
+    out = {name: read_wav(file(name)) for name in names}
+    again = {name: read_wav(file(f"{name}-again")) for name in names if file(f"{name}-again").exists()}
     report = {"host": "REAPER " + text.split("end ")[1].strip()}
 
     for fmt in ("VST3", "CLAP"):
         r = report[fmt] = {}
         r["project saved, reopened, rendered again: largest difference, dB"] = {
             n: peak_db(out[n] - again[n]) for n in again if n.startswith(fmt)}
-        r["delay left after the host's compensation, samples"] = {}
-        for rate in (44100, 48000, 96000, 192000):
-            source, neutral = read_wav(work / f"in{rate}.wav"), out[f"{fmt}-{rate}-neutral"]
-            a, b = source[0, rate // 2:rate], neutral[0]
-            lags = range(-130, 131)
-            r["delay left after the host's compensation, samples"][rate] = int(
-                lags[int(np.argmax([np.dot(a, b[rate // 2 + k:rate + k]) for k in lags]))])
+        r["delay left after the host's compensation, samples"] = {
+            f"{rate}{name}": delay(read_wav(work / f"in{rate}.wav")[0], out[f"{fmt}-{rate}-neutral{name}"][0], rate)
+            for rate in RATES for name in ["", *(f"-{p}" for p in PROJECTS)] if f"{fmt}-{rate}-neutral{name}" in out}
         r["bypassed against the input, dB"] = peak_db(out[f"{fmt}-bypass"] - read_wav(work / "in48000.wav"))
         r["sixteen tracks against sixteen times one, dB"] = peak_db(out[f"{fmt}-sixteen"] / 16 - out[f"{fmt}-48000"])
         r["gain step: first change, samples after its point"] = {
             o: (lambda d: None if d is None else d - 48000 - o)(
                 first_difference(out[f"{fmt}-step{o}"], out[f"{fmt}-48000"])) for o in OFFSETS}
-    report["VST3 against CLAP, dB"] = {str(rate): peak_db(out[f"VST3-{rate}"] - out[f"CLAP-{rate}"])
-                                       for rate in (44100, 48000, 96000, 192000)}
-    # The first render of "all" comes right after 8x was chosen. A CLAP is running by then and renders at 4x, the
-    # engine whose delay REAPER knows; the reopened project has 8x in both formats.
-    report["VST3 against CLAP, reopened project with every control moved, dB"] = peak_db(again["VST3-all"] - again["CLAP-all"])
+        # Just before the next step: away from the unmoved render, then back on it. Not at once, as the output's 4 Hz
+        # high-pass takes its time to forget a change.
+        r["gain moved back and forth: difference to the unmoved render between the steps, dB"] = {
+            at: peak_db((out[f"{fmt}-steps"] - out[f"{fmt}-48000"])[:, int((at + 0.17) * 48000):int((at + 0.22) * 48000)]) for at in STEPS}
+        r["Mono: left against right, dB"] = peak_db(out[f"{fmt}-units-mono"][0] - out[f"{fmt}-units-mono"][1])
+        r["Dual-Mono against Linked, dB"] = peak_db(out[f"{fmt}-dual"] - out[f"{fmt}-48000"])
+        r["Tolerance 100 % against 0 %, dB"] = peak_db(out[f"{fmt}-units"] - out[f"{fmt}-48000"])
+    report["VST3 against CLAP, dB"] = {str(rate): peak_db(out[f"VST3-{rate}"] - out[f"CLAP-{rate}"]) for rate in RATES}
+    # Another oversampling was chosen. Exported in the same instant, as only a script can, a CLAP is running and renders at 4x,
+    # the factor whose delay REAPER knows; either will do, but not a mixture. Exported after a moment, or from the reopened
+    # project, the file must have the chosen factor in both formats, from the first sample to the last.
+    report["another oversampling chosen, every control moved: largest difference, dB"] = exports = {}
+    for name in PROJECTS:
+        for fmt in ("VST3", "CLAP"):
+            exports[f"{fmt}-{name}"] = {
+                "exported at once against 4x": peak_db(out[f"{fmt}-{name}"] - out[f"{fmt}-4x"]),
+                "exported at once against reopened": peak_db(out[f"{fmt}-{name}"] - again[f"{fmt}-{name}"]),
+                "reopened against 4x": peak_db(again[f"{fmt}-{name}"] - out[f"{fmt}-4x"]),
+                "settled against reopened": peak_db(out[f"{fmt}-{name}-settled"] - again[f"{fmt}-{name}"]),
+                "reopened against the VST3": peak_db(again[f"{fmt}-{name}"] - again[f"VST3-{name}"])}
+
+    report["failed"] = failed = []
+    def expect(ok, what):
+        if not ok:
+            failed.append(what)
+    for fmt in ("VST3", "CLAP"):
+        r = report[fmt]
+        for where, samples in r["delay left after the host's compensation, samples"].items():
+            # The modelled treble response leads by some microseconds: a sample at 192 kHz, and no fault of the delay.
+            expect(abs(samples) <= (1 if where.startswith("192000") else 0), f"{fmt}-{where}: {samples} samples of delay left")
+        for where, difference in r["project saved, reopened, rendered again: largest difference, dB"].items():
+            if where.split("-", 1)[1] not in PROJECTS:  # those are judged below
+                expect(difference <= SAME, f"{where}: the reopened project renders differently")
+        for what in ("bypassed against the input, dB", "sixteen tracks against sixteen times one, dB", "Mono: left against right, dB"):
+            expect(r[what] <= SAME, f"{fmt}: {what}")
+        for what in ("Dual-Mono against Linked, dB", "Tolerance 100 % against 0 %, dB"):
+            expect(r[what] > -80, f"{fmt}: {what}: no difference, so nothing is tested")
+        # A step is spread by about 54 samples each way. JUCE's VST3 wrapper applies it at the start of its block of 512.
+        earliest = -64 - (512 if fmt == "VST3" else 0)
+        for offset, at in r["gain step: first change, samples after its point"].items():
+            expect(at is not None and earliest <= at <= -40, f"{fmt}: the step at {offset} comes at {at}")
+        for (at, value), difference in zip(STEPS.items(), r["gain moved back and forth: difference to the unmoved render between the steps, dB"].values()):
+            expect(difference <= -60 if value == 0.4 else difference > -20, f"{fmt}: the gain's step at {at} s is missing")
+    for rate, difference in report["VST3 against CLAP, dB"].items():
+        expect(difference <= SAME, f"VST3 against CLAP at {rate}")
+    for name, e in exports.items():
+        expect(min(e["exported at once against 4x"], e["exported at once against reopened"]) <= SAME,
+               f"{name}: exported at once, the file has neither the former nor the chosen oversampling throughout")
+        expect(e["reopened against 4x"] > -60, f"{name}: the chosen oversampling makes no difference, so nothing is tested")
+        for what in ("settled against reopened", "reopened against the VST3"):
+            expect(e[what] <= SAME, f"{name}: {what}")
     print(json.dumps(report, indent=1))
     if len(sys.argv) > 3:
         pathlib.Path(sys.argv[3]).write_text(json.dumps(report, indent=1) + "\n")
+    sys.exit(1 if failed else 0)
 
 
 main()

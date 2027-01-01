@@ -1,0 +1,120 @@
+{
+ "host": "REAPER 7.86/macOS-arm64",
+ "VST3": {
+  "project saved, reopened, rendered again: largest difference, dB": {
+   "VST3-48000": -240.0,
+   "VST3-8x": -240.0,
+   "VST3-2x": -240.0,
+   "VST3-units": -240.0,
+   "VST3-units-dual": -240.0,
+   "VST3-units-mono": -240.0
+  },
+  "delay left after the host's compensation, samples": {
+   "44100": 0,
+   "48000": 0,
+   "48000-8x": 0,
+   "48000-2x": 0,
+   "96000": 0,
+   "192000": -1,
+   "192000-8x": -1,
+   "192000-2x": -1
+  },
+  "bypassed against the input, dB": -240.0,
+  "sixteen tracks against sixteen times one, dB": -240.0,
+  "gain step: first change, samples after its point": {
+   "0": -439,
+   "1": -440,
+   "100": -539,
+   "385": -313,
+   "511": -439,
+   "777": -194,
+   "1023": -440
+  },
+  "gain moved back and forth: difference to the unmoved render between the steps, dB": {
+   "1.0": -14.0,
+   "1.25": -107.9,
+   "1.5": -14.5,
+   "1.75": -101.7
+  },
+  "Mono: left against right, dB": -240.0,
+  "Dual-Mono against Linked, dB": -11.9,
+  "Tolerance 100 % against 0 %, dB": -35.2
+ },
+ "CLAP": {
+  "project saved, reopened, rendered again: largest difference, dB": {
+   "CLAP-48000": -240.0,
+   "CLAP-8x": -24.4,
+   "CLAP-2x": -240.0,
+   "CLAP-units": -240.0,
+   "CLAP-units-dual": -240.0,
+   "CLAP-units-mono": -240.0
+  },
+  "delay left after the host's compensation, samples": {
+   "44100": 0,
+   "48000": 0,
+   "48000-8x": 0,
+   "48000-2x": 0,
+   "96000": 0,
+   "192000": -1,
+   "192000-8x": -1,
+   "192000-2x": -1
+  },
+  "bypassed against the input, dB": -240.0,
+  "sixteen tracks against sixteen times one, dB": -240.0,
+  "gain step: first change, samples after its point": {
+   "0": -54,
+   "1": -54,
+   "100": -54,
+   "385": -54,
+   "511": -54,
+   "777": -58,
+   "1023": -57
+  },
+  "gain moved back and forth: difference to the unmoved render between the steps, dB": {
+   "1.0": -14.0,
+   "1.25": -107.7,
+   "1.5": -14.5,
+   "1.75": -101.6
+  },
+  "Mono: left against right, dB": -240.0,
+  "Dual-Mono against Linked, dB": -11.9,
+  "Tolerance 100 % against 0 %, dB": -35.1
+ },
+ "VST3 against CLAP, dB": {
+  "44100": -240.0,
+  "48000": -240.0,
+  "96000": -240.0,
+  "192000": -240.0
+ },
+ "another oversampling chosen, every control moved: largest difference, dB": {
+  "VST3-8x": {
+   "exported at once against 4x": -24.4,
+   "exported at once against reopened": -240.0,
+   "reopened against 4x": -24.4,
+   "settled against reopened": -240.0,
+   "reopened against the VST3": -240.0
+  },
+  "CLAP-8x": {
+   "exported at once against 4x": -240.0,
+   "exported at once against reopened": -24.4,
+   "reopened against 4x": -24.4,
+   "settled against reopened": -240.0,
+   "reopened against the VST3": -240.0
+  },
+  "VST3-2x": {
+   "exported at once against 4x": -23.8,
+   "exported at once against reopened": -240.0,
+   "reopened against 4x": -23.8,
+   "settled against reopened": -240.0,
+   "reopened against the VST3": -240.0
+  },
+  "CLAP-2x": {
+   "exported at once against 4x": -23.8,
+   "exported at once against reopened": -240.0,
+   "reopened against 4x": -23.8,
+   "settled against reopened": -240.0,
+   "reopened against the VST3": -240.0
+  }
+ },
+ "failed": []
+}

@@ -9,23 +9,27 @@ Version: 0.3.0, macOS on Apple Silicon. A = measured automatically, H = by hand.
 | | REAPER 7.86, VST3 | REAPER 7.86, CLAP | Cubase / Nuendo | Studio One | Ableton Live | Bitwig Studio | Others |
 |---|---|---|---|---|---|---|---|
 | 1. Saved session recall | A: bit-identical | A: bit-identical (one exception below) | | | | | |
-| 2. Automation | A: up to a block early (below) | A: at its own sample | | | | | |
+| 2. Automation | A: up to a block early (below), none missing | A: at its own sample, none missing | | | | | |
 | 3. Offline rendering | A | A | | | | | |
 | 4. Transport changes | | | | | | | |
 | 5. Live input monitoring | | | | | | | |
 | 6. Sample rates | A: 44.1, 48, 96, 192 kHz | A: the same | | | | | |
 | 7. Bypass | A: the input, bit for bit | A: the same | | | | | |
 | 8. Oversampling changes | A: before a render only | A: the same | | | | | |
-| 9. Stereo buses | | | | | | | |
+| 9. Stereo buses | A: Linked, Dual-Mono, Mono | | | | | | |
 | 10. Many instances | A: 16 tracks | A: 16 tracks | | | | | |
 
 Windows and Linux: nothing tried in a host; both are built, tested and validated automatically.
 
-## REAPER, automatic (2026-12-31)
+## REAPER, automatic (2026-12-31, extended 2027-01-01)
 
-`<python with NumPy> -I tools/hosts/reaper_check.py <folder with the .vst3 and .clap> <work folder> [out.json]`, 15 seconds, macOS. It starts a REAPER of its own with separate settings, plays nothing, and
+`<python with NumPy> -I tools/hosts/reaper_check.py <folder with the .vst3 and .clap> <work folder> [out.json]`, about 20 seconds, macOS, one REAPER per format. The exit code is 1 if a required comparison fails. It starts a REAPER of its own with separate settings, plays nothing, and
 checks that the intended files were loaded. Numbers: `docs/validation/reaper-0.1.2.json` and `reaper-0.1.3.json`; 0.2.0, 0.2.1 and (at Tolerance 0) 0.3.0 give the same numbers as 0.1.3.
 Since 0.3.0 it runs at Tolerance 0, because every instance draws its own units; the numbers are still the same. One more project keeps its units at 100 %: saved, reopened and rendered again it is bit-identical in both formats.
+
+Since 2027-01-01 it also checks: exports half a second after an oversampling change, and from the reopened project, have the chosen factor throughout; an export in the same instant has one factor throughout (the old or the new one);
+Mono gives two equal channels; Linked, Dual-Mono and Mono come back with their units; the gain's automation moved back and forth loses no step. Numbers for the state after 0.3.0: `docs/validation/reaper-after-0.3.0.json`, nothing failed. REDRAW
+is a button, which a script in REAPER can't press; `Tests/plugin/UnitTests.cpp` redraws, saves and reopens. The one sample at 192 kHz (5 microseconds) is the modelled treble response, not a wrong delay.
 
 | | 0.1.2 | 0.1.3 |
 |---|---|---|
