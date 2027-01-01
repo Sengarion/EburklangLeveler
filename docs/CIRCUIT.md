@@ -95,7 +95,7 @@ The 1966 drawing shows R7 in series, without the switch. Needs a photograph or a
 
 Neither dataset's authors say which revision they recorded. An earlier version of the model found clearly different
 bass in the two recorded units, which would have suited two units with different coupling capacitors. With the better panel model
-(docs/OPTICAL_MODEL.md) that difference is gone: high-pass at 22 and 26 Hz, shelf at 188 and 199 Hz.
+(docs/OPTICAL_MODEL.md) that difference is gone: high-pass at 20 and 26 Hz, shelf at 242 and 237 Hz.
 
 ## Amplifier check
 

@@ -47,7 +47,7 @@ Since 0.3.0 it runs at Tolerance 0, because every instance draws its own units; 
 
 Write down host, version, system, format, sample rate, buffer size and the plugin's version. Use a track with music and one with a 1 kHz tone: clicks and gaps show in the tone.
 
-1. **Recall:** move all six controls, save, close, reopen. All values and the sound must be back. Repeat with a project saved by Lustre Leveler 0.1.0.
+1. **Recall:** change all eight parameters (Peak Reduction, Gain, Mode, Stereo, Mono, Tolerance, Meter, Oversampling), save, close, reopen. All values, the two unit numbers and the sound must be back. Repeat with a project saved by Lustre Leveler 0.1.0: it must open at Tolerance 0 %.
 2. **Automation:** a step in Gain in the middle of a bar; then Peak Reduction, Mode and Stereo. No click; the change is where it was drawn (VST3: up to a block early).
 3. **Rendering:** render the same project twice, and once in real time. The two offline files must null.
 4. **Transport:** play, stop, jump, loop. No click that isn't there without the plugin.

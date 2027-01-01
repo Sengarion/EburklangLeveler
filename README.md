@@ -62,7 +62,7 @@ It only shows: the sound is the same, bit for bit, with it open or closed.
 
 - **Harmonics:** what the circuit adds (amber), next to the clean signal (grey). Clean means: the same sound, turned down just as much, by a circuit that adds nothing. Two
   parts of the circuit add something. The valves make mostly the second harmonic. The photocell follows each cycle of a low note a little, which makes mostly the third, and changes the
-  note itself by as much. Sudden starts of a reduction show up for a moment too. Below about 30 Hz the photocell's part is shown too small.
+  note itself by as much. Sudden starts of a reduction show up for a moment too. Below about 40 Hz the photocell's part is shown too small: the third harmonic by about 1 dB at 30 Hz and 4 dB at 20 Hz.
 - **Gain Reduction:** the gain reduction of the last 10 seconds over the input's level; left and right apart when Stereo is on Dual-Mono.
 
 ### Stereo: Linked, Dual-Mono and Mono
@@ -127,6 +127,8 @@ cmake -S . -B build-plugin -G Ninja -DEBURKLANGLEVELER_BUILD_PLUGIN=ON
 ```bash
 cmake --build build-plugin
 ```
+
+On a Mac this makes plugins for macOS 15 and later; for macOS 12, as in the downloads, add `-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0`.
 
 This also downloads JUCE and the CLAP wrapper. The plugins end up in `build-plugin/EburklangLeveler_artefacts/Release`; nothing is installed.
 On Windows, configure in an x64 developer prompt and add `-DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl`. On Linux, add

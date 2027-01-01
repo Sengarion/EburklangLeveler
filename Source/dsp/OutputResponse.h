@@ -11,7 +11,8 @@
 // With gain reduction: more treble and less delay. The attenuator's source resistance and the next
 // valve's input capacitance form a low-pass, tau = R C, and the photocell shunts that resistance. So
 // the low-pass goes away in proportion: the output becomes (1 + s tau) / (1 + s tau rho) times the
-// one without, where rho is the gain, 1 without reduction. The recordings give a tau of 2.6 to 3 us
+// one without, where rho is the gain, 1 without reduction. The filter below uses the first-order form
+// of that, 1 + (1 - rho) s tau, which needs no feedback. The recordings give a tau of 2.6 to 3 us
 // at Peak Reduction 5 and 7 from 3 to 17 kHz, falling to 2 to 2.4 at 10. With the schematic's
 // 28.8k that is 100 pF, usual for a 12AX7.
 // No JUCE in Source/dsp/.
