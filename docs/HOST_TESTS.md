@@ -4,7 +4,7 @@ What has been tried, and how to try the rest. **Automatic tests aren't a listeni
 
 ## Matrix
 
-Version: 0.2.1, macOS on Apple Silicon. A = measured automatically, H = by hand.
+Version: 0.3.0, macOS on Apple Silicon. A = measured automatically, H = by hand.
 
 | | REAPER 7.86, VST3 | REAPER 7.86, CLAP | Cubase / Nuendo | Studio One | Ableton Live | Bitwig Studio | Others |
 |---|---|---|---|---|---|---|---|
