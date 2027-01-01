@@ -102,12 +102,13 @@ Checks: `ctest`, plus pluginval at strictness 10 and clap-validator on the files
 
 | Factor | Aliases of a sine at 5 / 11 / 15 kHz, dB | Gain reduction off at 10 / 15 / 18 kHz, dB | Latency, samples |
 |---|---|---|---|
-| 1x | -65 / -55 / -52 | 0.22 / 0.48 / 0.54 | 0 |
-| 2x | -92 / -73 / -66 | 0.06 / 0.15 / 0.22 | 96 |
+| 1x | -65 / -55 / -52 | 0.21 / 0.47 / 0.52 | 0 |
+| 2x | -92 / -73 / -66 | 0.05 / 0.15 / 0.22 | 96 |
 | 4x | -108 / -101 / -89 | 0.01 / 0.03 / 0.05 | 108 |
 | 8x | -108 / -165 / -128 | 0 (the reference) | 114 |
 
-The aliases are at the hardest setting; the second column is at Peak Reduction 7. (An earlier version of this table counted the gain's slow
+The aliases are at the hardest setting; the second column is at Peak Reduction 7 and is the light loop's own gain reduction (`getGainReductionDb()`) against 8x.
+In the output it is 0.05 / 0.39 / 0.68 dB at 2x and 0.01 / 0.07 / 0.13 dB at 4x, because the treble that comes with gain reduction (`OutputResponse.h`) also depends on the rate a little. (An earlier version of this table counted the gain's slow
 settling as aliasing.) Recommendation: 4x as the default, 2x where the processor is short.
 
 `Tests/dsp/AliasingTests.cpp` holds these figures down, 3 dB above what was measured, also for tones that don't fit the analysis window, for five tones at once and for noise. An outside
