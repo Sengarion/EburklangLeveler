@@ -4,7 +4,7 @@ What has been tried, and how to try the rest. **Automatic tests aren't a listeni
 
 ## Matrix
 
-Version: `main` after 0.1.2, macOS on Apple Silicon. A = measured automatically, H = by hand.
+Version: 0.1.3, macOS on Apple Silicon. A = measured automatically, H = by hand.
 
 | | REAPER 7.86, VST3 | REAPER 7.86, CLAP | Cubase / Nuendo | Studio One | Ableton Live | Bitwig Studio | Others |
 |---|---|---|---|---|---|---|---|
@@ -24,14 +24,14 @@ Windows and Linux: nothing tried in a host; both are built, tested and validated
 ## REAPER, automatic (2026-12-31)
 
 `<python with NumPy> -I tools/hosts/reaper_check.py <folder with the .vst3 and .clap> <work folder> [out.json]`, 15 seconds, macOS. It starts a REAPER of its own with separate settings, plays nothing, and
-checks that the intended files were loaded. Numbers: `docs/validation/reaper-0.1.2.json` and `reaper-after-0.1.2.json`.
+checks that the intended files were loaded. Numbers: `docs/validation/reaper-0.1.2.json` and `reaper-0.1.3.json`.
 
-| | 0.1.2 | Now |
+| | 0.1.2 | 0.1.3 |
 |---|---|---|
 | Gain step against its point, CLAP | 0 to 485 samples early | in place, within 4 samples |
 | Gain step against its point, VST3 | 140 to 485 samples early | the same |
 | Project with 8x and all controls moved, reopened and rendered at once: CLAP against VST3 | **a jump in the middle of the file**, as loud as the sound itself | bit-identical |
-| Everything else in the table above | as now | as above |
+| Everything else in the table above | as in 0.1.3 | as above |
 
 - "In place": the step shows 54 to 58 samples *before* its point, and that is right. The plugin's linear-phase filters spread a step by about 54 samples each way, and the host has taken the 108 samples of
   latency away.
