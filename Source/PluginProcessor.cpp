@@ -80,10 +80,7 @@ void EburklangLevelerProcessor::setUnits(dsp::UnitPair pair) noexcept
 
 void EburklangLevelerProcessor::redrawUnits()
 {
-    // The old pair is still held, so the new one is two others.
-    const auto old = getUnits();
-    setUnits(UnitPool::get().draw());
-    UnitPool::get().release(old);
+    setUnits(UnitPool::get().redraw(getUnits()));
     updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true)); // the project has something to save
 }
 
