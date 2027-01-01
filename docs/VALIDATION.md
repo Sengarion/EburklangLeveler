@@ -8,7 +8,8 @@ a licence). An independent validation needs new recordings; "What an independent
 
 The model of release 0.1.0, commit `318c0df`: photocell, panel, sidechain valve, driver limit, filters, dial gains, Limit resistor, amplifier level and the unit's
 frequency response. `docs/validation/manifest-0.1.0.json` lists every fitted number with the checksums of the parameter file and of the model's source files.
-`tools/validation/frozen.py manifest` makes that list from a checkout of the tag. Later code counts as the same model only while its output is identical, sample for sample.
+`tools/validation/frozen.py manifest` makes that list from a checkout of the tag. Later code counts as the same model only while its output is identical, sample for sample. An outside review compiled 0.1.0 and 0.1.2 separately and compared 5,282,400 output samples (both modes, four dial positions, 44.1 to
+192 kHz, every factor allowed): all bit-identical. Nothing in `Source/dsp/` has changed since.
 
 ## Rules (written and committed before the run)
 
@@ -100,6 +101,19 @@ the number of independent observations is far smaller; no margins of error are g
 
 Without compression the third harmonic, about -85 dB, is mostly in the recorded input already, so its row says little.
 
+## What is kept apart
+
+| Question | What speaks to it here |
+|---|---|
+| Hardware variation | Tier 4a against 4b: what the dial can't account for, 0.26 to 0.16 dB |
+| Calibration of the recording | **Can't be separated** from how sensitive a unit is: tier 3 against 3b, 10.8 dB. Needs levels in dBu |
+| Calibration of the dial | Tier 3b against 4a, 0.54 to 0.26 dB |
+| The photocell itself | Never measured. Recovery and onsets are its traces in the sound |
+| Retrospective validation | Everything on this page |
+| Independent validation | None yet |
+
+The second unit's 10.8 dB stay out of the plugin, and the two units aren't averaged: two units say nothing about a typical one, and the mean would be a unit that doesn't exist.
+
 ## What it means
 
 - **On the unit it was made from, the frozen model predicts the level within 0.26 dB RMS (median 0.07) on recordings not used in the fit**, with nothing adjusted, not even the dial. Earlier versions
@@ -121,7 +135,7 @@ another. Both now go through the same one. No other row changed, and neither did
 
 ## What an independent test needs
 
-A unit nobody has fitted, its level calibration written down (dBu for digital full scale), recorded once and kept closed until the model and the rules are fixed:
+The recording plan, with test signals and rules: docs/CAPTURE_PROTOCOL.md. In short: a unit nobody has fitted, its level calibration written down (dBu for digital full scale), recorded once and kept closed until the model and the rules are fixed:
 one hour with tones and music at five dial positions in both modes, isolated onsets after 10 s of quiet, 20 s of a quiet tone after 10 s of a loud one, a sweep at two levels and both polarities, and ten minutes in the dark before one
 of the passages. A resistance reading of R7 and a photograph of the board would answer more than any of it.
 

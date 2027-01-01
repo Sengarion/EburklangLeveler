@@ -43,8 +43,9 @@ Not readable from here: GroupDIY threads, the Library of Congress manual, the pu
 
 ## Next steps
 
-1. New recordings of a unit nobody has fitted (docs/VALIDATION.md). Every set there is has been used.
+1. New recordings of a unit nobody has fitted, with its levels in dBu: docs/CAPTURE_PROTOCOL.md. Every set there is has been used.
 2. Onsets and the second harmonic (questions 1 and 5), chosen on held-out positions only.
 3. Gain stage: follower valve, transformers, phase.
 4. Decide which unit's distortion and recovery the plugin follows, or offer both.
-5. Extras for the plugin, marked as extensions of the original.
+5. Real hosts and ears: docs/HOST_TESTS.md.
+6. Extras for the plugin, marked as extensions of the original.

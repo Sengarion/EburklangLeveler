@@ -1,0 +1,56 @@
+{
+ "host": "REAPER 7.86/macOS-arm64",
+ "VST3": {
+  "project saved, reopened, rendered again: largest difference, dB": {
+   "VST3-48000": -240.0,
+   "VST3-all": -240.0
+  },
+  "delay left after the host's compensation, samples": {
+   "44100": 0,
+   "48000": 0,
+   "96000": 0,
+   "192000": -1
+  },
+  "bypassed against the input, dB": -240.0,
+  "sixteen tracks against sixteen times one, dB": -240.0,
+  "gain step: first change, samples after its point": {
+   "0": -439,
+   "1": -440,
+   "100": -539,
+   "385": -313,
+   "511": -439,
+   "777": -194,
+   "1023": -440
+  }
+ },
+ "CLAP": {
+  "project saved, reopened, rendered again: largest difference, dB": {
+   "CLAP-48000": -240.0,
+   "CLAP-all": -24.4
+  },
+  "delay left after the host's compensation, samples": {
+   "44100": 0,
+   "48000": 0,
+   "96000": 0,
+   "192000": -1
+  },
+  "bypassed against the input, dB": -240.0,
+  "sixteen tracks against sixteen times one, dB": -240.0,
+  "gain step: first change, samples after its point": {
+   "0": -54,
+   "1": -54,
+   "100": -54,
+   "385": -54,
+   "511": -54,
+   "777": -58,
+   "1023": -57
+  }
+ },
+ "VST3 against CLAP, dB": {
+  "44100": -240.0,
+  "48000": -240.0,
+  "96000": -240.0,
+  "192000": -240.0
+ },
+ "VST3 against CLAP, reopened project with every control moved, dB": -240.0
+}

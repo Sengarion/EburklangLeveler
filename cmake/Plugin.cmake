@@ -39,7 +39,7 @@ juce_add_plugin(EburklangLeveler
 clap_juce_extensions_plugin(TARGET EburklangLeveler
     CLAP_ID "ch.holtackers.lustreleveler"
     CLAP_FEATURES audio-effect compressor stereo mono
-    CLAP_PROCESS_EVENTS_RESOLUTION_SAMPLES 16
+    CLAP_PROCESS_EVENTS_RESOLUTION_SAMPLES 1
     CLAP_USE_JUCE_PARAMETER_RANGES DISCRETE
     DO_COPY FALSE)
 
@@ -72,4 +72,5 @@ endif()
 
 if (EBURKLANGLEVELER_BUILD_TESTS)
     add_subdirectory(Tests/plugin)
+    add_subdirectory(Tests/clap)
 endif()

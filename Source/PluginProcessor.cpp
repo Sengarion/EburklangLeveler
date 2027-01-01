@@ -158,7 +158,8 @@ void EburklangLevelerProcessor::prepareToPlay(double sampleRate, int maximumBloc
         activeEngine.store(current);
     }
 
-    setLatencySamples(latency); // outside the lock: the host may call back from here
+    callsAtPrepare.store(processCalls.load());
+    tellLatency(latency); // outside the lock: the host may call back from here
     preparedRate.store(sampleRate);
 }
 
@@ -242,6 +243,15 @@ void EburklangLevelerProcessor::changeAtOnce(int target) noexcept
     activeEngine.store(current);
 }
 
+int EburklangLevelerProcessor::engineTold() const noexcept
+{
+    for (std::size_t index = 0; index < engines.size(); ++index)
+        if (engines[index].has_value() && latencies[index].load() == toldLatency.load())
+            return static_cast<int>(index);
+
+    return current;
+}
+
 void EburklangLevelerProcessor::advanceHandoff(int numSamples) noexcept
 {
     if (!handoff.active())
@@ -294,9 +304,16 @@ void EburklangLevelerProcessor::updateFromMessageThread()
         updateHostDisplay(ChangeDetails().withLatencyChanged(true));
     }
 
+    // Never during a render: a host may restart the plugin for it, in the middle of the file.
     if (const int latency = latencies[static_cast<std::size_t>(getActiveEngine())].load();
-        preparedRate.load() > 0.0 && latency != getLatencySamples())
-        setLatencySamples(latency);
+        preparedRate.load() > 0.0 && !isNonRealtime() && latency != getLatencySamples())
+        tellLatency(latency);
+}
+
+void EburklangLevelerProcessor::tellLatency(int samples)
+{
+    toldLatency.store(samples);
+    setLatencySamples(samples);
 }
 
 //==============================================================================
@@ -380,6 +397,10 @@ void EburklangLevelerProcessor::process(juce::AudioBuffer<float>& buffer, bool b
 
     if (const double seconds = numSamples / baseRate; seconds > longestBlockSeconds.load(std::memory_order_relaxed))
         longestBlockSeconds.store(seconds);
+
+    // A render keeps to the delay the host knows: no change goes on, and one that wasn't reported yet is undone.
+    if (isNonRealtime() && (handoff.active() || engineTold() != current))
+        changeAtOnce(engineTold());
 
     if (!running && !handoff.active())
     {
@@ -596,6 +617,15 @@ bool EburklangLevelerProcessor::restoreState(const void* data, int size)
 
     state.replaceState(juce::ValueTree::fromXml(*xml));
     updateHostDisplay(ChangeDetails().withProgramChanged(true)); // CLAP hosts then read the values again
+
+    // CLAP hosts prepare the plugin first and load the project's state then. Before the first block nothing
+    // can be interrupted, so its oversampling needn't wait, and a render that follows has it from the start.
+    if (const auto calls = processCalls.load(); calls == callsAtPrepare.load() && isOversamplingPending())
+    {
+        idleChange.store(idleNote(calls, engineFor(preparedRate.load(), choiceOf(oversamplingValue, oversamplingChoiceCount))));
+        tellLatency(latencies[static_cast<std::size_t>(getActiveEngine())].load());
+    }
+
     return true;
 }
 

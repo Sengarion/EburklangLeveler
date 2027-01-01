@@ -17,11 +17,14 @@ Source/                the plugin: Parameters.h, PluginProcessor, PluginEditor (
 cmake/                 Plugin.cmake (only with -DEBURKLANGLEVELER_BUILD_PLUGIN=ON), EburklangClapState.cmake
 Tests/dsp/             Catch2 tests of the model, without JUCE; AliasingTests.cpp holds the limits for aliasing and intermodulation
 Tests/plugin/          Catch2 tests of the plugin as a host sees it; TransitionTests.cpp for changes of oversampling
+Tests/clap/            a minimal CLAP host without JUCE that loads the finished file: automation through the wrapper
 tools/dataset/         inspect, unpack, convert, mask, survey, harmonics; signaltrain_*.py for the second dataset
 tools/fit/             leveler-fit, parameter files, export_constants.py
 tools/measurement/     leveler-render (WAV in, WAV out), leveler-synthetic, leveler-speed, sweeps.py
 tools/validation/      score.py: the same scoring for every model; second_unit*.py: frozen models on the second dataset;
-                       final_check.py: the final score of docs/DEEP_REDUCTION.md; frozen.py: docs/VALIDATION.md
+                       final_check.py: the final score of docs/DEEP_REDUCTION.md; frozen.py: docs/VALIDATION.md;
+                       capture_signals.py: test signals of docs/CAPTURE_PROTOCOL.md
+tools/hosts/           the plugin inside REAPER, automatically (docs/HOST_TESTS.md)
 tools/analysis/        settled curves and loading, figures, what each part of the model does (ablation.py), variants of the amplifier
 data/                  recordings, converted arrays, results: never in version control
 ```
@@ -51,7 +54,11 @@ data/                  recordings, converted arrays, results: never in version c
     told. Bypass and the dry signal move along with it.
   - *No sound is running:* the message thread leaves a note, and the next block starts on the new engine.
   - *The host gives no transport:* the change waits until the host restarts the plugin.
+  - *An offline render* runs on one engine from start to end, the one whose delay the host was last told, and no new delay is reported meanwhile: a host may restart the plugin for it in the middle
+    of the file, as REAPER did. A state loaded before the first block takes effect and is reported at once.
   - The interface shows what is running and what it waits for (`getOversamplingStatus()`).
+- **Automation, CLAP:** the wrapper cuts the host's block at every change, so each one starts at its own sample (`CLAP_PROCESS_EVENTS_RESOLUTION_SAMPLES 1`). See below.
+- **Automation, VST3:** JUCE's wrapper applies the last point of a block at the block's start: up to one block early. Measured in REAPER (docs/HOST_TESTS.md).
 - **One lock,** and only `prepareToPlay()` takes it. The audio thread tries it and never waits; it can only fail while the host prepares the plugin and processes at the same time, which
   hosts mustn't do. Setting changes, latency reports and `reset()` use atomics.
 - **Bypass** fades to the input, delayed by the reported latency, while the model keeps running.
@@ -112,6 +119,30 @@ The tests also pass as an Intel build and with address and undefined-behaviour c
 denormal numbers off while it works: after long silence the filters run into them.
 
 What is left is the loop itself: every sample has to wait for the one before.
+
+## Automation timing (CLAP)
+
+Up to 0.1.2 the resolution was 16. An outside review found that events at samples 385 and 511 of a block acted at sample 0. The wrapper rounds the stretch up to the next event **up** to a multiple of the resolution and applies
+every event inside it at its start; so only events at multiples of 16 kept their place, and the others moved to the start of the stretch, up to a whole block.
+
+Gain to its maximum, blocks of 512, 48 kHz: first sample that differs by more than 0.0001. About 52 samples are the filters' own delay.
+
+| Event at sample | 0 | 1 | 15 | 16 | 17 | 256 | 385 | 511 |
+|---|---|---|---|---|---|---|---|---|
+| Resolution 16 (0.1.2) | 52 | 52 | 52 | 69 | 52 | 309 | 52 | 52 |
+| Always cut into 16s | 52 | 52 | 52 | 69 | 69 | 309 | 438 | 549 |
+| **Resolution 1** | 52 | 53 | 68 | 69 | 70 | 309 | 438 | 566 |
+
+Processor load of the finished CLAP, stereo, 4x, share of one core (developer's Mac, which was busy with other work; the fastest of six seconds). One changing control / all four:
+
+| A change every | never | 512 | 64 | 16 | 4 | 1 sample |
+|---|---|---|---|---|---|---|
+| Resolution 16 | 0.96 / 0.96 % | 0.99 / 1.03 | 1.05 / 1.04 | 1.07 / 1.14 | 1.11 / 1.25 | 1.23 / 1.73 |
+| Always cut into 16s | 0.95 / 0.94 | 0.95 / 1.03 | 1.00 / 1.03 | 1.00 / 1.08 | 1.09 / 1.19 | 1.19 / 1.57 |
+| **Resolution 1** | 0.95 / 0.94 | 0.94 / 1.02 | 0.97 / 1.03 | 0.97 / 1.08 | 1.12 / 1.31 | 1.61 / 2.24 |
+
+Exact places cost nothing until something changes every few samples. `Tests/clap/AutomationTests.cpp` holds it: for Gain, Peak Reduction, Mode and Stereo, a change anywhere in a block gives bit for bit what a host gets that starts
+a new block there, and nothing before it changes. `EburklangLevelerClapTests "[report]"` prints both tables; `EBURKLANGLEVELER_CLAP=<bundle>` points it at another version.
 
 ## Reused from the sister projects
 

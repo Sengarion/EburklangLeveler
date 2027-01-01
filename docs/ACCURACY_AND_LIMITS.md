@@ -26,6 +26,7 @@ second, at dial positions left out of the fit) are somewhat optimistic for the s
 - That attack times, recovery beyond about 2 s, or stereo behaviour were measured. They weren't.
 - That the photocell was measured, or that the model's traps are the cell's real physics.
 - That the amplifier's distortion is calibrated in volts. See below.
+- That automation is sample-accurate, without adding "as CLAP": VST3 takes one value per block (docs/HOST_TESTS.md).
 
 ## Known gaps, largest first
 

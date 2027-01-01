@@ -61,11 +61,16 @@ so the image stays where it is. This has two consequences that differ from most 
 
 If a wide track doesn't react as it should, choose **Separate**: each channel then follows its own level, and the image can move a little.
 
+### Automation: VST3 or CLAP
+
+In the CLAP version every change takes effect exactly where it is drawn. The VST3 version takes one value per block of sound, so a change can come up to a block early (about 11 ms at 512
+samples and 48 kHz). Every change is then spread over 20 ms, so that nothing clicks. For slow moves the two are alike; use the CLAP where the exact place matters.
+
 ### Oversampling: what is running
 
 The processing rate stays within 384 kHz. At 96 kHz the most is therefore 4x, at 192 kHz 2x, and at 384 kHz the model runs at the session's own rate. When something
 other than your choice is running, the plugin says so next to the buttons, and why: the sample rate allows no more, or the change waits until playback stops. While playback
-is stopped, a change is made without interrupting what you hear.
+is stopped, a change is made without interrupting what you hear. An offline render keeps the same setting from start to end.
 
 ## Build and test
 
@@ -101,11 +106,15 @@ On Windows, configure in an x64 developer prompt and add `-DCMAKE_C_COMPILER=cla
 `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++`, after installing the packages listed in
 [.github/workflows/build.yml](.github/workflows/build.yml). The Windows and Linux tests need these options too.
 
+## Help wanted
+
+Try it in your host ([what to try](docs/HOST_TESTS.md)), or record a hardware unit for a test nobody has fitted to ([how](docs/CAPTURE_PROTOCOL.md)).
+
 ## Documents
 
 [Circuit](docs/CIRCUIT.md), [photocell model](docs/OPTICAL_MODEL.md), [code structure](docs/ARCHITECTURE.md),
 [recordings and how to get them](docs/DATASET_SOURCE.md), [validation of the frozen model](docs/VALIDATION.md),
-[hypotheses about the circuit, tested](docs/HYPOTHESES.md), [open questions](docs/RESEARCH.md). No recordings are included here.
+[hypotheses about the circuit, tested](docs/HYPOTHESES.md), [real hosts](docs/HOST_TESTS.md), [open questions](docs/RESEARCH.md). No recordings are included here.
 
 ## The name
 

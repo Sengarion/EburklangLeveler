@@ -420,3 +420,88 @@ TEST_CASE("After a real pause the next block starts on the new engine, and a sta
     CHECK(before > 3.0f);
     CHECK_THAT(host.p.getGainReductionDb(), WithinAbs(before, 1.0)); // the filters fill for 2 ms after a pause
 }
+
+TEST_CASE("An offline render runs on one engine from start to end, at the delay the host was told", "[transition]")
+{
+    // A host that restarts the plugin when a new delay is reported would do so in the middle of the render.
+    const int from = GENERATE(0, 1, 2), to = GENERATE(0, 1, 2);
+    const double wait = GENERATE(0.0, 0.1, 0.21, 0.25); // between the choice and the render: each stage of a handoff
+    constexpr double rate = 48000.0;
+
+    if (from == to)
+        return;
+
+    CAPTURE(from, to, wait);
+    Host host(rate, 256, from, 60.0f), before(rate, 256, from, 60.0f), after(rate, 256, to, 60.0f);
+
+    for (auto* one : {&host, &before, &after})
+    {
+        one->signal = sine(700.0, 0.4, rate);
+
+        if (wait > 0.0)
+            one->run(0.5); // sound is going on; otherwise the choice comes before the first block
+    }
+
+    host.choose(to);
+
+    for (auto* one : {&host, &before, &after})
+    {
+        one->run(std::max(wait, 0.02)); // stopped, and too short for the message thread to report a change made at once
+        one->p.setNonRealtime(true);
+        one->transport.playing = true;
+    }
+
+    const int told = host.p.getLatencySamples();
+    const Host& steady = told == before.p.getLatencySamples() ? before : after; // a change may be over and reported
+    REQUIRE(told == steady.p.getLatencySamples());
+    CHECK((wait >= 0.25 || &steady == &before));
+    const auto start = host.out.size();
+
+    for (int i = 0; i < 20; ++i)
+    {
+        for (auto* one : {&host, &before, &after})
+            one->run(0.05);
+
+        CHECK(host.p.getLatencySamples() == told);
+        CHECK(host.p.getActiveEngine() == steady.p.getActiveEngine());
+    }
+
+    double worst = 0.0;
+
+    for (std::size_t i = start + 1024; i < host.out.size(); ++i)
+        worst = std::max(worst, std::abs(static_cast<double>(host.out[i]) - static_cast<double>(steady.out[i])));
+
+    CHECK(db(worst / 0.4) < -50.0); // no jump, no other delay (6 samples would be -6 dB)
+
+    // Once it is over, the choice is carried out and reported.
+    host.p.setNonRealtime(false);
+    host.transport.playing = false;
+    host.run(0.5);
+    CHECK(host.p.getActiveEngine() == to + 1);
+    CHECK(host.p.getLatencySamples() == after.p.getLatencySamples());
+}
+
+TEST_CASE("A state loaded before the first block tells the host its delay at once", "[transition][state]")
+{
+    juce::MemoryBlock saved;
+    Host(48000.0, 256, 2).p.getStateInformation(saved);
+
+    Host host(48000.0, 256, 1);
+    host.signal = sine(700.0, 0.4, 48000.0);
+    REQUIRE(host.p.restoreState(saved.getData(), static_cast<int>(saved.getSize())));
+    CHECK(host.p.getLatencySamples() == 114);
+
+    host.p.setNonRealtime(true); // and a render that starts right away has the engine of the state
+    host.transport.playing = true;
+    host.run(0.2);
+    CHECK(host.p.getActiveEngine() == 3);
+    CHECK(host.p.getLatencySamples() == 114);
+
+    // While blocks are coming, a loaded choice waits like any other.
+    Host running(48000.0, 256, 1);
+    running.signal = host.signal;
+    running.transport.playing = true;
+    running.run(0.2);
+    REQUIRE(running.p.restoreState(saved.getData(), static_cast<int>(saved.getSize())));
+    CHECK(running.p.getLatencySamples() == 108);
+}

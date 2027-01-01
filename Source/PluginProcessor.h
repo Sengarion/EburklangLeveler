@@ -28,7 +28,8 @@
     for a restart instead. With the transport stopped it is made while sound goes on, since an input may be
     monitored live (see Handoff). Once the host has stopped calling, the message thread leaves a note, and
     the next block starts on the new engine. The gain reduction carries on either way, and the new latency
-    is reported from the message thread.
+    is reported from the message thread. An offline render runs on one engine from start to end, the one whose
+    latency the host knows.
 
     Only the audio thread touches the engines after prepareToPlay(), so neither side ever waits. */
 class EburklangLevelerProcessor : public juce::AudioProcessor, private juce::Timer
@@ -161,6 +162,8 @@ private:
     void startHandoff(int target) noexcept;
     void changeAtOnce(int target) noexcept;
     void advanceHandoff(int numSamples) noexcept;
+    int engineTold() const noexcept; ///< the engine with the latency the host was last told
+    void tellLatency(int samples);
     void resetEverything() noexcept;
     void restMeters() noexcept;
     void process(juce::AudioBuffer<float>& buffer, bool bypassed) noexcept;
@@ -206,7 +209,8 @@ private:
     std::atomic<double> preparedRate{0.0}, longestBlockSeconds{0.0};
     std::atomic<int> activeEngine{2};
     std::array<std::atomic<int>, numEngines> latencies{};
-    std::atomic<juce::uint32> processCalls{0};
+    std::atomic<int> toldLatency{0};
+    std::atomic<juce::uint32> processCalls{0}, callsAtPrepare{0};
     std::atomic<bool> lastBlockRunning{false}, hostHasTransport{true}, resetPending{false};
     juce::uint32 lastProcessCalls = 0;
     int idleTicks = 0, restartRequestedFor = -1;

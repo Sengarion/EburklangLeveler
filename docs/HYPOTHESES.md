@@ -3,6 +3,11 @@
 2026-12-31, on the frozen model of release 0.1.0 (docs/VALIDATION.md). Only the first unit's training recordings and the second unit's seconds 0 to 120 were used; no test recordings. **Result: nothing here justifies a
 change to the model.** RMS level error in dB, 10 ms frames, above 15 Hz, unless it says otherwise. Labels as in docs/CIRCUIT.md.
 
+**Before testing any of this again:** it takes new evidence (a measurement, another unit, a drawing) or an explanation that isn't on this page. A refuted one isn't repeated with the same recordings.
+
+Not tested, because the recordings can't decide them: the follower valve as more than a fixed gain, the transformers' own distortion, full scale in volts, sudden treble apart from the dark start. What could is in
+docs/CAPTURE_PROTOCOL.md.
+
 ## 1. R7: 2.7k in the schematic, 0.71k and 0.45k in the fits
 
 | Test | R7 | Error |
