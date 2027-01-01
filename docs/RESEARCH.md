@@ -1,12 +1,12 @@
 # Research: findings and open questions
 
-Status 2026-12-31. Details: HYPOTHESES, VALIDATION, CIRCUIT, DATASET_SOURCE, OPTICAL_MODEL, MEASUREMENTS, SECOND_UNIT_CHECK, ACCURACY_AND_LIMITS.
+Status 2027-01-01. Details: HYPOTHESES, VALIDATION, CIRCUIT, DATASET_SOURCE, OPTICAL_MODEL, MEASUREMENTS, SECOND_UNIT_CHECK, ACCURACY_AND_LIMITS.
 
 ## In short
 
 - One set of public hardware recordings covers 11 Peak Reduction positions in both modes. It is good enough to fit and test on.
-- A model built on the schematic's attenuator, a light law and a photocell with traps follows recordings it never saw within 0.37 dB RMS
-  (model E; model D: 0.42).
+- A model built on the schematic's attenuator, a light law and a photocell with traps follows recordings of the same unit that were not used in the fit within 0.33 dB RMS,
+  0.26 above 15 Hz (model E as released; not a blind test, see VALIDATION).
 - A panel that stores charge fits the recordings best (not measured on a panel). With that, one constant explains the weak light in bass, the weak first pulse of a hit and the light while the voltage falls,
   and the two recorded units agree on the sidechain. Held-out error now 0.27 and 0.19 dB (compared above 15 Hz).
 - After long darkness both units need up to a second of loud music to reach heavy reduction (docs/DEEP_REDUCTION.md, change 17). A plugin that is in use shouldn't do that, so it doesn't.
@@ -21,7 +21,7 @@ Status 2026-12-31. Details: HYPOTHESES, VALIDATION, CIRCUIT, DATASET_SOURCE, OPT
 |---|---|---|
 | 1966 and reissue manuals | Schematics, voltages, specifications, release text | Circuit, amplifier, plausibility |
 | Simionato and Fasciani, arXiv 2408.12549 | How the recordings were made | Dataset |
-| Yu and Fazekas, arXiv 2509.10706 | A one-stage, feed-forward model fitted to SignalTrain. Finds about 4:1 in Compress, and that one release time only averages two stages | Comparison: our curves reach about 3.7:1, and our single state is the weakest model too |
+| Yu and Fazekas, arXiv 2509.10706 | A one-stage, feed-forward model fitted to SignalTrain. Finds about 4:1 in Compress, and that one release time only averages two stages | Comparison: our curves reach about 4.5:1, and our single state is the weakest model too |
 | Work on photoconductivity in cadmium sulphide (arXiv 1806.01894; Phys. Rev. 101, 1668) | Slow, stretched decay from a spread of trap depths. Seen as summaries only, not read in full | The idea behind models D and E |
 
 Not readable from here: GroupDIY threads, the Library of Congress manual, the publisher's version of the Oslo paper.
@@ -48,4 +48,4 @@ Not readable from here: GroupDIY threads, the Library of Congress manual, the pu
 3. Gain stage: follower valve, transformers, phase.
 4. Decide which unit's distortion and recovery the plugin follows, or offer both.
 5. Real hosts and ears: docs/HOST_TESTS.md.
-6. Extras for the plugin, marked as extensions of the original.
+6. Further extras for the plugin, marked as extensions of the original, as Mono and the 25 units are.

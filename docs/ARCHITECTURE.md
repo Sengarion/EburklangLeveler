@@ -9,12 +9,15 @@ Source/dsp/            header-only model, no JUCE
   ControlPath.h        the closed light loop: attenuator -> filters -> driver limit -> panel light -> photocell
   Triode.h, OutputAmplifier.h   the 12AX7 pair with feedback, solved into a table
   Oversampler.h        1x, 2x, 4x, 8x, linear phase; one channel or two at once
+  OutputResponse.h     the recorded unit's frequency response
+  PanelTable.h         tables for slow functions in the light loop
+  UnitVariations.h     the 25 units
   Lanes.h              eight numbers as one for the fitting tool, two for stereo
   FittedConstants.h    GENERATED from tools/fit/params
   ReferenceLeveler.h   everything together, one sample in, one out; StereoReferenceLeveler: two channels, two light loops
   Analysis.h           what the analysis drawer shows: the clean twin, and the rings that carry it to the interface
   BlockDelay.h, SlidingDelay.h, VUMeterBallistics.h   the dry path's delay, the delay that slides after a change of oversampling, the meter's movement
-Source/                the plugin: Parameters.h, PluginProcessor, PluginEditor, AnalysisDrawer, Pictures, PluginLayout.h (where things are)
+Source/                the plugin: Parameters.h, PluginProcessor, PluginEditor, AnalysisDrawer, Pictures, PluginLayout.h (where things are), UnitPool.h (deals the units)
 Resources/ui/          the front's pictures, rendered by tools/ui/render_ui.py and built into the plugin
 cmake/                 Plugin.cmake (only with -DEBURKLANGLEVELER_BUILD_PLUGIN=ON), EburklangClapState.cmake
 Tests/dsp/             Catch2 tests of the model, without JUCE; AliasingTests.cpp holds the limits for aliasing and intermodulation
@@ -25,7 +28,9 @@ tools/fit/             leveler-fit, parameter files, export_constants.py
 tools/measurement/     leveler-render (WAV in, WAV out), leveler-synthetic, leveler-speed, sweeps.py
 tools/validation/      score.py: the same scoring for every model; second_unit*.py: frozen models on the second dataset;
                        final_check.py: the final score of docs/DEEP_REDUCTION.md; frozen.py: docs/VALIDATION.md;
-                       capture_signals.py: test signals of docs/CAPTURE_PROTOCOL.md
+                       capture_signals.py: test signals of docs/CAPTURE_PROTOCOL.md; compare_versions.py: two versions' output
+tools/docs/            check_wiki.py: the wiki's figures against the code
+tools/release/         packing, validating, licence notices
 tools/ui/              render_ui.py: the front as a Blender scene
 tools/hosts/           the plugin inside REAPER, automatically (docs/HOST_TESTS.md)
 tools/analysis/        settled curves and loading, figures, what each part of the model does (ablation.py), variants of the amplifier

@@ -114,7 +114,7 @@ cmake --build build
 ctest --test-dir build
 ```
 
-Render a WAV file through the model:
+Render a WAV file through the model (macOS and Linux). Here Peak Reduction counts from 0 to 10, so 6 is 60 on the plugin's dial:
 
 ```bash
 build/leveler-render in.wav out.wav --peak-reduction 6 --mode compress

@@ -16,7 +16,7 @@ Version: 0.3.1, macOS on Apple Silicon. A = measured automatically, H = by hand.
 | 6. Sample rates | A: 44.1, 48, 96, 192 kHz | A: the same | | | | | |
 | 7. Bypass | A: the input, bit for bit | A: the same | | | | | |
 | 8. Oversampling changes | A: before a render only | A: the same | | | | | |
-| 9. Stereo buses | A: Linked, Dual-Mono, Mono | | | | | | |
+| 9. Stereo buses | A: Linked, Dual-Mono, Mono | A: the same | | | | | |
 | 10. Many instances | A: 16 tracks | A: 16 tracks | | | | | |
 
 Windows and Linux: nothing tried in a host; both are built, tested and validated automatically.
